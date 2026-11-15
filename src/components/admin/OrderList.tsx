@@ -45,6 +45,7 @@ export function OrderList({
   restaurant,
   riders = [],
   riderAssignments = {},
+  returnHref = "/admin/orders",
   customers = [],
   customerCredit = { byCustomerId: {}, byPhone: {} },
   paymentChanges = {}
@@ -53,6 +54,7 @@ export function OrderList({
   orders: Order[];
   restaurant: Restaurant;
   riders?: DeliveryRider[];
+  returnHref?: string;
   riderAssignments?: Record<string, OrderRiderAssignment>;
   customers?: Customer[];
   customerCredit?: CustomerCreditMaps;
@@ -63,6 +65,8 @@ export function OrderList({
   return (
     <div className="space-y-3">
       {orders.map((order) => {
+        const orderAnchor = `order-${order.id}`;
+        const returnQuery = new URLSearchParams({ returnTo: `${returnHref}#${orderAnchor}` });
         const customer = customersByPhone.get(order.customer_phone);
         const isRepeatCustomer = Number(customer?.total_orders ?? 0) > 1;
         const fulfilmentType = order.fulfilment_type ?? "delivery";
@@ -166,7 +170,19 @@ export function OrderList({
                 {order.status === "Completed" && Number(order.points_earned ?? 0) > 0 ? (
                   <p className="mt-1 flex items-center justify-end gap-1 text-sm font-bold text-leaf">
                     <Gift size={15} />
-                    {order.points_earned} points earned
+                    {order.points_earned} {Number(order.points_earned) === 1 ? "stamp" : "stamps"} earned
+                  </p>
+                ) : null}
+                {order.status === "Completed" && Number(order.points_earned ?? 0) === 0 ? (
+                  <p className="mt-1 text-right text-xs font-semibold text-stone-500">
+                    No stamp recorded.
+                    {restaurant.loyalty_enabled === false
+                      ? " Loyalty is currently disabled."
+                      : restaurant.loyalty_qualifying_min_amount != null && Number(order.total) < Number(restaurant.loyalty_qualifying_min_amount)
+                        ? ` The current minimum is ${formatCurrency(restaurant.loyalty_qualifying_min_amount, restaurant)}.`
+                        : !customer
+                          ? " No matching customer was found."
+                          : ""}
                   </p>
                 ) : null}
                 {isOperational ? (
@@ -247,7 +263,7 @@ export function OrderList({
                   {canAddItems ? (
                     <Link
                       className="focus-ring mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-leaf px-4 py-2 text-sm font-black text-leaf hover:bg-mint"
-                      href={`/admin/orders/${order.id}/add-items`}
+                      href={`/admin/orders/${order.id}/add-items?${returnQuery}`}
                     >
                       <PlusCircle size={16} />
                       Add items
@@ -256,7 +272,7 @@ export function OrderList({
                   {canRemoveItems ? (
                     <Link
                       className="focus-ring mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-rose-300 px-4 py-2 text-sm font-black text-rose-700 hover:bg-rose-50"
-                      href={`/admin/orders/${order.id}/edit-items`}
+                      href={`/admin/orders/${order.id}/edit-items?${returnQuery}`}
                     >
                       <MinusCircle size={16} />
                       Remove items

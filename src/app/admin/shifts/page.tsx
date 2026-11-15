@@ -1,5 +1,9 @@
 import { AlertTriangle, Banknote, CalendarCheck, CircleDollarSign, CreditCard, QrCode, ReceiptText, WalletCards } from "lucide-react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { PaginationNav } from "@/components/admin/PaginationNav";
+import { isIsoDate } from "@/lib/finance";
+import { getRestaurantLocalization } from "@/lib/localization";
 import { LateShiftReceipts } from "@/components/admin/LateShiftReceipts";
 import { getLateShiftReceipts } from "@/lib/shift-data";
 import {
@@ -44,19 +48,54 @@ const fulfilmentLabels: Record<string, string> = {
   takeaway: "Takeaway"
 };
 
-export default async function AdminShiftsPage() {
-  const session = await requireRestaurantAdmin();
+function historyPage(value?: string) {
+  const page = Number(value);
+  return Number.isInteger(page) && page > 0 && page <= 80_000_000 ? page : 1;
+}
+
+export default async function AdminShiftsPage({
+  searchParams
+}: {
+  searchParams: Promise<{ start?: string; end?: string; shifts?: string; days?: string }>;
+}) {
+  const [session, query] = await Promise.all([requireRestaurantAdmin(), searchParams]);
+  const start = typeof query.start === "string" ? query.start : "";
+  const end = typeof query.end === "string" ? query.end : "";
+  const invalidRange = Boolean((start && !isIsoDate(start)) || (end && !isIsoDate(end)) || (start && end && start > end));
+  const range = invalidRange ? {} : { start, end };
+  const { utcOffset } = getRestaurantLocalization(session.restaurant);
+  const startIso = range.start ? new Date(`${range.start}T00:00:00${utcOffset}`).toISOString() : undefined;
+  const endExclusiveIso = range.end
+    ? new Date(Date.parse(`${range.end}T00:00:00${utcOffset}`) + 86_400_000).toISOString()
+    : undefined;
+  const shiftPage = historyPage(query.shifts);
+  const dayPage = session.role === "staff" ? 1 : historyPage(query.days);
+
   const money = (value: number) => formatCurrency(value, session.restaurant);
   const formatDateTime = (value: string | Date) =>
     formatRestaurantShortDateTime(value, session.restaurant);
-  const [currentShift, previousShifts, unassignedCompletedOrders, openBusinessDay, previousBusinessDays] =
+  const [currentShift, shifts, unassignedCompletedOrders, openBusinessDay, days] =
     await Promise.all([
       getCurrentShiftView(session),
-      getPreviousShifts(session),
+      getPreviousShifts(session, { page: shiftPage, startIso, endExclusiveIso }),
       getUnassignedCompletedOrderCount(session.restaurantId),
       getOpenBusinessDay(session),
-      getPreviousBusinessDays(session)
+      getPreviousBusinessDays(session, { page: dayPage, ...range })
     ]);
+
+  const previousShifts = shifts.items;
+  const previousBusinessDays = days.items;
+  const shiftPages = Math.ceil(shifts.total / shifts.pageSize);
+  const dayPages = Math.ceil(days.total / days.pageSize);
+  if (shiftPage > Math.max(1, shiftPages) || dayPage > Math.max(1, dayPages)) {
+    const params = new URLSearchParams({
+      shifts: String(Math.min(shiftPage, Math.max(1, shiftPages))),
+      days: String(Math.min(dayPage, Math.max(1, dayPages)))
+    });
+    if (start) params.set("start", start);
+    if (end) params.set("end", end);
+    redirect(`/admin/shifts?${params}#shift-history`);
+  }
 
   const lateReceipts = await getLateShiftReceipts(session);
 
@@ -368,13 +407,27 @@ export default async function AdminShiftsPage() {
         </>
       )}
 
-      <section className="mt-8">
+      <section id="shift-history" className="mt-8 scroll-mt-4">
         <h2 className="text-xl font-black">Previous shifts</h2>
         <p className="mt-1 text-sm text-stone-500">
           {session.role === "staff"
             ? "Your closed shifts"
-            : "The latest 50 closed shifts for this restaurant"}
+            : "Closed shifts for this restaurant"}
         </p>
+        <form action="/admin/shifts#shift-history" className="mt-4 flex flex-wrap items-end gap-3" aria-label="Filter history dates">
+          <label className="text-sm font-bold">
+            From date
+            <input className="focus-ring mt-1 block rounded-lg border border-stone-300 bg-white px-3 py-2" type="date" name="start" defaultValue={start} />
+          </label>
+          <label className="text-sm font-bold">
+            To date
+            <input className="focus-ring mt-1 block rounded-lg border border-stone-300 bg-white px-3 py-2" type="date" name="end" defaultValue={end} />
+          </label>
+          <button className="focus-ring rounded-lg bg-ink px-4 py-2 text-sm font-black text-white" type="submit">Apply dates</button>
+          {start || end ? <Link className="focus-ring rounded-lg px-3 py-2 text-sm font-bold" href="/admin/shifts#shift-history">Clear dates</Link> : null}
+        </form>
+        {invalidRange ? <p role="alert" className="mt-2 text-sm text-rose-700">Enter a valid date range. Showing all dates.</p> : null}
+        <p className="mt-2 text-xs text-stone-500">Dates match when shifts opened{session.role === "staff" ? "." : " and the date assigned to each business day."}</p>
         <div className="mt-4 overflow-hidden rounded-lg border border-stone-200 bg-white shadow-sm">
           {previousShifts.length > 0 ? (
             <div className="overflow-x-auto">
@@ -445,14 +498,15 @@ export default async function AdminShiftsPage() {
             </div>
           ) : (
             <p className="p-8 text-center text-sm text-stone-500">
-              No closed shifts yet.
+              {range.start || range.end ? "No closed shifts match these dates." : "No closed shifts yet."}
             </p>
           )}
         </div>
+        <PaginationNav anchor="shift-history" basePath="/admin/shifts" page={shiftPage} pageParam="shifts" pageSize={shifts.pageSize} query={{ ...range, days: String(dayPage) }} total={shifts.total} totalPages={shiftPages} />
       </section>
 
       {session.role !== "staff" ? (
-        <section className="mt-8">
+        <section id="business-day-history" className="mt-8 scroll-mt-4">
           <h2 className="text-xl font-black">Closed business days</h2>
           <p className="mt-1 text-sm text-stone-500">Combined reports across all shifts in each operating day.</p>
           <div className="mt-4 overflow-hidden rounded-lg border border-stone-200 bg-white shadow-sm">
@@ -470,8 +524,9 @@ export default async function AdminShiftsPage() {
                   </div>
                 ))}
               </div>
-            ) : <p className="p-5 text-sm text-stone-500">No business day has been closed yet.</p>}
+            ) : <p className="p-5 text-sm text-stone-500">{range.start || range.end ? "No closed business days match these dates." : "No business day has been closed yet."}</p>}
           </div>
+          <PaginationNav anchor="business-day-history" basePath="/admin/shifts" page={dayPage} pageParam="days" pageSize={days.pageSize} query={{ ...range, shifts: String(shiftPage) }} total={days.total} totalPages={dayPages} />
         </section>
       ) : null}
     </main>

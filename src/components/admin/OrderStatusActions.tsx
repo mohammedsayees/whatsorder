@@ -116,11 +116,6 @@ export function OrderStatusActions({
                 <button
                   className="focus-ring inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white px-3 py-3 text-sm font-black text-ink disabled:opacity-60"
                   disabled={busy || option.disabled}
-                  title={
-                    option.disabled
-                      ? "This order would exceed the customer's credit limit."
-                      : undefined
-                  }
                   type="submit"
                 >
                   {collecting === option.value ? (
@@ -136,7 +131,7 @@ export function OrderStatusActions({
           {credit?.account.is_enabled ? (
             <p className="px-3 pb-3 text-center text-xs font-semibold text-blue-100">
               Credit available: {countryCode === "IN" ? "INR" : "AED"} {credit.available.toFixed(2)}
-              {credit.available < orderTotal ? " · Limit too low for this order" : ""}
+              {credit.available < orderTotal ? " · This order exceeds the customer’s credit limit" : ""}
             </p>
           ) : null}
         </details>

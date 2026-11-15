@@ -8,24 +8,31 @@ import { canReduceStaffOrderItems } from "@/lib/order-item-reductions";
 import { requireRestaurantAdmin } from "@/lib/super-admin-auth";
 
 export default async function EditOrderItemsPage({
-  params
+  params,
+  searchParams
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ returnTo?: string }>;
 }) {
-  const [session, { id }] = await Promise.all([
+  const [session, { id }, { returnTo }] = await Promise.all([
     requireRestaurantAdmin(),
-    params
+    params,
+  searchParams
   ]);
   const order = await getOrderForAdmin(session.restaurantId, id);
 
   if (!order) notFound();
+
+  const ordersHref = typeof returnTo === "string" && /^\/admin\/orders[?#]/.test(returnTo)
+    ? returnTo
+    : "/admin/orders";
 
   return (
     <main className="min-h-[calc(100dvh-3.75rem)] bg-stone-100 p-3">
       <header className="mx-auto mb-3 flex max-w-2xl flex-wrap items-center gap-3 rounded-xl border border-stone-200 bg-white px-3 py-2 shadow-sm">
         <Link
           className="focus-ring inline-flex items-center gap-1 rounded-lg px-2 py-2 text-sm font-bold text-stone-600 hover:bg-stone-100 hover:text-ink"
-          href="/admin/orders"
+          href={ordersHref}
         >
           <ArrowLeft size={17} /> Orders
         </Link>
@@ -41,7 +48,7 @@ export default async function EditOrderItemsPage({
       </header>
 
       {canReduceStaffOrderItems(order) ? (
-        <OrderItemReductionForm order={order} restaurant={session.restaurant} />
+        <OrderItemReductionForm returnHref={ordersHref} order={order} restaurant={session.restaurant} />
       ) : (
         <section className="mx-auto max-w-2xl rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-950">
           <h2 className="font-black">This order cannot be reduced here</h2>

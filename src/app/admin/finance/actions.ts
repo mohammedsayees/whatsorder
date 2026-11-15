@@ -161,7 +161,18 @@ export async function transitionFinanceExpenseAction(formData: FormData) {
     .neq("status", "void");
   if (error || count !== 1) fail("/admin/finance", "The expense could not be updated.");
   revalidatePath("/admin/finance");
-  redirect(`/admin/finance?success=${encodeURIComponent(status === "approved" ? "Expense approved." : "Expense voided.")}`);
+  const query = new URLSearchParams({
+    success: status === "approved" ? "Expense approved." : "Expense voided."
+  });
+  for (const key of ["start", "end"]) {
+    const date = formData.get(key);
+    if (typeof date === "string" && isIsoDate(date)) query.set(key, date);
+  }
+  for (const key of ["page", "bills"]) {
+    const page = formData.get(key);
+    if (typeof page === "string" && /^[1-9]\d*$/.test(page)) query.set(key, page);
+  }
+  redirect(`/admin/finance?${query}`);
 }
 
 export async function createFinanceCategoryAction(formData: FormData) {

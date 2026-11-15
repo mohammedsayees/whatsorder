@@ -5,18 +5,22 @@ import {
   createFinanceCategoryAction,
   transitionFinanceExpenseAction
 } from "@/app/admin/finance/actions";
+import { PaginationNav } from "@/components/admin/PaginationNav";
 import { uploadFinanceDocumentAction } from "@/app/admin/finance/documents/actions";
 import {
   FINANCE_CLASSIFICATIONS,
   formatFils,
+  isIsoDate,
   type FinanceClassification
 } from "@/lib/finance";
 import {
   getFinanceAccess,
   getFinanceCategories,
   getFinanceExpenses,
+  getFinanceExpenseSummary,
   getFinanceRecurringCosts
 } from "@/lib/finance-data";
+import { formatRestaurantShortDateTime } from "@/lib/date-time";
 import { getFinanceDocuments } from "@/lib/finance-document-data";
 import { requireRestaurantAdmin } from "@/lib/super-admin-auth";
 
@@ -35,10 +39,15 @@ const classificationLabels: Record<FinanceClassification, string> = {
   other: "Other"
 };
 
+function financePageNumber(value?: string) {
+  const page = Number(value);
+  return Number.isInteger(page) && page > 0 && page <= 80_000_000 ? page : 1;
+}
+
 export default async function AdminFinancePage({
   searchParams
 }: {
-  searchParams: Promise<{ error?: string; success?: string }>;
+  searchParams: Promise<{ error?: string; success?: string; start?: string; end?: string; page?: string; bills?: string }>;
 }) {
   const [session, query] = await Promise.all([requireRestaurantAdmin(), searchParams]);
   const access = await getFinanceAccess(session);
@@ -70,24 +79,49 @@ export default async function AdminFinancePage({
     );
   }
 
-  const [categories, expenses, recurring, documents] = await Promise.all([
+  const start = typeof query.start === "string" ? query.start : "";
+  const end = typeof query.end === "string" ? query.end : "";
+  const invalidRange = (start && !isIsoDate(start)) || (end && !isIsoDate(end)) || (start && end && start > end);
+  if (invalidRange) {
+    redirect("/admin/finance?error=Enter%20a%20valid%20expense%20date%20range.");
+  }
+
+  const page = financePageNumber(query.page);
+  const billPage = financePageNumber(query.bills);
+  const range = { start, end };
+  const [categories, history, totals, recurring, billQueue] = await Promise.all([
     getFinanceCategories(session.restaurantId),
-    getFinanceExpenses(session.restaurantId),
+    getFinanceExpenses(session.restaurantId, range, page),
+    getFinanceExpenseSummary(session.restaurantId, range),
     getFinanceRecurringCosts(session.restaurantId),
-    getFinanceDocuments(session.restaurantId)
+    getFinanceDocuments(session.restaurantId, billPage)
   ]);
-  const approved = expenses.filter((expense) => expense.status === "approved");
-  const totals = approved.reduce(
-    (sum, expense) => {
-      const classification = expense.finance_categories?.classification ?? "other";
-      sum[classification] += Number(expense.total_fils);
-      return sum;
-    },
-    Object.fromEntries(FINANCE_CLASSIFICATIONS.map((item) => [item, 0])) as Record<FinanceClassification, number>
-  );
+  const { expenses, total, totalPages, pageSize } = history;
+  const { documents } = billQueue;
+  const lastExpensePage = Math.max(1, totalPages);
+  const lastBillPage = Math.max(1, billQueue.totalPages);
+  if (page > lastExpensePage || billPage > lastBillPage) {
+    const params = new URLSearchParams({
+      page: String(Math.min(page, lastExpensePage)),
+      bills: String(Math.min(billPage, lastBillPage))
+    });
+    if (start) params.set("start", start);
+    if (end) params.set("end", end);
+    redirect(`/admin/finance?${params}`);
+  }
+
   const recurringMonthly = recurring
     .filter((cost) => cost.is_active)
     .reduce((sum, cost) => sum + Math.floor(Number(cost.amount_fils) / cost.allocation_months), 0);
+
+  const expenseHistoryFields = (
+    <>
+      <input name="start" type="hidden" value={start} />
+      <input name="end" type="hidden" value={end} />
+      <input name="page" type="hidden" value={page} />
+      <input name="bills" type="hidden" value={billPage} />
+    </>
+  );
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
@@ -114,19 +148,69 @@ export default async function AdminFinancePage({
 
       {access.create ? <section className="mt-6 rounded-xl border border-leaf/20 bg-mint/40 p-4"><h2 className="font-black text-ink">Scan or upload a bill</h2><p className="mt-1 text-sm text-stone-600">Private JPG, PNG, WebP, or PDF up to 10 MB and 10 pages. AI output always requires review.</p><form action={uploadFinanceDocumentAction} className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end"><label className="flex-1 text-sm font-bold">Bill file<input accept="application/pdf,image/jpeg,image/png,image/webp" capture="environment" className="focus-ring mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5" name="bill" required type="file" /></label><button className="focus-ring rounded-lg bg-ink px-4 py-3 text-sm font-black text-white" type="submit">Upload securely</button></form></section> : null}
 
-      {documents.length > 0 ? <section className="mt-6 rounded-xl border border-stone-200 bg-white p-4 shadow-sm"><h2 className="text-lg font-black">Bill review queue</h2><div className="mt-3 grid gap-2 sm:grid-cols-2">{documents.map((document) => <Link className="focus-ring rounded-lg border border-stone-200 p-3 hover:border-leaf" href={`/admin/finance/documents/${document.id}`} key={document.id}><div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-black">{document.original_name}</span><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${document.status === "extracted" ? "bg-amber-100 text-amber-800" : document.status === "reviewed" ? "bg-emerald-100 text-emerald-800" : document.status === "failed" ? "bg-red-100 text-red-800" : "bg-stone-100 text-stone-600"}`}>{document.status}</span></div><p className="mt-1 text-xs text-stone-500">{new Date(document.created_at).toLocaleString("en-AE")}{document.duplicate_of_document_id ? " · exact duplicate flagged" : ""}</p></Link>)}</div></section> : null}
+      <section id="bill-review-queue" className="mt-6 scroll-mt-4 rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
+        <h2 className="text-lg font-black">Bill review queue</h2>
+        {documents.length ? (
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {documents.map((document) => (
+              <Link
+                className="focus-ring min-w-0 rounded-lg border border-stone-200 p-3 hover:border-leaf"
+                href={`/admin/finance/documents/${document.id}?bills=${billPage}`}
+                key={document.id}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="min-w-0 break-words text-sm font-black">{document.original_name}</span>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${document.status === "extracted" ? "bg-amber-100 text-amber-800" : document.status === "reviewed" ? "bg-emerald-100 text-emerald-800" : document.status === "failed" ? "bg-red-100 text-red-800" : "bg-stone-100 text-stone-600"}`}>
+                    {document.status}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-stone-500">
+                  {formatRestaurantShortDateTime(document.created_at, session.restaurant)}
+                  {document.duplicate_of_document_id ? " · exact duplicate flagged" : ""}
+                </p>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-2 text-sm text-stone-500">No bills uploaded yet.</p>
+        )}
+        <PaginationNav
+          anchor="bill-review-queue"
+          basePath="/admin/finance"
+          page={billPage}
+          pageParam="bills"
+          pageSize={billQueue.pageSize}
+          query={{ ...range, page: String(page) }}
+          total={billQueue.total}
+          totalPages={billQueue.totalPages}
+        />
+      </section>
+
+      <form action="/admin/finance" className="mt-6 flex flex-wrap items-end gap-3" aria-label="Filter expense dates">
+        <input name="bills" type="hidden" value={billPage} />
+        <label className="text-sm font-bold">
+          From expense date
+          <input className="focus-ring mt-1 block rounded-lg border border-stone-300 bg-white px-3 py-2" type="date" name="start" defaultValue={start} />
+        </label>
+        <label className="text-sm font-bold">
+          To expense date
+          <input className="focus-ring mt-1 block rounded-lg border border-stone-300 bg-white px-3 py-2" type="date" name="end" defaultValue={end} />
+        </label>
+        <button className="focus-ring rounded-lg bg-ink px-4 py-2 text-sm font-black text-white" type="submit">Apply dates</button>
+        {start || end ? <Link className="focus-ring rounded-lg px-3 py-2 text-sm font-bold" href={`/admin/finance?bills=${billPage}`}>Clear dates</Link> : null}
+      </form>
 
       <section className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Finance summary">
         <article className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wide text-stone-500">Approved operating costs</p><p className="mt-2 text-2xl font-black">{formatFils(totals.operating)}</p></article>
         <article className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wide text-stone-500">Purchase spend</p><p className="mt-2 text-2xl font-black">{formatFils(totals.purchase)}</p><p className="mt-1 text-xs text-stone-500">Not consumed COGS</p></article>
-        <article className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wide text-stone-500">Active monthly allocation</p><p className="mt-2 text-2xl font-black">{formatFils(recurringMonthly)}</p><p className="mt-1 text-xs text-stone-500">Expected accrual, not cash paid</p></article>
-        <article className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wide text-stone-500">Drafts awaiting review</p><p className="mt-2 text-2xl font-black">{expenses.filter((item) => item.status === "draft").length}</p></article>
+        <article className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wide text-stone-500">Active monthly allocation</p><p className="mt-2 text-2xl font-black">{formatFils(recurringMonthly)}</p><p className="mt-1 text-xs text-stone-500">Current recurring costs across all dates</p></article>
+        <article className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wide text-stone-500">Drafts awaiting review</p><p className="mt-2 text-2xl font-black">{totals.drafts}</p></article>
       </section>
 
       <section className="mt-6 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm">
-        <div className="border-b border-stone-100 px-4 py-4"><h2 className="text-lg font-black">Expense history</h2><p className="mt-1 text-sm text-stone-500">Latest 250 manual entries.</p></div>
+        <div className="border-b border-stone-100 px-4 py-4"><h2 className="text-lg font-black">Expense history</h2><p className="mt-1 text-sm text-stone-500">{start || end ? "Expenses in the selected date range." : "Expenses across all dates."}</p></div>
         {expenses.length === 0 ? (
-          <div className="px-6 py-14 text-center"><WalletCards className="mx-auto text-stone-400" size={34} /><p className="mt-3 font-black">No expenses yet</p><p className="mt-1 text-sm text-stone-500">Add the first manual expense when you are ready.</p></div>
+          <div className="px-6 py-14 text-center"><WalletCards className="mx-auto text-stone-400" size={34} /><p className="mt-3 font-black">{start || end ? "No expenses match these dates" : "No expenses yet"}</p><p className="mt-1 text-sm text-stone-500">{start || end ? "Try a wider date range." : "Add an expense to start tracking costs."}</p></div>
         ) : (
           <div className="divide-y divide-stone-100">
             {expenses.map((expense) => (
@@ -136,12 +220,14 @@ export default async function AdminFinancePage({
                   <p className="mt-1 text-sm text-stone-500">{expense.incurred_on} · {expense.finance_categories?.name ?? "Unknown category"}{expense.supplier_name ? ` · ${expense.supplier_name}` : ""}</p>
                   <p className="mt-1 text-xs text-stone-500">{classificationLabels[expense.finance_categories?.classification ?? "other"]} · {expense.payment_status}</p>
                 </div>
-                <div className="flex items-center justify-between gap-3 sm:justify-end"><p className="text-lg font-black">{formatFils(Number(expense.total_fils))}</p>{access.approve && expense.status !== "void" ? <div className="flex gap-2">{expense.status === "draft" ? <form action={transitionFinanceExpenseAction}><input name="expense_id" type="hidden" value={expense.id} /><button className="focus-ring rounded-lg bg-leaf px-3 py-2 text-xs font-black text-white" name="status" value="approved">Approve</button></form> : null}<form action={transitionFinanceExpenseAction}><input name="expense_id" type="hidden" value={expense.id} /><button className="focus-ring rounded-lg border border-red-200 px-3 py-2 text-xs font-black text-red-700" name="status" value="void">Void</button></form></div> : null}</div>
+                <div className="flex items-center justify-between gap-3 sm:justify-end"><p className="text-lg font-black">{formatFils(Number(expense.total_fils))}</p>{access.approve && expense.status !== "void" ? <div className="flex gap-2">{expense.status === "draft" ? <form action={transitionFinanceExpenseAction}>{expenseHistoryFields}<input name="expense_id" type="hidden" value={expense.id} /><button className="focus-ring rounded-lg bg-leaf px-3 py-2 text-xs font-black text-white" name="status" value="approved">Approve</button></form> : null}<form action={transitionFinanceExpenseAction}>{expenseHistoryFields}<input name="expense_id" type="hidden" value={expense.id} /><button className="focus-ring rounded-lg border border-red-200 px-3 py-2 text-xs font-black text-red-700" name="status" value="void">Void</button></form></div> : null}</div>
               </article>
             ))}
           </div>
         )}
       </section>
+
+      <PaginationNav basePath="/admin/finance" page={page} pageSize={pageSize} query={{ ...range, bills: String(billPage) }} total={total} totalPages={totalPages} />
 
       {access.manage_categories ? (
         <section className="mt-6 rounded-xl border border-stone-200 bg-white p-4 shadow-sm">

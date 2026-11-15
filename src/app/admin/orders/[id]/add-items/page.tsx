@@ -7,13 +7,16 @@ import { getMenu, getMenuOptionCatalog, getOrderForAdmin } from "@/lib/data";
 import { requireRestaurantAdmin } from "@/lib/super-admin-auth";
 
 export default async function AddOrderItemsPage({
-  params
+  params,
+  searchParams
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ returnTo?: string }>;
 }) {
-  const [session, { id }] = await Promise.all([
+  const [session, { id }, { returnTo }] = await Promise.all([
     requireRestaurantAdmin(),
-    params
+    params,
+  searchParams
   ]);
   const [order, menu, optionCatalog] = await Promise.all([
     getOrderForAdmin(session.restaurantId, id),
@@ -27,12 +30,16 @@ export default async function AddOrderItemsPage({
 
   const createsSeparateOrder = order.payment_method !== null;
 
+  const ordersHref = typeof returnTo === "string" && /^\/admin\/orders[?#]/.test(returnTo)
+    ? returnTo
+    : "/admin/orders";
+
   return (
     <main className="min-h-[calc(100dvh-3.75rem)] bg-stone-100 p-3">
       <header className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-stone-200 bg-white px-3 py-2 shadow-sm">
         <Link
           className="focus-ring inline-flex items-center gap-1 rounded-lg px-2 py-2 text-sm font-bold text-stone-600 hover:bg-stone-100 hover:text-ink"
-          href="/admin/orders"
+          href={ordersHref}
         >
           <ArrowLeft size={17} />
           Orders

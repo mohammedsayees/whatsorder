@@ -33,11 +33,13 @@ describe("printHtmlDocument", () => {
       setTimeout: vi.fn(() => 1)
     });
 
-    printHtmlDocument(html);
+    const onPrintRequested = vi.fn(() => expect(print).toHaveBeenCalledOnce());
+    printHtmlDocument(html, undefined, onPrintRequested);
     (iframe.onload as (() => void) | null)?.();
 
     expect(appendChild).toHaveBeenCalledOnce();
     expect(focus).toHaveBeenCalledOnce();
     expect(print).toHaveBeenCalledOnce();
+    expect(onPrintRequested).toHaveBeenCalledOnce();
   });
 });

@@ -671,7 +671,7 @@ export function StaffOrderEntry({
                           {line.name}
                         </p>
                         {optionsText ? (
-                          <p className="truncate text-xs text-stone-500">{optionsText}</p>
+                          <p className="break-words text-xs text-stone-500">{optionsText}</p>
                         ) : null}
                         <p className="mt-0.5 text-xs text-stone-500">
                           {formatCurrency(line.price, restaurant)}

@@ -18,17 +18,29 @@ export type FinanceDocumentReview = FinanceDocument & {
 const STALE_LEASE_MS = 10 * 60 * 1000;
 const UNCLAIMED_GRACE_MS = 2 * 60 * 1000;
 
-export async function getFinanceDocuments(restaurantId: string) {
+export async function getFinanceDocuments(restaurantId: string, page: number) {
   const admin = getSupabaseAdmin();
-  if (!admin) return [];
-  const { data } = await admin
-    .from("finance_documents")
-    .select("id,restaurant_id,storage_path,original_name,mime_type,byte_size,page_count,file_hash,status,duplicate_of_document_id,confidence,extracted_json,extraction_warnings,error_code,retention_until,created_at")
+  if (!admin) throw new Error("The bill review queue is unavailable.");
+
+  const pageSize = 20;
+  const offset = (page - 1) * pageSize;
+  const bills = () => admin.from("finance_documents");
+  const { data, count, error } = await bills()
+    .select("id,original_name,status,duplicate_of_document_id,created_at", { count: "exact" })
     .eq("restaurant_id", restaurantId)
     .neq("status", "deleted")
     .order("created_at", { ascending: false })
-    .limit(100);
-  return (data ?? []) as unknown as FinanceDocument[];
+    .order("id", { ascending: false })
+    .range(offset, offset + pageSize - 1);
+
+  if (error && error.code !== "PGRST103") throw new Error("Bills could not be loaded.");
+  const total = count ?? (await bills()
+    .select("id", { count: "exact", head: true })
+    .eq("restaurant_id", restaurantId)
+    .neq("status", "deleted")).count;
+  if (total === null) throw new Error("Bills could not be loaded.");
+
+  return { documents: data ?? [], pageSize, total, totalPages: Math.ceil(total / pageSize) };
 }
 
 export async function getFinanceDocumentReview(

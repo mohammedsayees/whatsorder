@@ -200,6 +200,7 @@ export function MenuManager({
 }) {
   const router = useRouter();
   const [activeCategory, setActiveCategory] = useState("all");
+  const [availability, setAvailability] = useState("all");
   const [search, setSearch] = useState("");
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
   const [addItemOpen, setAddItemOpen] = useState(false);
@@ -230,9 +231,10 @@ export function MenuManager({
             ? !item.image_url
             : item.category_id === activeCategory);
       const matchesSearch = !normalizedSearch || item.name.toLowerCase().includes(normalizedSearch);
-      return matchesCategory && matchesSearch;
+      const matchesAvailability = availability === "all" || item.is_available === (availability === "available");
+      return matchesCategory && matchesSearch && matchesAvailability;
     });
-  }, [activeCategory, items, search]);
+  }, [activeCategory, availability, items, search]);
 
   const summary = useMemo(
     () => [
@@ -460,6 +462,14 @@ export function MenuManager({
               value={search}
             />
           </div>
+          <label className="shrink-0 text-sm font-bold">
+            <span className="sr-only">Item availability</span>
+            <select className="focus-ring rounded-lg border border-stone-200 bg-white px-3 py-2" value={availability} onChange={(event) => setAvailability(event.target.value)}>
+              <option value="all">All availability</option>
+              <option value="available">Available</option>
+              <option value="unavailable">Unavailable</option>
+            </select>
+          </label>
           <div className="flex gap-2 overflow-x-auto pb-1">
             <button className={`shrink-0 rounded-full px-3 py-2 text-sm font-black ${activeCategory === "all" ? "bg-ink text-white" : "bg-stone-100 text-stone-700"}`} onClick={() => setActiveCategory("all")} type="button">
               All

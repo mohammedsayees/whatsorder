@@ -50,20 +50,30 @@ export async function getOpenBusinessDay(session: RestaurantAdminSession) {
 
 export async function getPreviousBusinessDays(
   session: RestaurantAdminSession,
-  limit = 30
+  { page, start, end }: { page: number; start?: string; end?: string }
 ) {
+  const pageSize = 25;
   const supabase = getSupabaseAdmin();
-  if (!supabase || session.role === "staff") return [];
+  if (!supabase || session.role === "staff") return { items: [], total: 0, pageSize };
 
-  const { data, error } = await supabase
+  let query = supabase
     .from("business_days")
-    .select("*")
+    .select("*", { count: "exact" })
     .eq("restaurant_id", session.restaurantId)
     .eq("status", "closed")
     .order("business_date", { ascending: false })
-    .limit(Math.min(100, Math.max(1, limit)));
-  if (error) throw new Error("Previous business days could not be loaded.");
-  return (data ?? []) as BusinessDay[];
+    .order("id", { ascending: false });
+  if (start) query = query.gte("business_date", start);
+  if (end) query = query.lte("business_date", end);
+
+  const offset = (page - 1) * pageSize;
+  const { data, count, error } = await query.range(offset, offset + pageSize - 1);
+  if (error && error.code !== "PGRST103") {
+    throw new Error("Closed history could not be loaded.");
+  }
+  const total = count ?? (await query.range(0, 0)).count;
+  if (total === null) throw new Error("Closed history could not be loaded.");
+  return { items: (data ?? []) as BusinessDay[], total, pageSize };
 }
 
 export async function getBusinessDayReportView(

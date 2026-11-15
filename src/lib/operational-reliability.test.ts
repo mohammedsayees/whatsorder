@@ -10,13 +10,13 @@ describe("restaurant operational reliability boundaries", () => {
   it("prints independently of audit telemetry persistence", () => {
     const printActions = source("src/components/admin/OrderPrintActions.tsx");
     const printFunction = printActions.slice(printActions.indexOf("function print("));
-    const printSchedule = printFunction.indexOf("window.setTimeout(() =>");
+    const printSchedule = printFunction.indexOf("printHtmlDocument(");
     const trackingCall = printFunction.indexOf("void recordOrderPrintEventsAction(");
 
     expect(printSchedule).toBeGreaterThan(-1);
     expect(trackingCall).toBeGreaterThan(printSchedule);
     expect(printActions).toContain(
-      'setPrintError("The print opened, but tracking could not be saved.")'
+      'setPrintError("The print request could not be logged.")'
     );
   });
 

@@ -146,33 +146,31 @@ export async function getCurrentShiftView(
 
 export async function getPreviousShifts(
   session: RestaurantAdminSession,
-  limit = 50
+  { page, startIso, endExclusiveIso }: { page: number; startIso?: string; endExclusiveIso?: string }
 ) {
+  const pageSize = 25;
   const supabase = getSupabaseAdmin();
-
-  if (!supabase) {
-    return [];
-  }
+  if (!supabase) return { items: [], total: 0, pageSize };
 
   let query = supabase
     .from("restaurant_shifts")
-    .select("*")
+    .select("*", { count: "exact" })
     .eq("restaurant_id", session.restaurantId)
     .eq("status", "closed")
     .order("opened_at", { ascending: false })
-    .limit(Math.min(100, Math.max(1, limit)));
+    .order("id", { ascending: false });
+  if (session.role === "staff") query = query.eq("opened_by_user_id", session.userId);
+  if (startIso) query = query.gte("opened_at", startIso);
+  if (endExclusiveIso) query = query.lt("opened_at", endExclusiveIso);
 
-  if (session.role === "staff") {
-    query = query.eq("opened_by_user_id", session.userId);
+  const offset = (page - 1) * pageSize;
+  const { data, count, error } = await query.range(offset, offset + pageSize - 1);
+  if (error && error.code !== "PGRST103") {
+    throw new Error("Closed history could not be loaded.");
   }
-
-  const { data, error } = await query;
-
-  if (error) {
-    throw new Error("Previous shifts could not be loaded.");
-  }
-
-  return (data ?? []) as RestaurantShift[];
+  const total = count ?? (await query.range(0, 0)).count;
+  if (total === null) throw new Error("Closed history could not be loaded.");
+  return { items: (data ?? []) as RestaurantShift[], total, pageSize };
 }
 
 export async function getUnassignedCompletedOrderCount(restaurantId: string) {

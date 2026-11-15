@@ -169,6 +169,8 @@ type OrdersPageOptions = {
 };
 
 type AdminOrdersPageOptions = Omit<OrdersPageOptions, "status"> & {
+  startIso?: string;
+  endExclusiveIso?: string;
   search?: string;
   source?: OrderSourceView;
   status?: AdminOrderStatusView;
@@ -1119,7 +1121,12 @@ export async function getAdminOrdersPage(
   const supabase = getSupabaseAdmin();
 
   if (supabase) {
-    const { data, error } = await supabase.rpc("get_admin_orders_page_v4", {
+    const hasDates = Boolean(options.startIso || options.endExclusiveIso);
+    const { data, error } = await supabase.rpc(hasDates ? "get_admin_orders_page_v5" : "get_admin_orders_page_v4", {
+      ...(hasDates ? {
+        target_start: options.startIso ?? null,
+        target_end_exclusive: options.endExclusiveIso ?? null
+      } : {}),
       target_source: options.source ?? "all",
       target_sort: options.sort ?? "oldest",
       target_restaurant_id: restaurantId,
@@ -1171,10 +1178,7 @@ export async function getAdminOrdersPage(
     productionDataFailure("Admin orders page");
   }
 
-  // Demo-mode fallback remains useful for local development. Production uses
-  // the v4 RPC so search, source, status counts and pagination are calculated together.
-  const broadStatus: OrderStatusView =
-    status === "completed" || status === "cancelled" ? status : "active";
+  // Keep demo filters and counts aligned with the production order queue.
   const search = options.search?.trim().toLocaleLowerCase() ?? "";
   const matchesWorkflow = (order: Order) => {
     if (status === "new") return order.status === "New";
@@ -1185,31 +1189,23 @@ export async function getAdminOrdersPage(
   };
   const sourceView = options.source ?? "all";
   const matchesSearch = (order: Order) =>
+    (!options.startIso || Date.parse(order.created_at) >= Date.parse(options.startIso)) &&
+    (!options.endExclusiveIso || Date.parse(order.created_at) < Date.parse(options.endExclusiveIso)) &&
     (sourceView === "all" || orderSource(order) === sourceView) && (
       !search ||
       order.id.toLocaleLowerCase().includes(search.replace(/^#/, "")) ||
       order.customer_name.toLocaleLowerCase().includes(search) ||
       order.customer_phone.toLocaleLowerCase().includes(search)
     );
-  const matchingDemoOrders = demoOrders
+  const ordersInView = demoOrders
     .filter((order) => order.restaurant_id === restaurantId)
     .filter(matchesWorkflow)
-    .filter(matchesSearch)
-    .filter((order) => fulfilment === "all" || order.fulfilment_type === fulfilment);
-  const demoPage = matchingDemoOrders.slice((page - 1) * pageSize, page * pageSize);
-  const [fallbackPage, fulfilmentCounts] = await Promise.all([
-    getOrdersPage(restaurantId, { fulfilment, page, pageSize, status: broadStatus }),
-    getOrderFulfilmentCounts(restaurantId, broadStatus)
-  ]);
-  const ordersPage = demoDataEnabled
-    ? {
-        items: demoPage,
-        page,
-        pageSize,
-        total: matchingDemoOrders.length,
-        totalPages: Math.ceil(matchingDemoOrders.length / pageSize)
-      }
-    : fallbackPage;
+    .filter(matchesSearch);
+  const matchingDemoOrders = ordersInView.filter(
+    (order) => fulfilment === "all" || order.fulfilment_type === fulfilment
+  );
+  const countFulfilment = (type: OrderFulfilmentView) =>
+    ordersInView.filter((order) => order.fulfilment_type === type).length;
 
   const countStatus = (view: AdminOrderStatusView) =>
     demoOrders
@@ -1224,8 +1220,18 @@ export async function getAdminOrdersPage(
       }).length;
 
   return {
-    ...ordersPage,
-    fulfilmentCounts,
+    items: matchingDemoOrders.slice((page - 1) * pageSize, page * pageSize),
+    page,
+    pageSize,
+    total: matchingDemoOrders.length,
+    totalPages: Math.ceil(matchingDemoOrders.length / pageSize),
+    fulfilmentCounts: {
+      all: ordersInView.length,
+      delivery: countFulfilment("delivery"),
+      takeaway: countFulfilment("takeaway"),
+      dine_in: countFulfilment("dine_in"),
+      car_pickup: countFulfilment("car_pickup")
+    },
     statusCounts: {
       active: countStatus("active"),
       new: countStatus("new"),
@@ -1535,12 +1541,18 @@ function segmentCustomersInMemory(
   }
 
   const needle = search?.toLowerCase() ?? null;
+  const digits = needle?.replace(/[^0-9]/g, "") ?? "";
+  const uaeMobile = demoRestaurant.country_code !== "IN" &&
+    needle && /^[+0-9(). -]+$/.test(needle) && /^(00971|971|0)?5[0-9]{8}$/.test(digits)
+    ? digits.slice(-9)
+    : null;
   const matched = customers
     .filter((customer) => {
       if (
         needle &&
         !customer.name.toLowerCase().includes(needle) &&
-        !customer.phone.toLowerCase().includes(needle)
+        !customer.phone.toLowerCase().includes(needle) &&
+        !(uaeMobile && new RegExp(`^(00971|971|0)?${uaeMobile}$`).test(customer.phone.replace(/[^0-9]/g, "")))
       ) {
         return false;
       }

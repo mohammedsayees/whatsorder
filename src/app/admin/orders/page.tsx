@@ -1,3 +1,5 @@
+import { isIsoDate } from "@/lib/finance";
+import { getRestaurantLocalization } from "@/lib/localization";
 import { NotificationDeliveryStatus } from "@/components/admin/NotificationDeliveryStatus";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -59,6 +61,8 @@ function positivePage(value?: string) {
 
 function ordersHref({
   fulfilment,
+  start,
+  end,
   page = 1,
   q,
   sort,
@@ -66,6 +70,8 @@ function ordersHref({
   status
 }: {
   fulfilment: OrderFulfilmentView;
+  start?: string;
+  end?: string;
   page?: number;
   q: string;
   sort: "oldest" | "overdue";
@@ -73,6 +79,8 @@ function ordersHref({
   status: AdminOrderStatusView;
 }) {
   const params = new URLSearchParams({ fulfilment, page: String(page), sort, status });
+  if (start) params.set("start", start);
+  if (end) params.set("end", end);
   if (q) params.set("q", q);
   if (source !== "all") params.set("source", source);
   return `/admin/orders?${params.toString()}`;
@@ -83,6 +91,8 @@ export default async function AdminOrdersPage({
 }: {
   searchParams: Promise<{
     fulfilment?: string;
+    start?: string;
+    end?: string;
     page?: string;
     q?: string;
     status?: string;
@@ -107,6 +117,16 @@ export default async function AdminOrdersPage({
   const sort = query.sort === "overdue" ? "overdue" : "oldest";
   const source = parseOrderSourceView(query.source);
   const q = query.q?.trim().slice(0, 80) ?? "";
+  const start = typeof query.start === "string" ? query.start : "";
+  const end = typeof query.end === "string" ? query.end : "";
+  const invalidDates = (start !== "" && !isIsoDate(start)) || (end !== "" && !isIsoDate(end)) ||
+    (start !== "" && end !== "" && start > end);
+  const dates = invalidDates ? {} : { start, end };
+  const { utcOffset } = getRestaurantLocalization(restaurant);
+  const startIso = dates.start ? new Date(`${dates.start}T00:00:00${utcOffset}`).toISOString() : undefined;
+  const endExclusiveIso = dates.end
+    ? new Date(Date.parse(`${dates.end}T00:00:00${utcOffset}`) + 86_400_000).toISOString()
+    : undefined;
   const highlightedOrderId = orderIdPattern.test(query.highlight ?? "")
     ? query.highlight
     : undefined;
@@ -118,6 +138,8 @@ export default async function AdminOrdersPage({
     getAdminOrdersPage(restaurant.id, {
       fulfilment,
       search: q,
+      startIso,
+      endExclusiveIso,
       sort,
       source,
       page: requestedPage,
@@ -128,7 +150,7 @@ export default async function AdminOrdersPage({
   ]);
   if (ordersPage.totalPages > 0 && requestedPage > ordersPage.totalPages) {
     redirect(
-      ordersHref({ fulfilment, page: ordersPage.totalPages, q, sort, source, status })
+      ordersHref({ ...dates, fulfilment, page: ordersPage.totalPages, q, sort, source, status })
     );
   }
 
@@ -205,7 +227,7 @@ export default async function AdminOrdersPage({
                 ? "bg-ink text-white shadow-sm"
                 : "bg-stone-100 text-stone-600 hover:bg-stone-200"
               }`}
-              href={ordersHref({ fulfilment, q, sort, source, status: tab.value })}
+              href={ordersHref({ ...dates, fulfilment, q, sort, source, status: tab.value })}
               key={tab.value}
             >
               {tab.label}
@@ -305,12 +327,28 @@ export default async function AdminOrdersPage({
                 <Link
                   aria-label="Clear order search"
                   className="focus-ring inline-flex items-center justify-center rounded-lg border border-stone-200 px-3 text-stone-500 hover:bg-stone-50"
-                  href={ordersHref({ fulfilment, q: "", sort, source, status })}
+                  href={ordersHref({ ...dates, fulfilment, q: "", sort, source, status })}
                 >
                   <X size={17} />
                 </Link>
               ) : null}
           </div>
+          <div className="flex flex-wrap items-end gap-2 sm:col-span-full">
+            <label className="text-xs font-bold">
+              Order date from
+              <input className="focus-ring mt-1 block rounded-lg border border-stone-200 px-3 py-2" defaultValue={start} name="start" type="date" />
+            </label>
+            <label className="text-xs font-bold">
+              Order date to
+              <input className="focus-ring mt-1 block rounded-lg border border-stone-200 px-3 py-2" defaultValue={end} name="end" type="date" />
+            </label>
+            {start || end ? (
+              <Link className="focus-ring rounded-lg px-3 py-2 text-xs font-bold" href={ordersHref({ fulfilment, q, sort, source, status })}>
+                Clear dates
+              </Link>
+            ) : null}
+          </div>
+          {invalidDates ? <p className="text-sm text-rose-700 sm:col-span-full" role="alert">Enter a valid date range. Showing all dates.</p> : null}
         </form>
       </section>
       <div className="mt-3">
@@ -324,12 +362,13 @@ export default async function AdminOrdersPage({
             restaurant={restaurant}
             riderAssignments={riderAssignments}
             riders={riders}
+            returnHref={ordersHref({ ...dates, fulfilment, page: requestedPage, q, sort, source, status })}
           />
         ) : (
           <div className="rounded-lg border border-dashed border-stone-300 bg-white px-5 py-14 text-center">
             <p className="font-black">No orders in this view</p>
             <p className="mt-1 text-sm text-stone-500">
-              {q ? "Try a different order number, customer or phone." : "Try another status, order type or source."}
+              {dates.start || dates.end ? "Try a wider date range." : q ? "Try a different order number, customer or phone." : "Try another status, order type or source."}
             </p>
           </div>
         )}
@@ -339,7 +378,7 @@ export default async function AdminOrdersPage({
         basePath="/admin/orders"
         page={ordersPage.page}
         pageSize={ordersPage.pageSize}
-        query={{ fulfilment, q, status, sort, ...(source !== "all" ? { source } : {}) }}
+        query={{ ...dates, fulfilment, q, status, sort, ...(source !== "all" ? { source } : {}) }}
         total={ordersPage.total}
         totalPages={ordersPage.totalPages}
       />

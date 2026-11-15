@@ -22,6 +22,7 @@ export function OrderPrintActions({
     receipt: false
   });
   const [printError, setPrintError] = useState<string | null>(null);
+  const [printRequested, setPrintRequested] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
   const kotAllowed = order.status !== "New" && order.status !== "Cancelled";
   const receiptAllowed = order.status !== "Cancelled";
@@ -68,29 +69,27 @@ export function OrderPrintActions({
 
     setIsPrinting(true);
     setPrintError(null);
+    setPrintRequested(false);
     const kinds: PrintKind[] = selection === "both" ? ["kot", "receipt"] : [selection];
 
     printHtmlDocument(
       renderOrderTickets({ order, restaurant, kinds, reprint: printed }),
-      setPrintError
+      setPrintError,
+      () => {
+        setPrintRequested(true);
+        markPrinted(kinds);
+        void recordOrderPrintEventsAction(
+          order.id,
+          kinds.map((kind) => ({ kind, isReprint: printed[kind] })),
+          navigator.userAgent
+        )
+          .then((trackingResult) => {
+            if (!trackingResult.ok) setPrintError(trackingResult.error);
+          })
+          .catch(() => setPrintError("The print request could not be logged."));
+      }
     );
-
-    markPrinted(kinds);
     window.setTimeout(() => setIsPrinting(false), 1_000);
-
-    void recordOrderPrintEventsAction(
-      order.id,
-      kinds.map((kind) => ({ kind, isReprint: printed[kind] })),
-      navigator.userAgent
-    )
-      .then((trackingResult) => {
-        if (!trackingResult.ok) {
-          setPrintError(trackingResult.error);
-        }
-      })
-      .catch(() => {
-        setPrintError("The print opened, but tracking could not be saved.");
-      });
   }
 
   return (
@@ -129,6 +128,11 @@ export function OrderPrintActions({
       {!kotAllowed && order.status === "New" ? (
         <p className="mt-2 text-center text-xs font-semibold text-stone-400">
           Accept the order to print the kitchen copy.
+        </p>
+      ) : null}
+      {printRequested ? (
+        <p role="status" className="mt-2 text-center text-xs font-semibold text-stone-600">
+          Print requested. Check the printer for the ticket.
         </p>
       ) : null}
       {printError ? (

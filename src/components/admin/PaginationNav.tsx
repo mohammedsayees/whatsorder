@@ -5,6 +5,8 @@ type PaginationNavProps = {
   basePath: string;
   page: number;
   pageSize: number;
+  pageParam?: string;
+  anchor?: string;
   query?: Record<string, string | undefined>;
   total: number;
   totalPages: number;
@@ -13,7 +15,9 @@ type PaginationNavProps = {
 function paginationHref(
   basePath: string,
   page: number,
-  query: Record<string, string | undefined>
+  query: Record<string, string | undefined>,
+  pageParam: string,
+  anchor: string
 ) {
   const search = new URLSearchParams();
 
@@ -22,15 +26,17 @@ function paginationHref(
       search.set(key, value);
     }
   });
-  search.set("page", String(page));
+  search.set(pageParam, String(page));
 
-  return `${basePath}?${search.toString()}`;
+  return `${basePath}?${search.toString()}${anchor ? `#${anchor}` : ""}`;
 }
 
 export function PaginationNav({
   basePath,
   page,
   pageSize,
+  pageParam = "page",
+  anchor = "",
   query = {},
   total,
   totalPages
@@ -54,7 +60,7 @@ export function PaginationNav({
         {page > 1 ? (
           <Link
             className="focus-ring inline-flex items-center gap-1 rounded-lg border border-stone-200 px-3 py-2 text-sm font-black text-stone-700 hover:bg-stone-50"
-            href={paginationHref(basePath, page - 1, query)}
+            href={paginationHref(basePath, page - 1, query, pageParam, anchor)}
           >
             <ChevronLeft size={16} />
             Previous
@@ -71,7 +77,7 @@ export function PaginationNav({
         {page < totalPages ? (
           <Link
             className="focus-ring inline-flex items-center gap-1 rounded-lg border border-stone-200 px-3 py-2 text-sm font-black text-stone-700 hover:bg-stone-50"
-            href={paginationHref(basePath, page + 1, query)}
+            href={paginationHref(basePath, page + 1, query, pageParam, anchor)}
           >
             Next
             <ChevronRight size={16} />

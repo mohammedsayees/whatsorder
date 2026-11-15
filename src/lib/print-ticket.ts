@@ -5,7 +5,8 @@
 
 export function printHtmlDocument(
   html: string,
-  onError?: (message: string) => void
+  onError?: (message: string) => void,
+  onPrintRequested?: () => void
 ) {
   const iframe = document.createElement("iframe");
   iframe.setAttribute("aria-hidden", "true");
@@ -47,7 +48,13 @@ export function printHtmlDocument(
     // Remove the iframe once the dialog closes (whether printed or cancelled).
     frameWindow.onafterprint = cleanup;
     frameWindow.focus();
-    frameWindow.print();
+    try {
+      frameWindow.print();
+      onPrintRequested?.();
+    } catch {
+      onError?.("The browser could not start printing. Please try again.");
+      cleanup();
+    }
 
     // Fallback cleanup for browsers that never fire onafterprint.
     window.setTimeout(cleanup, 60_000);

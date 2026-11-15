@@ -214,7 +214,7 @@ export function CheckoutForm({
             : "One final step: tap below to send this order to the restaurant on WhatsApp."}
         </p>
         <p className="mt-4 rounded-lg bg-stone-100 px-4 py-3 text-sm font-bold text-stone-700">
-          Reference: {pendingWhatsAppOrder.orderId}
+          {language === "ar" ? "رقم الطلب:" : "Reference:"} <bdi>{pendingWhatsAppOrder.orderId}</bdi>
         </p>
         {pendingWhatsAppOrder.onboardingTest ? (
           <aside className="mt-5 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-4 text-left text-violet-950">

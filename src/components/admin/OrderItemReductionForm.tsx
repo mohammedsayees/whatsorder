@@ -18,9 +18,11 @@ type SavedCorrection = {
 
 export function OrderItemReductionForm({
   order,
+  returnHref = "/admin/orders",
   restaurant
 }: {
   order: Order;
+  returnHref?: string;
   restaurant: Restaurant;
 }) {
   const [reductions, setReductions] = useState<Record<number, number>>({});
@@ -142,7 +144,7 @@ export function OrderItemReductionForm({
         </button>
         <Link
           className="focus-ring mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-stone-300 px-4 py-3 font-black text-stone-700"
-          href="/admin/orders"
+          href={returnHref}
         >
           <ArrowLeft size={18} /> Return to orders
         </Link>

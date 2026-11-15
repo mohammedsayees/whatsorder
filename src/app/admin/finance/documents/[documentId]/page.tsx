@@ -18,7 +18,7 @@ export default async function FinanceDocumentReviewPage({
   searchParams
 }: {
   params: Promise<{ documentId: string }>;
-  searchParams: Promise<{ error?: string; success?: string }>;
+  searchParams: Promise<{ error?: string; success?: string; bills?: string }>;
 }) {
   const [{ session, access }, route, query] = await Promise.all([
     requireFinancePermission("view"),
@@ -35,7 +35,7 @@ export default async function FinanceDocumentReviewPage({
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 lg:px-8">
-      <Link className="text-sm font-bold text-leaf" href="/admin/finance">← Back to Finance</Link>
+      <Link className="text-sm font-bold text-leaf" href={typeof query.bills === "string" && /^[1-9]\d*$/.test(query.bills) ? `/admin/finance?bills=${query.bills}#bill-review-queue` : "/admin/finance"}>← Back to Finance</Link>
       <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div><p className="text-sm font-black text-leaf">Private bill review</p><h1 className="text-2xl font-black text-ink">{document.original_name}</h1><p className="mt-1 text-xs text-stone-500">{document.page_count} page{document.page_count === 1 ? "" : "s"} · retained until {document.retention_until}</p></div>
         {access.approve && document.status !== "reviewed" ? <form action={deleteFinanceDocumentAction}><input name="document_id" type="hidden" value={document.id} /><button className="focus-ring inline-flex items-center gap-2 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-black text-red-700" type="submit"><Trash2 size={15} /> Delete unposted bill</button></form> : null}

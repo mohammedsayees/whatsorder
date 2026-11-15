@@ -62,17 +62,97 @@ export async function getFinanceCategories(restaurantId: string, includeInactive
   return (data ?? []) as FinanceCategory[];
 }
 
-export async function getFinanceExpenses(restaurantId: string) {
+type ExpenseDateRange = { start: string; end: string };
+
+function financeExpenseQuery({ start, end }: ExpenseDateRange) {
   const admin = getSupabaseAdmin();
-  if (!admin) return [];
-  const { data } = await admin
+  if (!admin) throw new Error("Expense history is unavailable.");
+
+  return {
+    admin,
+    filter<Query extends { gte: (column: string, value: string) => Query; lte: (column: string, value: string) => Query }>(query: Query) {
+      if (start) query = query.gte("incurred_on", start);
+      if (end) query = query.lte("incurred_on", end);
+      return query;
+    }
+  };
+}
+
+export async function getFinanceExpenses(
+  restaurantId: string,
+  range: ExpenseDateRange,
+  requestedPage: number
+) {
+  const { admin, filter } = financeExpenseQuery(range);
+  const pageSize = 25;
+  const list = filter(admin
     .from("finance_expenses")
-    .select("id,restaurant_id,category_id,description,supplier_name,incurred_on,subtotal_fils,input_vat_fils,total_fils,vat_inclusive,status,payment_status,payment_method,paid_on,created_at,finance_categories(name,classification)")
-    .eq("restaurant_id", restaurantId)
+    .select("id,restaurant_id,category_id,description,supplier_name,incurred_on,subtotal_fils,input_vat_fils,total_fils,vat_inclusive,status,payment_status,payment_method,paid_on,created_at,finance_categories(name,classification)", { count: "exact" })
+    .eq("restaurant_id", restaurantId))
     .order("incurred_on", { ascending: false })
     .order("created_at", { ascending: false })
-    .limit(250);
-  return (data ?? []) as unknown as FinanceExpense[];
+    .order("id", { ascending: false });
+  const offset = (requestedPage - 1) * pageSize;
+  const result = await list.range(offset, offset + pageSize - 1);
+  if (result.error && result.error.code !== "PGRST103") {
+    throw new Error("Expense history could not be loaded.");
+  }
+
+  const count = result.count ?? (await filter(admin
+    .from("finance_expenses")
+    .select("id", { count: "exact", head: true })
+    .eq("restaurant_id", restaurantId))).count;
+  if (count === null) throw new Error("Expense history could not be loaded.");
+
+  const total = count;
+  const totalPages = Math.ceil(total / pageSize);
+  return {
+    expenses: (result.data ?? []) as unknown as FinanceExpense[],
+    total,
+    totalPages,
+    pageSize
+  };
+}
+
+export async function getFinanceExpenseSummary(restaurantId: string, range: ExpenseDateRange) {
+  const { admin, filter } = financeExpenseQuery(range);
+  const batchSize = 250;
+  const totals = { operating: 0, purchase: 0, drafts: 0 };
+  let afterId: string | undefined;
+
+  while (true) {
+    let query = filter(admin
+      .from("finance_expenses")
+      .select("id,status,total_fils,finance_categories(classification)")
+      .eq("restaurant_id", restaurantId)
+      .in("status", ["draft", "approved"]))
+      .order("id")
+      .limit(batchSize);
+    if (afterId) query = query.gt("id", afterId);
+
+    const { data, error } = await query;
+    if (error || !data) throw new Error("Expense totals could not be loaded.");
+    const rows = data as unknown as Array<
+      Pick<FinanceExpense, "id" | "status" | "total_fils"> & {
+        finance_categories: { classification: FinanceCategory["classification"] } | null;
+      }
+    >;
+
+    for (const row of rows) {
+      if (row.status === "draft") {
+        totals.drafts += 1;
+      } else {
+        const classification = row.finance_categories?.classification;
+        if (classification === "operating" || classification === "purchase") {
+          totals[classification] += Number(row.total_fils);
+        }
+      }
+    }
+
+    const last = rows.at(-1);
+    if (!last) return totals;
+    afterId = last.id;
+  }
 }
 
 export async function getFinanceRecurringCosts(restaurantId: string) {
