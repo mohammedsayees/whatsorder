@@ -156,19 +156,18 @@ export function OrderStatusActions({
               Credit available: {countryCode === "IN" ? "INR" : "AED"} {credit.available.toFixed(2)}
               {credit.available < orderTotal ? " · Limit too low for this order" : ""}
             </p>
-          ) : (
-            restaurant && creditCustomers.length > 0 ? (
-              <AttachCreditCustomer
-                canManageCredit={canManageCredit}
-                creditCustomers={creditCustomers}
-                disabled={busy}
-                onDone={() => router.refresh()}
-                orderId={orderId}
-                orderTotal={orderTotal}
-                restaurant={restaurant}
-              />
-            ) : null
-          )}
+          ) : null}
+          {restaurant && creditCustomers.length > 0 ? (
+            <AttachCreditCustomer
+              canManageCredit={canManageCredit}
+              creditCustomers={creditCustomers}
+              disabled={busy}
+              onDone={() => router.refresh()}
+              orderId={orderId}
+              orderTotal={orderTotal}
+              restaurant={restaurant}
+            />
+          ) : null}
         </details>
       ) : nextStatus ? (
         <form
