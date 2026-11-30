@@ -9,7 +9,8 @@ import type {
   DeliveryRider,
   Order,
   OrderRiderAssignment,
-  Restaurant
+  Restaurant,
+  StaffCreditCustomerOption
 } from "@/lib/types";
 import {
   OptimisticOrderStatusProvider,
@@ -53,6 +54,8 @@ export function OrderList({
   riderAssignments = {},
   customers = [],
   customerCredit = { byCustomerId: {}, byPhone: {} },
+  creditCustomers = [],
+  canManageCredit = false,
   discountLimitPercent = null,
   paymentChanges = {}
 }: {
@@ -63,6 +66,8 @@ export function OrderList({
   riderAssignments?: Record<string, OrderRiderAssignment>;
   customers?: Customer[];
   customerCredit?: CustomerCreditMaps;
+  creditCustomers?: StaffCreditCustomerOption[];
+  canManageCredit?: boolean;
   /** Most this user may discount (% of subtotal); null = unlimited. */
   discountLimitPercent?: number | null;
   paymentChanges?: Record<string, OrderPaymentChange>;
@@ -210,6 +215,9 @@ export function OrderList({
                 ) : null}
                 {isOperational ? (
                   <OrderStatusActions
+                    canManageCredit={canManageCredit}
+                    creditCustomers={creditCustomers}
+                    restaurant={restaurant}
                     credit={
                       (order.customer_id
                         ? customerCredit.byCustomerId[order.customer_id]
