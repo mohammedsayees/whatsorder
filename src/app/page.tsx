@@ -18,7 +18,7 @@ const landingFontsHref =
   "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Noto+Sans+Malayalam:wght@400;500;600&display=swap";
 
 const landingStyles = String.raw`/* Hallmark · shape: Proof Sheets (custom direction, owner.com as the user's structural and tonal reference) · genre: modern-minimal · theme: custom (by request) · redesign: full · job: sign up
- * hero: Corridor over a wide panel · nav: three-part bar, four real destinations · footer: mast · imagery: the product built, library stand-ins · signature: a WhatsApp chat turning into a kitchen ticket on the brand-green panel
+ * hero: Corridor over a wide panel · nav: three-part bar, four real destinations · footer: mast · imagery: real product screens from Chai Xpress, the product built where a capture would show private data · signature: a WhatsApp chat turning into a kitchen ticket on the brand-green panel
  * axes: light/grotesk-sans/green · posture: committed · contrast: pass · fold: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H5 E4 S4 R4 V3 · weakest: V, the user asked for owner.com's feel; kept it WhatsOrder's own with the logo's greens, the chat-to-ticket signature and the commission calculator */
 /* Hallmark · waive 37 · Arabic and Malayalam faces load only for the AR and ML language switch, never in running use beside Geist */
@@ -178,6 +178,16 @@ button, input { font: inherit; }
 .sample blockquote { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: var(--text-xl); line-height: 1.3; letter-spacing: -0.03em; }
 .sample figcaption { font-size: var(--text-sm); }
 .sample .chip--sample { position: absolute; top: var(--space-md); inset-inline-end: var(--space-md); z-index: 1; }
+
+/* real product screens */
+.photo.screen { display: grid; place-items: center; padding: var(--space-xl); background: var(--grad-brand); }
+.photo.screen img { position: static; width: auto; height: auto; max-width: 100%; max-height: 520px; border-radius: 28px; box-shadow: var(--shadow-float); }
+.panel-visual.screens { align-items: start; }
+.phone-shot { margin: 0; display: grid; gap: var(--space-sm); justify-items: center; }
+.phone-shot img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: top; border-radius: var(--radius-card); background: var(--color-paper); box-shadow: var(--shadow-card); }
+.phone-shot figcaption { font-size: var(--text-sm); font-weight: 500; color: var(--color-muted); }
+.shot.wide { grid-column: 1 / -1; }
+.shot-img { width: 100%; height: auto; border-radius: var(--radius-card); background: var(--color-paper); box-shadow: var(--shadow-card); }
 
 /* ---------- money (green sheet) ---------- */
 .money { position: relative; overflow: hidden; margin-top: var(--section-gap-s); background: var(--grad-brand); color: var(--color-on-pine); padding-block: var(--section-gap-s) calc(var(--section-gap-s) + var(--radius-sheet)); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; }
@@ -515,9 +525,9 @@ const landingMarkup = String.raw`<header class="site-head">
 <section class="proof-sec">
   <div class="container">
     <div class="split">
-    <figure class="photo" data-slot="chai-xpress" data-alt="Chai Xpress, Ajman">
-      <img src="/landing/stand-in-chapati.jpg" alt="Hands rolling chapati dough on a floured board" width="1280" height="963" loading="lazy">
-    </figure>
+    <figure class="photo screen">
+        <img src="/landing/shot-pwa-home.jpg" alt="The Chai Xpress ordering page on a phone: delivery, pickup, to car and dine-in, a stamp card two orders from a free burger, and an evening combo offer" width="720" height="1251" loading="lazy">
+      </figure>
     <div class="place-copy">
       <h2>Running every day at Chai Xpress, Ajman.</h2>
       <p>WhatsOrder is built inside a working cafe, not a lab. Open the real menu, add a karak to your cart and see exactly what your customers would see.</p>
@@ -616,24 +626,15 @@ const landingMarkup = String.raw`<header class="site-head">
             <li>Counter orders entered by staff</li>
           </ul>
         </div>
-        <div class="panel-visual one">
-          <div class="shot-ui" aria-hidden="true" data-no-i18n>
-            <div class="cols">
-              <div class="col">
-                <p class="col-h"><span>New</span><span class="num">1</span></p>
-                <div class="mini is-new" data-q="1"><b><span>#1044</span><span class="num">8:44 PM</span></b><span>Karak Tea ×3</span><span>Car pickup</span></div>
-              </div>
-              <div class="col">
-                <p class="col-h"><span>Making</span><span class="num">1</span></p>
-                <div class="mini"><b><span>#1043</span><span class="num">8:41 PM</span></b><span>Karak Tea ×2, Zinger Burger, Fresh Lime Juice</span><span>Delivery</span></div>
-              </div>
-              <div class="col">
-                <p class="col-h"><span>Ready</span><span class="num">2</span></p>
-                <div class="mini"><b><span>#1041</span><span class="num">8:32 PM</span></b><span>Karak Tea ×1</span><span>Dine-in</span></div>
-                <div class="mini"><b><span>#1042</span><span class="num">8:35 PM</span></b><span>Samosa ×2</span><span>Pickup</span></div>
-              </div>
-            </div>
-          </div>
+        <div class="panel-visual screens">
+          <figure class="phone-shot">
+            <img src="/landing/shot-pwa-menu.jpg" alt="The Chai Xpress menu on a phone, with best sellers, photos, prices and an add button" width="720" height="1400" loading="lazy" data-q="1">
+            <figcaption>What your customer sees</figcaption>
+          </figure>
+          <figure class="phone-shot">
+            <img src="/landing/shot-orders.jpg" alt="The WhatsOrder orders board with three active takeaway orders, their items and a complete and collect payment button" width="900" height="1162" loading="lazy" data-q="2">
+            <figcaption>What your counter sees</figcaption>
+          </figure>
         </div>
       </div>
 
@@ -651,9 +652,16 @@ const landingMarkup = String.raw`<header class="site-head">
           </ul>
         </div>
         <div class="panel-visual">
+          <figure class="shot wide">
+            <img class="shot-img" src="/landing/shot-posters.jpg" alt="Four WhatsApp posters made by WhatsOrder for Chai Xpress items, each with a price and an order on WhatsApp QR code" width="1100" height="458" loading="lazy" data-q="1">
+            <figcaption>
+              <h3>Posters made from your menu</h3>
+              <p>Pick an item and a look, then share it on WhatsApp.</p>
+            </figcaption>
+          </figure>
           <figure class="shot">
             <div class="shot-ui" aria-hidden="true" data-no-i18n>
-              <div class="msg" data-q="1"><span class="msg-head">Daily recap, Tuesday</span>Solid Tuesday: <b>41 orders, AED 1,490</b>, your best in 4 weeks. <b>Karak Tea is rising</b> (+30% on last week). Make it today's hero: pair it with samosa from 4 to 6 PM to lift your quiet hour.</div>
+              <div class="msg" data-q="2"><span class="msg-head">Daily recap, Tuesday</span>Solid Tuesday: <b>41 orders, AED 1,490</b>, your best in 4 weeks. <b>Karak Tea is rising</b> (+30% on last week). Make it today's hero: pair it with samosa from 4 to 6 PM to lift your quiet hour.</div>
             </div>
             <figcaption>
               <h3>A morning recap that tells you what to do</h3>
@@ -661,11 +669,7 @@ const landingMarkup = String.raw`<header class="site-head">
             </figcaption>
           </figure>
           <figure class="shot">
-            <div class="shot-ui" aria-hidden="true" data-no-i18n>
-              <div class="msg" data-q="2">How was order <b>#1043</b>? <span class="stars">★★★★★</span></div>
-              <div class="msg out" data-q="3">5/5, karak was perfect</div>
-              <span class="chip chip--ok tally" data-q="4">This week: 4.7 stars from 12 reviews</span>
-            </div>
+            <img class="shot-img" src="/landing/shot-feedback.jpg" alt="The customer feedback page: average rating 5.0 from a verified completed order" width="900" height="395" loading="lazy" data-q="3">
             <figcaption>
               <h3>Feedback tied to the exact order</h3>
               <p>Every completed order asks one question, so you can spot a bad night by item and fix it.</p>
@@ -925,7 +929,6 @@ const landingMarkup = String.raw`<header class="site-head">
       <span>© <span id="yr"></span> WhatsOrder</span>
       <span>@whatsorder.ae</span>
       <span>whatsorder.ae@gmail.com</span>
-      <span>Stand-in photo: <a href="https://commons.wikimedia.org/wiki/File:Kneading_Chapati_Dough_04.jpg" target="_blank" rel="noopener">Ssemmanda will</a>, CC BY-SA 4.0</span>
     </div>
   </div>
 </footer>
@@ -1010,6 +1013,10 @@ const landingScript = String.raw`// year
     var AR = {
       "Pause animation": "إيقاف الحركة مؤقتاً",
       "Play animation": "تشغيل الحركة",
+      "What your customer sees": "ما يراه عميلك",
+      "What your counter sees": "ما يراه فريق الكاونتر",
+      "Posters made from your menu": "ملصقات مصنوعة من قائمتك",
+      "Pick an item and a look, then share it on WhatsApp.": "اختر صنفاً وتصميماً، ثم شاركه على واتساب.",
       "Live at Chai Xpress, Ajman": "يعمل الآن في تشاي إكسبريس، عجمان",
       "For cafes and small restaurants in the UAE": "للمقاهي والمطاعم الصغيرة في الإمارات",
       "From": "ابتداءً من",
@@ -1197,6 +1204,10 @@ const landingScript = String.raw`// year
     var ML = {
       "Pause animation": "ആനിമേഷൻ നിർത്തുക",
       "Play animation": "ആനിമേഷൻ പ്ലേ ചെയ്യുക",
+      "What your customer sees": "നിങ്ങളുടെ കസ്റ്റമർ കാണുന്നത്",
+      "What your counter sees": "നിങ്ങളുടെ കൗണ്ടറിൽ കാണുന്നത്",
+      "Posters made from your menu": "നിങ്ങളുടെ മെനുവിൽ നിന്ന് തയ്യാറാക്കിയ പോസ്റ്ററുകൾ",
+      "Pick an item and a look, then share it on WhatsApp.": "ഒരു ഐറ്റവും ഡിസൈനും തിരഞ്ഞെടുത്ത് വാട്ട്സ്ആപ്പിൽ ഷെയർ ചെയ്യൂ.",
       "Live at Chai Xpress, Ajman": "ചായ് എക്സ്പ്രസ്, അജ്മാനിൽ ലൈവ്",
       "From": "മുതൽ",
       "WhatsOrder gives your cafe its own menu link, turns each chat into a clean order ticket, and remembers every customer. No commission, ever.": "WhatsOrder നിങ്ങളുടെ കഫേക്ക് സ്വന്തം മെനു ലിങ്ക് നൽകുന്നു, ഓരോ ചാറ്റും വ്യക്തമായ ഓർഡർ ടിക്കറ്റാക്കുന്നു, ഓരോ ഉപഭോക്താവിനെയും ഓർക്കുന്നു. ഒരിക്കലും കമ്മീഷൻ ഇല്ല.",
