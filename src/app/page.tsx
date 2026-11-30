@@ -14,14 +14,17 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-const landingStyles = String.raw`@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Noto+Sans+Malayalam:wght@400;500;600;700&display=swap");
+const landingFontsHref =
+  "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Noto+Sans+Malayalam:wght@400;500;600;700&display=swap";
 
-:root{
+const landingStyles = String.raw`:root{
     --pine:#0B3D2E;
     --emerald:#0FA36B;
     --emerald-bright:#12B87B;
+    --emerald-ink:#0B7F53;
+    --emerald-ink-hover:#096B46;
     --karak:#E8912D;
-    --karak-deep:#C97615;
+    --karak-deep:#A35E0E;
     --paper:#FDFDFB;
     --paper-2:#EAF6F0;
     --ink:#1A2420;
@@ -76,8 +79,8 @@ const landingStyles = String.raw`@import url("https://fonts.googleapis.com/css2?
     cursor:pointer;transition:transform .15s ease, box-shadow .2s ease, background .2s ease;
     white-space:nowrap;
   }
-  .btn-primary{background:var(--emerald);color:#fff;box-shadow:0 10px 24px -12px rgba(15,163,107,.7)}
-  .btn-primary:hover{background:var(--emerald-bright);transform:translateY(-2px)}
+  .btn-primary{background:var(--emerald-ink);color:#fff;box-shadow:0 10px 24px -12px rgba(11,127,83,.7)}
+  .btn-primary:hover{background:var(--emerald-ink-hover);transform:translateY(-2px)}
   .btn-ghost{background:transparent;color:var(--pine);border-color:var(--line)}
   .btn-ghost:hover{border-color:var(--pine);transform:translateY(-2px);background:#fff}
   .btn-wa{background:var(--wa);color:#073b24}
@@ -135,7 +138,7 @@ const landingStyles = String.raw`@import url("https://fonts.googleapis.com/css2?
 
   .ticket .card-top{background:var(--paper-2);justify-content:space-between}
   .ticket .card-top .lbl{display:flex;align-items:center;gap:.5rem}
-  .ticket .badge{font-family:"Geist Mono",monospace;font-size:.62rem;color:var(--emerald);background:rgba(15,163,107,.1);padding:.18rem .45rem;border-radius:5px;letter-spacing:.04em}
+  .ticket .badge{font-family:"Geist Mono",monospace;font-size:.62rem;color:var(--emerald-ink);background:rgba(15,163,107,.1);padding:.18rem .45rem;border-radius:5px;letter-spacing:.04em}
   .ticket-body{padding:.9rem .95rem;font-family:"Geist Mono",monospace;font-size:.82rem}
   .trow{display:flex;justify-content:space-between;padding:.32rem 0;border-bottom:1px dashed var(--line);opacity:0;transform:translateY(6px)}
   .trow .qty{color:var(--ink-soft)}
@@ -171,13 +174,13 @@ const landingStyles = String.raw`@import url("https://fonts.googleapis.com/css2?
   .money h2{color:#fff}
   .money .sec-head p{color:#bcd3c8}
   .calc{margin-top:42px;display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
-  .calc-control label{font-family:"Geist Mono",monospace;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:#9fc0b2}
+  .calc-control label{font-size:.95rem;font-weight:500;color:#bcd3c8}
   .bignum{font-family:"Bricolage Grotesque";font-weight:700;font-size:clamp(2.2rem,5vw,3.2rem);color:#fff;line-height:1;margin:.4rem 0 1.3rem}
   .bignum small{font-size:1rem;color:#9fc0b2;font-family:"Geist Mono",monospace;font-weight:400;letter-spacing:.04em}
   input[type=range]{width:100%;-webkit-appearance:none;appearance:none;height:6px;border-radius:999px;background:#1c5a45;outline-offset:6px}
   input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:var(--karak);border:4px solid #0B3D2E;cursor:pointer;box-shadow:0 0 0 1px var(--karak)}
   input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--karak);border:4px solid #0B3D2E;cursor:pointer}
-  .rng-scale{display:flex;justify-content:space-between;font-family:"Geist Mono",monospace;font-size:.7rem;color:#7da491;margin-top:.5rem}
+  .rng-scale{display:flex;justify-content:space-between;font-family:"Geist Mono",monospace;font-size:.72rem;color:#9fc0b2;margin-top:.5rem}
   .calc-out{background:#0a3527;border:1px solid #1c5a45;border-radius:var(--r-lg);padding:26px;box-shadow:var(--shadow)}
   .breakdown{display:flex;flex-direction:column;gap:14px}
   .brk{display:flex;justify-content:space-between;align-items:baseline;padding-bottom:14px;border-bottom:1px dashed #1c5a45}
@@ -186,10 +189,10 @@ const landingStyles = String.raw`@import url("https://fonts.googleapis.com/css2?
   .brk.bad .v{color:#ff9a8b}
   .brk.flat .v{color:#eaf3ee}
   .keep{margin-top:6px;background:var(--karak);color:#3a2406;border-radius:var(--r-md);padding:16px 18px}
-  .keep .k{font-size:.78rem;font-family:"Geist Mono",monospace;letter-spacing:.06em;text-transform:uppercase}
+  .keep .k{font-size:.9rem;font-weight:600}
   .keep .v{font-family:"Bricolage Grotesque";font-weight:700;font-size:2rem;line-height:1.1}
   .keep .yr{font-family:"Geist Mono",monospace;font-size:.82rem;opacity:.85}
-  .calc-foot{margin-top:18px;font-size:.8rem;color:#7da491}
+  .calc-foot{margin-top:18px;font-size:.85rem;color:#9fc0b2}
 
   /* ---------- problem cards ---------- */
 
@@ -272,7 +275,7 @@ const landingStyles = String.raw`@import url("https://fonts.googleapis.com/css2?
   .srow.out .val{color:var(--karak-deep)}
   .sresult{display:flex;justify-content:space-between;align-items:center;margin-top:.7rem;padding-top:.7rem;border-top:2px solid var(--ink)}
   .sresult .lab{font-family:"Instrument Sans";font-weight:600;color:var(--pine)}
-  .balanced{display:inline-flex;align-items:center;gap:.4rem;background:rgba(15,163,107,.12);color:var(--emerald);font-weight:600;padding:.3rem .6rem;border-radius:999px;font-size:.8rem}
+  .balanced{display:inline-flex;align-items:center;gap:.4rem;background:rgba(15,163,107,.12);color:var(--emerald-ink);font-weight:600;padding:.3rem .6rem;border-radius:999px;font-size:.8rem}
   .balanced svg{width:14px;height:14px}
 
   /* AI menu card */
@@ -296,7 +299,7 @@ const landingStyles = String.raw`@import url("https://fonts.googleapis.com/css2?
   .crow .cc.feat-lbl{color:var(--ink);font-weight:500}
   .crow .cc.mkt{color:var(--ink-soft);border-left:1px solid var(--line)}
   .crow .cc.wo{background:rgba(15,163,107,.055);border-left:1px solid var(--line);color:var(--pine);font-weight:600}
-  .crow.chead .cc{font-family:"Geist Mono",monospace;font-size:.72rem;letter-spacing:.09em;text-transform:uppercase;font-weight:500;background:var(--paper-2);color:var(--ink-soft)}
+  .crow.chead .cc{font-size:.9rem;font-weight:600;background:var(--paper-2);color:var(--ink-soft)}
   .crow.chead .cc.wo{background:var(--pine);color:#fff}
   .crow .cc svg{width:17px;height:17px;flex:0 0 auto}
   .cc.wo svg{color:var(--emerald)}
@@ -307,13 +310,13 @@ const landingStyles = String.raw`@import url("https://fonts.googleapis.com/css2?
     .crow .cc.feat-lbl{font-weight:700;background:var(--paper-2);padding-bottom:8px}
     .crow .cc.mkt,.crow .cc.wo{border-left:none;padding-top:8px}
     .cc.mkt::before{content:"Marketplace";font-family:"Geist Mono",monospace;font-size:.66rem;text-transform:uppercase;letter-spacing:.07em;color:var(--karak-deep);width:88px;flex:0 0 auto}
-    .cc.wo::before{content:"WhatsOrder";font-family:"Geist Mono",monospace;font-size:.66rem;text-transform:uppercase;letter-spacing:.07em;color:var(--emerald);width:88px;flex:0 0 auto}
+    .cc.wo::before{content:"WhatsOrder";font-family:"Geist Mono",monospace;font-size:.66rem;text-transform:uppercase;letter-spacing:.07em;color:var(--emerald-ink);width:88px;flex:0 0 auto}
   }
 
   /* ===== growth / AI section ===== */
   .recap-msg{background:#fff;border-radius:12px;border-top-left-radius:3px;padding:.7rem .8rem;font-size:.84rem;line-height:1.5;max-width:95%;box-shadow:0 1px 1px rgba(0,0,0,.06)}
   .recap-msg b{color:var(--pine)}
-  .recap-msg .rec-head{display:flex;align-items:center;gap:.4rem;font-family:"Geist Mono",monospace;font-size:.64rem;letter-spacing:.06em;text-transform:uppercase;color:var(--emerald);margin-bottom:.35rem}
+  .recap-msg .rec-head{display:flex;align-items:center;gap:.4rem;font-family:"Geist Mono",monospace;font-size:.64rem;letter-spacing:.06em;text-transform:uppercase;color:var(--emerald-ink);margin-bottom:.35rem}
   .recap-msg .rec-head::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--emerald)}
 
   /* ===== sticky mobile CTA ===== */
@@ -1459,7 +1462,15 @@ const landingScript = String.raw`// year
 export default function LandingPage() {
   return (
     <>
+      {/* A real <link> instead of a CSS @import, so fonts download in parallel with the page CSS. */}
+      <link rel="preconnect" href="https://fonts.googleapis.com" />
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+      <link rel="stylesheet" href={landingFontsHref} precedence="default" />
       <style dangerouslySetInnerHTML={{ __html: landingStyles }} />
+      {/* Without JS the reveal never runs; show the hero chat and ticket as-is. */}
+      <noscript>
+        <style>{".bubble,.trow,.tmeta,.ttotal{opacity:1!important;transform:none!important}"}</style>
+      </noscript>
       <div dangerouslySetInnerHTML={{ __html: landingMarkup }} />
       <Script id="whatsorder-landing-interactions" strategy="afterInteractive">
         {landingScript}
