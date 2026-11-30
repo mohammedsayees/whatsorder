@@ -111,11 +111,12 @@ button, input { font: inherit; }
 .lang-switch button.on { background: var(--color-paper); color: var(--color-ink); box-shadow: 0 1px 3px oklch(22% 0.012 160 / 0.12); }
 @media (max-width: 78rem) { .nav-links { gap: var(--space-lg); } .nav-cta .btn:not(.btn--primary) { display: none; } }
 @media (max-width: 64rem) { .nav-links { display: none; } .nav { grid-template-columns: 1fr auto; } }
-@media (max-width: 40rem) { .nav-cta .btn--primary { display: none; } }
+@media (max-width: 40rem) { .nav-cta .btn--primary { display: none; } .nav { gap: var(--space-sm); } .brand { font-size: var(--text-md); gap: var(--space-2xs); } .brand img { width: 28px; height: 28px; } .lang-switch button { padding: 0 var(--space-xs); } }
 
 /* ---------- hero (centred head over a wide brand panel) ---------- */
 .hero { padding-block: var(--space-2xl) 0; text-align: center; }
-.hero-copy { display: grid; justify-items: center; gap: var(--space-lg); }
+.hero-copy { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: var(--space-lg); }
+.hero-copy > * { max-width: 100%; }
 .hero h1 { max-width: 16ch; }
 .hero h1 span { display: block; }
 .hero .lead { max-width: 52ch; }
@@ -400,7 +401,18 @@ body.lang-ar h1, body.lang-ar h2 { line-height: 1.25; }
 body.lang-ml h1 { font-size: clamp(2.25rem, 3.4vw + 0.5rem, 3.75rem); line-height: 1.3; }
 body.lang-ml h2 { font-size: clamp(1.75rem, 2vw + 1rem, 2.75rem); line-height: 1.3; }
 body.lang-ml h3, body.lang-ml summary { line-height: 1.4; }
+/* Malayalam glyphs run about 1.4x wider than Latin: widen the measures set in ch and step the display sizes down */
+body.lang-ml .hero h1 { max-width: 24ch; }
+body.lang-ml h2, body.lang-ml .sec-head.center h2 { max-width: 30ch; }
+body.lang-ml .close h2 { max-width: 24ch; font-size: clamp(1.75rem, 2.4vw + 0.75rem, 3rem); }
+body.lang-ml .facts dt { font-size: clamp(1.75rem, 2.2vw + 0.75rem, 2.75rem); white-space: nowrap; }
+body.lang-ml .lead { max-width: 60ch; }
+body.lang-ml .money h2 { font-size: clamp(1.75rem, 1.8vw + 1rem, 2.6rem); max-width: 26ch; }
 [dir=rtl] [data-no-i18n] { direction: ltr; }
+/* Malayalam and Arabic labels run longer than English: let controls wrap instead of pushing the column past the screen */
+body.lang-ml .btn, body.lang-ar .btn, body.lang-ml .hero-chip, body.lang-ar .hero-chip { white-space: normal; text-align: center; line-height: 1.35; padding-block: var(--space-xs); height: auto; }
+body.lang-ml .hero-chip, body.lang-ar .hero-chip { min-height: 36px; }
+body.lang-ml .nav-cta .btn { font-size: var(--text-sm); }
 
 /* responsive */
 @media (max-width: 60rem) {
