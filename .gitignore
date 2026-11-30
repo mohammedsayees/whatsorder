@@ -16,3 +16,6 @@ supabase/.temp/
 
 playwright-report/
 test-results/
+
+# Hallmark design-lint working files (screenshots, before/after records)
+.hallmark/
