@@ -169,11 +169,12 @@ button, input { font: inherit; }
 .live-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); }
 .live { display: inline-flex; align-items: center; gap: var(--space-xs); font-size: var(--text-sm); font-weight: 500; color: var(--color-ok); }
 .samples { margin-top: var(--gap-columns); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap-columns); }
-.sample { margin: 0; position: relative; min-height: 380px; border-radius: var(--radius-card); overflow: hidden; display: grid; align-content: end; background: var(--color-pine); color: var(--color-on-pine); }
+.sample { margin: 0; position: relative; min-height: 380px; aspect-ratio: auto; border-radius: var(--radius-card); overflow: hidden; display: grid; align-content: end; background: var(--color-pine); color: var(--color-on-pine); }
 .sample img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .sample::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 30%, oklch(18% 0.02 160 / 0.86) 100%); }
-.sample.textonly { background: var(--color-mint); color: var(--color-ink); }
-.sample.textonly::after { display: none; }
+.sample.ui { background: var(--color-sand); }
+.sample.ui img { object-position: top left; }
+.sample.ui::after { background: linear-gradient(180deg, transparent 20%, oklch(22% 0.04 160 / 0.9) 70%); }
 .sample > div { position: relative; z-index: 1; padding: var(--space-lg); display: grid; gap: var(--space-xs); }
 .sample blockquote { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: var(--text-xl); line-height: 1.3; letter-spacing: -0.03em; }
 .sample figcaption { font-size: var(--text-sm); }
@@ -943,21 +944,23 @@ const landingMarkup = String.raw`<header class="site-head">
 // Replace with the owner's real photos and quotes before showing them anywhere live.
 const sampleProofMarkup = String.raw`<div class="samples" data-no-i18n>
       <figure class="sample">
-        <img src="/landing/stand-in-tea.jpg" alt="" width="960" height="640" loading="lazy">
+        <img src="/landing/card-karak.jpg" alt="" width="515" height="434" loading="lazy">
         <span class="chip chip--sample">Sample</span>
         <div>
           <blockquote>Our regulars order karak on WhatsApp every evening. Now each one lands as a ticket.</blockquote>
-          <figcaption>Sample quote, cafe owner, Ajman. Stand-in photo: <a href="https://commons.wikimedia.org/wiki/File:Tea_in_action.jpg" target="_blank" rel="noopener">Tesla Delacroix</a>, CC BY-SA 4.0</figcaption>
+          <figcaption>Sample quote, cafe owner, Ajman</figcaption>
         </div>
       </figure>
-      <figure class="sample textonly">
+      <figure class="sample ui">
+        <img src="/landing/card-orders.jpg" alt="" width="900" height="540" loading="lazy">
         <span class="chip chip--sample">Sample</span>
         <div>
           <blockquote>We stopped copying orders from chats onto paper at the counter.</blockquote>
           <figcaption>Sample quote, restaurant manager, Sharjah</figcaption>
         </div>
       </figure>
-      <figure class="sample textonly">
+      <figure class="sample ui">
+        <img src="/landing/card-shift.jpg" alt="" width="900" height="413" loading="lazy">
         <span class="chip chip--sample">Sample</span>
         <div>
           <blockquote>Cash-up at midnight takes five minutes, and the drawer matches.</blockquote>
