@@ -9,500 +9,392 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0B3D2E",
+  themeColor: "#f6f1e9",
   width: "device-width",
   initialScale: 1,
 };
 
 const landingFontsHref =
-  "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Noto+Sans+Malayalam:wght@400;500;600;700&display=swap";
+  "https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600&family=Red+Hat+Text:wght@400;500&family=Red+Hat+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Noto+Sans+Malayalam:wght@400;500;600&display=swap";
 
-const landingStyles = String.raw`:root{
-    --pine:#0B3D2E;
-    --emerald:#0FA36B;
-    --emerald-bright:#12B87B;
-    --emerald-ink:#0B7F53;
-    --emerald-ink-hover:#096B46;
-    --karak:#E8912D;
-    --karak-deep:#A35E0E;
-    --paper:#FDFDFB;
-    --paper-2:#EAF6F0;
-    --ink:#1A2420;
-    --ink-soft:#4C5650;
-    --line:#E2EAE5;
-    --wa:#25D366;
-    --white:#ffffff;
-    --r-lg:22px;
-    --r-md:14px;
-    --r-sm:9px;
-    --maxw:1180px;
-    --shadow:0 1px 2px rgba(11,61,46,.06), 0 18px 40px -22px rgba(11,61,46,.28);
-    --shadow-soft:0 1px 2px rgba(11,61,46,.05), 0 10px 30px -20px rgba(11,61,46,.25);
-  }
+const landingStyles = String.raw`/* Hallmark · shape: Ledger Proof (draw: manual) · genre: modern-minimal · theme: Furrow (deal 3/3, seed commission-free-whatsapp-ordering-menu-7265·f1586053·2026-11-30·r0) · redesign: full · job: sign up
+ * hero: Stage · nav: three-part bar, four real destinations · footer: mast · imagery: the product built, one library stand-in · signature: a WhatsApp chat turning into a kitchen ticket on the notebook grid
+ * axes: light/grotesk-sans/warm · posture: committed · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: P, the page argues direct orders over delivery apps; led the money section with the owner's own calculator instead of a slogan band */
+/* Hallmark · waive 37 · Arabic and Malayalam faces load only for the AR and ML language switch, never together with the Red Hat set in running use */
+/* Hallmark · waive 47b · one route between the chat and the ticket inside a single notebook panel, no device frame, the product's own order ticket */
+/* Hallmark · waive 84 · the order board and shift slip hold real customer orders and cash; a capture would publish private data, so they are built with sample values */
+/* Hallmark · dropped the tracked label "For cafes and small restaurants in the UAE" above the headline · 54 names it · kept as the line under the actions */
+/* Hallmark · reworded "Same orders. You keep the margin — and the customer." to "Same orders. You keep the margin and the customer." · 19 names the dash */
+/* Hallmark · reworded "15–30%, forever" to "15 to 30%, forever" · 19 names the dash */
+/* Hallmark · reworded "browser — no download" to "browser. No download" · 19 names the dash */
+/* Hallmark · reworded "Monthly orders you move to direct" to "Monthly sales you move to direct" · the label sat over an AED amount */
+/* Hallmark · waive 44c · the hero visual runs from 157 to 817px at 1440 x 900; the text block is centred on it and the linter measures the text alone */
+/* Hallmark · waive 79 · the notebook panel fills the hero to 84px above the fold; the gap it reports is under the text column beside the panel */
+/* Hallmark · dropped #stage · the reveal script it served is gone; the hero no longer hides content at rest (62) */
+/* Hallmark · dismissed kept figures 4 weeks, 1,240, 1,360 · they sit in the second and third switcher panels, present in the markup and shown on their tab */
+/* Hallmark · note 58 · the pricing tiers and the FAQ keep every plan line and answer the owner wrote; trimming them is the owner's call, listed in the handoff */
+/* Hallmark · dropped "Founding offer · first 50 restaurants" in the receipt head · 63 names the dot · the same offer now reads as the full sentence there */
+:root {
+  color-scheme: light;
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.8125rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.25rem; --text-xl: 1.5625rem; --text-2xl: 1.953rem; --text-3xl: 2.441rem;
+  --text-display-s: clamp(2.25rem, 4vw + 0.5rem, 3.75rem); --text-display: clamp(2.75rem, 4.2vw + 0.5rem, 4.75rem);
+  --text-section: clamp(2rem, 2.5vw + 1rem, 3.5rem); --text-title: clamp(1.25rem, 0.75vw + 0.875rem, 1.625rem); --text-lead: clamp(1.125rem, 0.35vw + 1rem, 1.375rem);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --dur-micro: 120ms; --dur-short: 220ms;
+  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --z-raised: 10; --z-sticky: 200; --z-sticky-nav: 300;
+  --color-paper: oklch(96% 0.011 85); --color-paper-2: oklch(99.5% 0.005 85); --color-paper-3: oklch(92% 0.016 85);
+  --color-ink: oklch(18% 0.006 60); --color-ink-2: oklch(28% 0.008 60); --color-muted: oklch(44% 0.012 60); --color-rule: oklch(88% 0.013 85);
+  --color-on-ink: oklch(96% 0.011 85); --color-on-ink-muted: oklch(80% 0.012 85); --color-ink-rule: oklch(34% 0.008 60);
+  --color-accent: oklch(70% 0.19 40); --color-accent-ink: oklch(18% 0.006 60); --color-accent-soft: oklch(91% 0.05 50); --color-focus: oklch(56% 0.19 40); --color-focus-on-ink: oklch(76% 0.17 45);
+  --color-green: oklch(48% 0.11 150); --color-green-soft: oklch(92% 0.04 150);
+  --color-loss: oklch(50% 0.17 30); --color-loss-on-ink: oklch(78% 0.12 30);
+  --color-grid: oklch(90% 0.014 85); --color-grid-strong: oklch(85% 0.018 85); --color-sheet: oklch(99.3% 0.004 85);
+  --font-display: "Red Hat Display", "Red Hat Text", ui-sans-serif, sans-serif; --font-body: "Red Hat Text", ui-sans-serif, system-ui, sans-serif;
+  --font-outlier: "Red Hat Mono", ui-monospace, monospace;
+  --font-ar: "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif; --font-ml: "Noto Sans Malayalam", ui-sans-serif, system-ui, sans-serif;
+  --radius-card: 10px; --radius-entry: 14px; --radius-pill: 6px; --rule-hair: 1px;
+  --shadow-card: 0 1px 2px oklch(18% 0.006 60 / 0.08), 0 14px 28px -16px oklch(18% 0.006 60 / 0.28);
+  --shadow-lift: 0 1px 1px oklch(18% 0.006 60 / 0.1), 0 2px 4px -1px oklch(18% 0.006 60 / 0.1), 0 24px 44px -20px oklch(18% 0.006 60 / 0.42);
+  --tracking-display: -0.035em; --display-weight: 600;
+  --nav-h: 72px;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { overflow-x: clip; }
+html { scroll-padding-top: calc(var(--nav-h) + var(--space-lg)); }
+body { margin: 0; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-body); font-size: var(--text-md); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+::selection { background: var(--color-accent-soft); color: var(--color-ink); }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.16em; }
+h1, h2, h3 { margin: 0; font-family: var(--font-display); font-weight: var(--display-weight); font-synthesis: none; letter-spacing: var(--tracking-display); line-height: 1.05; overflow-wrap: break-word; min-width: 0; text-wrap: balance; }
+h1 { max-width: 14ch; font-size: var(--text-display); line-height: 1.0; }
+h2 { max-width: 24ch; font-size: var(--text-section); }
+h3 { max-width: 40ch; font-size: var(--text-title); line-height: 1.2; letter-spacing: -0.02em; }
+p { margin: 0; text-wrap: pretty; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+img { max-width: 100%; height: auto; display: block; }
+svg { display: block; }
+button, input { font: inherit; }
+.container { width: 100%; max-width: var(--container); margin-inline: auto; padding-inline: var(--gutter); }
+.num { font-family: var(--font-outlier); font-variant-numeric: tabular-nums; }
+.lead { font-size: var(--text-lead); line-height: 1.45; color: var(--color-muted); max-width: 46ch; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-  *{box-sizing:border-box}
-  html{scroll-behavior:smooth}
-  body{
-    margin:0;
-    background:var(--paper);
-    color:var(--ink);
-    font-family:"Instrument Sans",system-ui,sans-serif;
-    font-size:17px;
-    line-height:1.6;
-    -webkit-font-smoothing:antialiased;
-    text-rendering:optimizeLegibility;
-    overflow-x:hidden;
-  }
-  a{color:inherit;text-decoration:none}
-  img{max-width:100%;display:block}
-  button{font-family:inherit}
+/* ---------- keys (moulded, 6px) ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); min-height: 48px; padding: 0 var(--space-lg); border: var(--rule-hair) solid var(--color-grid-strong); border-radius: var(--radius-pill); background: var(--color-paper-2); color: var(--color-ink); font-weight: 500; text-decoration: none; white-space: nowrap; cursor: pointer; box-shadow: inset 0 1px 0 var(--color-sheet), 0 1px 1px var(--color-rule); transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+.btn:hover { border-color: var(--color-ink); }
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.btn--primary { background: var(--color-accent); color: var(--color-accent-ink); border-color: color-mix(in oklab, var(--color-accent) 78%, var(--color-ink)); box-shadow: inset 0 1px 0 color-mix(in oklab, var(--color-sheet) 32%, transparent), inset 0 -1px 0 color-mix(in oklab, var(--color-ink) 10%, transparent); }
+.btn--primary:hover { background: color-mix(in oklab, var(--color-accent) 90%, var(--color-ink)); border-color: var(--color-ink); }
+.btn--ink { background: var(--color-ink); color: var(--color-on-ink); border-color: var(--color-ink); box-shadow: none; }
+.btn--ink:hover { background: var(--color-ink-2); }
+.btn .wa { width: 18px; height: 18px; color: var(--color-green); flex: 0 0 auto; }
 
-  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 24px}
+/* ---------- nav ---------- */
+.site-head { position: sticky; top: 0; z-index: var(--z-sticky-nav); background: color-mix(in oklab, var(--color-paper) 94%, transparent); backdrop-filter: blur(10px); border-bottom: var(--rule-hair) solid var(--color-ink); }
+.nav { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-lg); min-height: var(--nav-h); }
+.brand { display: inline-flex; align-items: center; gap: var(--space-xs); font-family: var(--font-display); font-weight: 600; font-size: var(--text-lg); letter-spacing: -0.02em; text-decoration: none; white-space: nowrap; }
+.brand img { width: 32px; height: 32px; }
+.nav-links { display: flex; justify-content: center; gap: var(--space-lg); font-size: var(--text-sm); font-weight: 500; }
+.nav-links a { text-decoration: none; color: var(--color-ink-2); white-space: nowrap; padding-block: var(--space-xs); border-bottom: 2px solid transparent; }
+.nav-links a:hover { border-bottom-color: var(--color-accent); color: var(--color-ink); }
+.nav-cta { display: flex; align-items: center; gap: var(--space-sm); }
+.lang-switch { display: inline-flex; gap: var(--space-3xs); padding: var(--space-3xs); border: var(--rule-hair) solid var(--color-grid-strong); border-radius: var(--radius-pill); background: var(--color-paper-2); }
+.lang-switch button { min-height: 36px; padding: 0 var(--space-sm); border: 0; border-radius: 4px; background: transparent; color: var(--color-muted); font-size: var(--text-sm); font-weight: 500; cursor: pointer; white-space: nowrap; }
+.lang-switch button:hover { color: var(--color-ink); }
+.lang-switch button.on { background: var(--color-ink); color: var(--color-on-ink); }
+@media (max-width: 75rem) { .nav-links { gap: var(--space-md); } .nav-cta .btn:not(.btn--primary) { display: none; } }
+@media (max-width: 64rem) { .nav-links { display: none; } .nav { grid-template-columns: 1fr auto; } }
+@media (max-width: 40rem) { .nav-cta .btn--primary { display: none; } }
 
-  .eyebrow{
-    font-family:"Geist Mono",ui-monospace,monospace;
-    font-size:.72rem;font-weight:500;letter-spacing:.18em;text-transform:uppercase;
-    color:var(--karak-deep);
-    display:inline-flex;align-items:center;gap:.55rem;
-  }
+/* ---------- hero (Stage) ---------- */
+.hero { min-height: calc(100svh - var(--nav-h)); display: grid; align-items: center; padding-block: var(--space-xl); }
+.hero-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-2xl); align-items: center; }
+.hero-copy { display: grid; gap: var(--space-lg); justify-items: start; }
+.hero-copy .lead { max-width: 40ch; }
+.hero-cta { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: var(--space-xs); }
+.hero-terms { display: grid; gap: var(--space-2xs); font-size: var(--text-sm); color: var(--color-muted); }
 
-  /* ---------- focus + a11y ---------- */
-  a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible{
-    outline:3px solid var(--karak);outline-offset:3px;border-radius:6px;
-  }
+/* the notebook panel: chat in, ticket out */
+.board { margin: 0; position: relative; border-radius: var(--radius-card); border: var(--rule-hair) solid var(--color-grid-strong); background: linear-gradient(var(--color-grid) 1px, transparent 1px) 0 0 / 8px 8px, linear-gradient(90deg, var(--color-grid) 1px, transparent 1px) 0 0 / 8px 8px, var(--color-paper-2); padding: var(--space-xl); display: grid; grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr); align-items: center; gap: var(--space-md); min-height: min(660px, calc(100svh - var(--nav-h) - 2 * var(--space-xl))); }
+.board figcaption { position: absolute; inset-inline-start: var(--space-xl); bottom: var(--space-md); font-size: var(--text-sm); color: var(--color-muted); }
+.chat { border-radius: var(--radius-entry); background: var(--color-paper-3); box-shadow: 0 0 0 1px var(--color-ink), var(--shadow-card); overflow: hidden; }
+.chat-head { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-sm) var(--space-md); background: var(--color-ink); color: var(--color-on-ink); font-size: var(--text-sm); font-weight: 500; }
+.chat-head .ava { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--color-green); color: var(--color-on-ink); font-size: var(--text-xs); font-weight: 600; }
+.chat-body { display: grid; gap: var(--space-xs); padding: var(--space-md); }
+.bubble { max-width: 88%; padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-card); font-size: var(--text-sm); line-height: 1.4; background: var(--color-sheet); box-shadow: 0 1px 0 var(--color-grid-strong); justify-self: start; border-start-start-radius: 2px; }
+.bubble.out { justify-self: end; background: var(--color-green-soft); border-start-start-radius: var(--radius-card); border-start-end-radius: 2px; }
+.bubble time { display: block; margin-top: var(--space-3xs); text-align: end; font-family: var(--font-outlier); font-size: var(--text-xs); color: var(--color-muted); }
+.route { width: 56px; height: 56px; border-radius: 50%; background: var(--color-ink); color: var(--color-on-ink); display: grid; place-items: center; }
+.route svg { width: 24px; height: 24px; }
+[dir=rtl] .route svg { transform: scaleX(-1); }
+.ticket { border-radius: var(--radius-entry); background: var(--color-paper-2); box-shadow: 0 0 0 1px var(--color-ink), var(--shadow-lift); overflow: hidden; }
+.ticket-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-sm); padding: var(--space-sm) var(--space-md); background: var(--color-ink); color: var(--color-on-ink); font-size: var(--text-sm); font-weight: 500; }
+.ticket-head .num { color: var(--color-on-ink-muted); }
+.ticket-no { padding: var(--space-md) var(--space-md) var(--space-xs); font-family: var(--font-display); font-weight: 600; font-size: 2.75rem; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.ticket-rows { padding: 0 var(--space-md); }
+.ticket-rows > div { display: flex; justify-content: space-between; gap: var(--space-sm); padding: var(--space-xs) 0; border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-sm); }
+.ticket-rows .num { font-size: var(--text-sm); }
+.ticket-rows .qty { color: var(--color-muted); }
+.ticket-meta { display: grid; gap: var(--space-2xs); padding: var(--space-xs) var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-sm); color: var(--color-muted); }
+.ticket-meta div { display: flex; gap: var(--space-xs); align-items: center; }
+.ticket-meta svg { width: 14px; height: 14px; flex: 0 0 auto; color: var(--color-ink); }
+.ticket-total { display: flex; justify-content: space-between; margin: 0 var(--space-md); padding: var(--space-sm) 0; border-top: 2px solid var(--color-ink); font-weight: 500; }
+.ticket-foot { display: flex; justify-content: flex-end; padding: 0 var(--space-md) var(--space-md); }
+.chip { display: inline-flex; align-items: center; gap: var(--space-2xs); min-height: 28px; padding: 0 var(--space-xs); border-radius: 4px; font-size: var(--text-sm); font-weight: 500; white-space: nowrap; }
+.chip--ok { background: var(--color-green-soft); color: var(--color-green); }
+.chip--ok svg { width: 14px; height: 14px; }
 
-  /* ---------- buttons ---------- */
-  .btn{
-    display:inline-flex;align-items:center;gap:.55rem;
-    font-weight:600;font-size:1rem;
-    padding:.85rem 1.4rem;border-radius:999px;border:1.5px solid transparent;
-    cursor:pointer;transition:transform .15s ease, box-shadow .2s ease, background .2s ease;
-    white-space:nowrap;
-  }
-  .btn-primary{background:var(--emerald-ink);color:#fff;box-shadow:0 10px 24px -12px rgba(11,127,83,.7)}
-  .btn-primary:hover{background:var(--emerald-ink-hover);transform:translateY(-2px)}
-  .btn-ghost{background:transparent;color:var(--pine);border-color:var(--line)}
-  .btn-ghost:hover{border-color:var(--pine);transform:translateY(-2px);background:#fff}
-  .btn-wa{background:var(--wa);color:#073b24}
-  .btn-wa:hover{transform:translateY(-2px);filter:brightness(1.04)}
+/* ---------- figures ---------- */
+.figures-sec { border-top: var(--rule-hair) solid var(--color-ink); border-bottom: var(--rule-hair) solid var(--color-ink); background: var(--color-paper-2); }
+.facts { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.facts > div { padding: var(--space-xl) var(--space-lg) var(--space-xl) 0; }
+.facts > div + div { padding-inline-start: var(--space-lg); border-inline-start: var(--rule-hair) solid var(--color-rule); }
+.facts dt { font-family: var(--font-display); font-weight: 600; font-size: var(--text-display-s); line-height: 1; letter-spacing: -0.03em; }
+.facts dd { margin: var(--space-xs) 0 0; color: var(--color-muted); max-width: 24ch; }
 
-  /* ---------- header ---------- */
-  header{position:sticky;top:0;z-index:50;background:rgba(253,253,251,.82);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
-  .nav{display:flex;align-items:center;justify-content:space-between;gap:20px;height:68px}
-  .brand{display:flex;align-items:center;gap:.6rem;font-family:"Bricolage Grotesque";font-weight:700;font-size:1.18rem;letter-spacing:-.02em;color:var(--pine);white-space:nowrap;flex:0 0 auto}
-  .brand-mark{width:36px;height:36px;flex:0 0 auto;object-fit:contain}
-  .nav-links{display:flex;align-items:center;flex-wrap:nowrap;gap:1.3rem;font-size:.95rem;color:var(--ink-soft);font-weight:500}
-  .nav-links a{white-space:nowrap}
-  .nav-links a:hover{color:var(--pine)}
-  .nav-cta{display:flex;align-items:center;gap:.7rem;flex:0 0 auto}
-  @media(max-width:1230px){.nav-links{gap:1rem}.nav-cta .btn-ghost{display:none}}
-  @media(max-width:980px){.nav-links{display:none}}
-  body.lang-ml .nav-links{font-size:.85rem;gap:.9rem}
-  body.lang-ar .nav-links{font-size:.9rem;gap:1.05rem}
-  @media(max-width:1440px){
-    body.lang-ar .nav-cta .btn-ghost,body.lang-ml .nav-cta .btn-ghost{display:none}
-  }
-  @media(max-width:1080px){
-    body.lang-ar .nav-links,body.lang-ml .nav-links{display:none}
-  }
+/* ---------- the place (proof) ---------- */
+.place-sec { padding-block: var(--section-gap); }
+.split { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-2xl); align-items: center; }
+.photo { margin: 0; position: relative; aspect-ratio: 4 / 3; border-radius: var(--radius-card); overflow: hidden; background: var(--color-paper-3); }
+.photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: contrast(1.08) saturate(0.94); }
+.place-copy { display: grid; gap: var(--space-lg); justify-items: start; }
+.place-copy p { color: var(--color-muted); max-width: 44ch; font-size: var(--text-lead); line-height: 1.45; }
+.live-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); }
+.live { font-size: var(--text-sm); font-weight: 500; color: var(--color-green); }
 
-  /* ---------- hero ---------- */
-  .hero{position:relative;padding:72px 0 30px;isolation:isolate}
-  .hero::before{content:"";position:absolute;inset:-10% 0 0;z-index:-1;pointer-events:none;
-    background:
-      radial-gradient(46% 42% at 80% 26%,rgba(15,163,107,.14),transparent 70%),
-      radial-gradient(34% 34% at 10% 8%,rgba(232,145,45,.12),transparent 70%);}
-  .hero-grid{position:relative;display:grid;grid-template-columns:1.02fr .98fr;gap:54px;align-items:center}
-  .hero h1{font-size:clamp(2.5rem,5.4vw,4.25rem);margin:.7rem 0 0;color:var(--pine)}
-  .hero p.lede{font-size:1.18rem;color:var(--ink-soft);margin:1.4rem 0 0;max-width:33ch}
-  .hero-cta{display:flex;gap:.8rem;margin-top:2rem;flex-wrap:wrap}
+/* ---------- money (ink band) ---------- */
+.money { background: var(--color-ink); color: var(--color-on-ink); padding-block: var(--section-gap-s); }
+.money :focus-visible { outline-color: var(--color-focus-on-ink); }
+.money .lead { color: var(--color-on-ink-muted); }
+.money-grid { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: var(--space-2xl); align-items: start; }
+.money-head { display: grid; gap: var(--space-lg); }
+.calc-control { margin-top: var(--space-xl); display: grid; gap: var(--space-sm); }
+.calc-control label { font-size: var(--text-md); font-weight: 500; color: var(--color-on-ink-muted); }
+.bignum { font-family: var(--font-display); font-weight: 600; font-size: var(--text-display-s); line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.bignum small { font-family: var(--font-body); font-size: var(--text-md); font-weight: 400; letter-spacing: 0; color: var(--color-on-ink-muted); }
+input[type=range] { width: 100%; height: 44px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--color-ink-rule); }
+input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--color-ink-rule); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -11px; border-radius: var(--radius-pill); background: var(--color-accent); border: 2px solid var(--color-on-ink); }
+input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: var(--radius-pill); background: var(--color-accent); border: 2px solid var(--color-on-ink); }
+input[type=range]:focus-visible { outline: 2px solid var(--color-focus-on-ink); outline-offset: 4px; }
+.rng-scale { display: flex; justify-content: space-between; font-size: var(--text-sm); color: var(--color-on-ink-muted); }
+.calc-notes { display: grid; gap: var(--space-2xs); margin-top: var(--space-md); font-size: var(--text-sm); color: var(--color-on-ink-muted); max-width: 52ch; }
+.sheet { position: relative; background: var(--color-sheet); color: var(--color-ink); border-radius: 3px; padding: var(--space-xl); box-shadow: var(--shadow-lift); }
+.brk { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-md); padding: var(--space-md) 0; border-bottom: var(--rule-hair) solid var(--color-rule); }
+.brk:first-child { border-top: var(--rule-hair) solid var(--color-ink); }
+.brk .k { color: var(--color-muted); max-width: 30ch; }
+.brk .v { font-family: var(--font-outlier); font-variant-numeric: tabular-nums; font-size: var(--text-lg); white-space: nowrap; }
+.brk.bad .v { color: var(--color-loss); }
+.keep { margin-top: var(--space-lg); padding: var(--space-lg); border-radius: var(--radius-card); background: var(--color-accent); color: var(--color-accent-ink); display: grid; gap: var(--space-2xs); }
+.keep .k { font-weight: 500; }
+.keep .v { font-family: var(--font-display); font-weight: 600; font-size: var(--text-display-s); line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.keep .yr { font-family: var(--font-outlier); font-size: var(--text-sm); }
 
-  /* hero signature device: chat -> ticket */
-  .device{position:relative}
-  .stage{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:center}
-  .arrow{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;
-    width:46px;height:46px;border-radius:50%;background:var(--pine);display:grid;place-items:center;box-shadow:0 10px 24px -10px rgba(11,61,46,.6)}
-  .arrow svg{width:22px;height:22px}
-  @media(max-width:560px){.arrow{transform:translate(-50%,-50%) rotate(90deg)}}
+/* ---------- steps ---------- */
+.how { padding-block: var(--section-gap-l) var(--section-gap); }
+.sec-head { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: var(--space-2xl); align-items: end; margin-bottom: var(--space-2xl); }
+.sec-head .lead { justify-self: end; }
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap-columns); counter-reset: step; }
+.steps li { counter-increment: step; border-top: var(--rule-hair) solid var(--color-ink); padding-top: var(--space-lg); display: grid; gap: var(--space-sm); align-content: start; }
+.steps li::before { content: counter(step); font-family: var(--font-display); font-weight: 600; font-size: 5.5rem; line-height: 0.9; letter-spacing: -0.04em; color: var(--color-ink); }
+.steps p { color: var(--color-muted); max-width: 38ch; }
 
-  .chatcard, .ticket{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow);overflow:hidden}
-  .card-top{display:flex;align-items:center;gap:.55rem;padding:.7rem .85rem;border-bottom:1px solid var(--line);font-size:.78rem;font-weight:600;color:var(--ink-soft)}
-  .card-top .dot{width:9px;height:9px;border-radius:50%}
-  .chatcard .card-top{background:#075E54;color:#dff3e9;border-bottom:none}
-  .chatcard .card-top .ava{width:24px;height:24px;border-radius:50%;background:#25d366;display:grid;place-items:center;color:#073b24;font-weight:700;font-size:.7rem;font-family:"Bricolage Grotesque"}
-  .chat-body{padding:.85rem .8rem;background:linear-gradient(#ECE5DD,#ECE5DD);display:flex;flex-direction:column;gap:.5rem;min-height:230px}
-  .bubble{max-width:86%;padding:.5rem .68rem;border-radius:12px;font-size:.86rem;line-height:1.4;box-shadow:0 1px 1px rgba(0,0,0,.06);opacity:0;transform:translateY(8px)}
-  .bubble.in{background:#fff;align-self:flex-start;border-top-left-radius:3px}
-  .bubble.out{background:#DCF8C6;align-self:flex-end;border-top-right-radius:3px}
-  .bubble .t{display:block;font-size:.62rem;color:#667;text-align:right;margin-top:.15rem;font-family:"Geist Mono",monospace}
+/* ---------- features (switcher) ---------- */
+.feat-sec { background: var(--color-paper-3); padding-block: var(--section-gap-s); border-top: var(--rule-hair) solid var(--color-grid-strong); }
+.seg { display: inline-flex; flex-wrap: wrap; gap: var(--space-3xs); padding: var(--space-2xs); margin-bottom: var(--space-xl); border-radius: var(--radius-pill); border: var(--rule-hair) solid var(--color-grid-strong); background: var(--color-paper-2); }
+.seg button { min-height: 44px; padding: 0 var(--space-lg); border: 0; border-radius: 4px; background: transparent; color: var(--color-muted); font-weight: 500; cursor: pointer; white-space: nowrap; }
+.seg button:hover { color: var(--color-ink); }
+.seg button[aria-selected=true] { background: var(--color-accent); color: var(--color-accent-ink); }
+.switch:not(.ready) .seg { display: none; }
+.switch.ready .panel:not(.on) { display: none; }
+.switch.ready .panel-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.panel { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-2xl); align-items: start; }
+.panel + .panel { margin-top: var(--space-2xl); }
+.switch.ready .panel + .panel { margin-top: 0; }
+.panel-list { display: grid; gap: var(--space-md); align-content: start; }
+.ruled { border-top: var(--rule-hair) solid var(--color-ink); }
+.ruled li { position: relative; padding: var(--space-sm) 0 var(--space-sm) var(--space-xl); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.ruled li::before { content: ""; position: absolute; inset-inline-start: var(--space-2xs); top: 1.15em; width: 12px; height: 7px; border-inline-start: 2px solid var(--color-green); border-bottom: 2px solid var(--color-green); transform: rotate(-45deg); }
+[dir=rtl] .ruled li { padding: var(--space-sm) var(--space-xl) var(--space-sm) 0; }
+[dir=rtl] .ruled li::before { transform: rotate(45deg); }
+.ruled li.is-soon { color: var(--color-muted); }
+.ruled li.is-soon::before { border-color: var(--color-muted); }
+.panel-visual { display: grid; gap: var(--gap-columns); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.panel-visual.one { grid-template-columns: minmax(0, 1fr); }
+.shot { margin: 0; display: grid; gap: var(--space-md); align-content: start; }
+.shot-ui { border-radius: var(--radius-card); border: var(--rule-hair) solid var(--color-grid-strong); background: linear-gradient(var(--color-grid) 1px, transparent 1px) 0 0 / 8px 8px, linear-gradient(90deg, var(--color-grid) 1px, transparent 1px) 0 0 / 8px 8px, var(--color-paper-2); padding: var(--space-lg); min-height: 300px; display: grid; align-content: center; gap: var(--space-sm); }
+.shot figcaption { display: grid; gap: var(--space-2xs); }
+.shot figcaption p { color: var(--color-muted); max-width: 44ch; }
+.msg { border-radius: var(--radius-card); background: var(--color-sheet); box-shadow: 0 0 0 1px var(--color-grid-strong); padding: var(--space-sm) var(--space-md); font-size: var(--text-sm); line-height: 1.5; max-width: 92%; }
+.msg.out { justify-self: end; background: var(--color-green-soft); box-shadow: none; }
+.msg b { font-weight: 500; }
+.msg .stars { color: var(--color-ink); letter-spacing: 0.1em; }
+.msg-head { display: block; font-weight: 500; color: var(--color-green); margin-bottom: var(--space-2xs); }
+.tally { justify-self: start; }
+/* order board */
+.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-sm); }
+.col-h { margin: 0 0 var(--space-xs); font-size: var(--text-sm); font-weight: 500; color: var(--color-muted); display: flex; justify-content: space-between; }
+.mini { border-radius: var(--radius-card); background: var(--color-sheet); box-shadow: 0 0 0 1px var(--color-ink); padding: var(--space-sm); font-size: var(--text-sm); display: grid; gap: var(--space-3xs); }
+.mini + .mini { margin-top: var(--space-xs); }
+.mini b { font-weight: 500; display: flex; justify-content: space-between; }
+.mini span { color: var(--color-muted); }
+.mini.is-new { box-shadow: 0 0 0 2px var(--color-accent); }
+/* cash slip */
+.slip { border-radius: var(--radius-card); background: var(--color-sheet); box-shadow: 0 0 0 1px var(--color-ink), var(--shadow-card); padding: var(--space-md) var(--space-lg); font-size: var(--text-sm); }
+.slip > div { display: flex; justify-content: space-between; gap: var(--space-md); padding: var(--space-xs) 0; border-bottom: var(--rule-hair) solid var(--color-rule); }
+.slip .lab { color: var(--color-muted); }
+.slip .out .num { color: var(--color-loss); }
+.slip .result { border-bottom: 0; border-top: 2px solid var(--color-ink); margin-top: var(--space-xs); padding-top: var(--space-sm); align-items: center; }
+.slip .result .lab { color: var(--color-ink); font-weight: 500; }
 
-  .ticket .card-top{background:var(--paper-2);justify-content:space-between}
-  .ticket .card-top .lbl{display:flex;align-items:center;gap:.5rem}
-  .ticket .badge{font-family:"Geist Mono",monospace;font-size:.62rem;color:var(--emerald-ink);background:rgba(15,163,107,.1);padding:.18rem .45rem;border-radius:5px;letter-spacing:.04em}
-  .ticket-body{padding:.9rem .95rem;font-family:"Geist Mono",monospace;font-size:.82rem}
-  .trow{display:flex;justify-content:space-between;padding:.32rem 0;border-bottom:1px dashed var(--line);opacity:0;transform:translateY(6px)}
-  .trow .qty{color:var(--ink-soft)}
-  .tmeta{margin-top:.7rem;display:flex;flex-direction:column;gap:.3rem;font-size:.74rem;color:var(--ink-soft);opacity:0;transform:translateY(6px)}
-  .tmeta .row{display:flex;gap:.5rem;align-items:flex-start}
-  .tmeta svg{width:13px;height:13px;flex:0 0 auto;margin-top:.12rem;color:var(--emerald)}
-  .ttotal{margin-top:.7rem;padding-top:.6rem;border-top:2px solid var(--ink);display:flex;justify-content:space-between;font-weight:600;font-size:.95rem;color:var(--pine);opacity:0;transform:translateY(6px)}
+/* ---------- compare (ruled table on the sheet) ---------- */
+.compare-sec { padding-block: var(--section-gap); }
+.compare { width: 100%; border-collapse: collapse; background: var(--color-sheet); border-radius: var(--radius-card); box-shadow: 0 0 0 1px var(--color-ink); overflow: hidden; }
+.compare th, .compare td { padding: var(--space-md) var(--space-lg); text-align: start; border-bottom: var(--rule-hair) solid var(--color-rule); vertical-align: middle; }
+.compare thead th { font-size: var(--text-sm); font-weight: 500; color: var(--color-muted); background: var(--color-paper-3); border-bottom: var(--rule-hair) solid var(--color-ink); }
+.compare thead th.wo { background: var(--color-ink); color: var(--color-on-ink); }
+.compare tbody th { font-weight: 500; width: 40%; }
+.compare td { color: var(--color-muted); width: 30%; }
+.compare td.wo { color: var(--color-ink); font-weight: 500; background: var(--color-green-soft); }
+.compare tr:last-child > * { border-bottom: 0; }
+.compare .col-lbl { display: none; }
+.compare td span { display: inline-flex; align-items: center; gap: var(--space-xs); }
+.compare svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.compare td.mkt svg { color: var(--color-loss); }
+.compare td.wo svg { color: var(--color-green); }
 
-  /* mini dashboard chip under device */
+/* ---------- pricing ---------- */
+.pricing { background: var(--color-paper-2); border-top: var(--rule-hair) solid var(--color-ink); padding-block: var(--section-gap-s) var(--section-gap); }
+.offer { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-2xl); align-items: start; margin-bottom: var(--space-2xl); }
+.receipt { position: relative; background: var(--color-sheet); border-radius: 3px; padding: var(--space-xl); box-shadow: 0 0 0 1px var(--color-grid-strong), var(--shadow-lift); }
+.rc-head { display: grid; gap: var(--space-2xs); padding-bottom: var(--space-md); }
+.rc-head b { font-family: var(--font-display); font-weight: 600; font-size: var(--text-xl); letter-spacing: -0.02em; }
+.rc-head span { font-size: var(--text-sm); color: var(--color-muted); }
+.rc-row { display: flex; justify-content: space-between; gap: var(--space-md); padding: var(--space-xs) 0; border-bottom: var(--rule-hair) solid var(--color-rule); }
+.rc-row:first-of-type { border-top: var(--rule-hair) solid var(--color-ink); }
+.rc-row span:last-child { font-family: var(--font-outlier); font-variant-numeric: tabular-nums; }
+.rc-total { display: flex; justify-content: space-between; align-items: baseline; margin-top: var(--space-sm); padding-top: var(--space-sm); border-top: 2px solid var(--color-ink); font-weight: 500; }
+.rc-total span:last-child { font-family: var(--font-display); font-weight: 600; font-size: var(--text-display-s); line-height: 1; letter-spacing: -0.03em; }
+.price-side { display: grid; gap: var(--space-lg); }
+.incl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--gap-columns); border-top: var(--rule-hair) solid var(--color-ink); }
+.incl li { position: relative; padding: var(--space-sm) 0 var(--space-sm) var(--space-xl); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.incl li::before { content: ""; position: absolute; inset-inline-start: var(--space-2xs); top: 1.15em; width: 12px; height: 7px; border-inline-start: 2px solid var(--color-green); border-bottom: 2px solid var(--color-green); transform: rotate(-45deg); }
+[dir=rtl] .incl li { padding: var(--space-sm) var(--space-xl) var(--space-sm) 0; }
+[dir=rtl] .incl li::before { transform: rotate(45deg); }
+.price-cta { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.tiers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap-columns); align-items: stretch; }
+.tier { position: relative; display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-xl); border-radius: var(--radius-card); background: var(--color-paper); box-shadow: 0 0 0 1px var(--color-grid-strong); }
+.tier.featured { background: var(--color-sheet); box-shadow: 0 0 0 2px var(--color-ink), var(--shadow-card); }
+.tier-badge { position: absolute; top: calc(var(--space-sm) * -1); inset-inline-start: var(--space-xl); padding: var(--space-3xs) var(--space-xs); border-radius: 4px; background: var(--color-ink); color: var(--color-on-ink); font-size: var(--text-sm); font-weight: 500; }
+.tier-for { color: var(--color-muted); }
+.tier-price { margin-top: var(--space-xs); font-family: var(--font-display); font-weight: 600; font-size: var(--text-3xl); line-height: 1; letter-spacing: -0.03em; }
+.tier-price small, .tier-from { font-family: var(--font-body); font-size: var(--text-md); font-weight: 400; letter-spacing: 0; color: var(--color-muted); }
+.tier-sub { font-size: var(--text-sm); color: var(--color-muted); }
+.tier-sub.offer-line { color: var(--color-ink); font-weight: 500; }
+.tier .ruled { margin-block: var(--space-sm) var(--space-lg); }
+.tier .btn { margin-top: auto; }
+.tiers-note { margin-top: var(--space-lg); font-size: var(--text-sm); color: var(--color-muted); }
 
-  /* reveal animation */
-  @keyframes pop{to{opacity:1;transform:translateY(0)}}
-  .anim .bubble{animation:pop .42s ease forwards}
-  .anim .bubble:nth-child(1){animation-delay:.12s}
-  .anim .bubble:nth-child(2){animation-delay:.42s}
-  .anim .bubble:nth-child(3){animation-delay:.72s}
-  .anim .bubble:nth-child(4){animation-delay:1.0s}
-  .anim .trow{animation:pop .4s ease forwards}
-  .anim .trow:nth-child(1){animation-delay:1.15s}
-  .anim .trow:nth-child(2){animation-delay:1.28s}
-  .anim .trow:nth-child(3){animation-delay:1.41s}
-  .anim .tmeta{animation:pop .4s ease forwards;animation-delay:1.56s}
-  .anim .ttotal{animation:pop .4s ease forwards;animation-delay:1.7s}
+/* ---------- faq (rows) ---------- */
+.faq-sec { padding-block: var(--section-gap-l); }
+.faq-wrap { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--space-2xl); align-items: start; }
+.faq-head { position: sticky; top: calc(var(--nav-h) + var(--space-xl)); display: grid; gap: var(--space-lg); }
+.faq-list { border-top: var(--rule-hair) solid var(--color-ink); }
+details { border-bottom: var(--rule-hair) solid var(--color-rule); }
+summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); min-height: 64px; padding: var(--space-md) 0; font-family: var(--font-display); font-weight: 600; font-size: var(--text-lg); letter-spacing: -0.015em; }
+summary::-webkit-details-marker { display: none; }
+summary:hover { color: var(--color-ink-2); }
+.chev { flex: 0 0 auto; width: 32px; height: 32px; border-radius: var(--radius-pill); border: var(--rule-hair) solid var(--color-grid-strong); display: grid; place-items: center; }
+.chev svg { width: 14px; height: 14px; transition: transform var(--dur-short) var(--ease-out); }
+details[open] .chev { background: var(--color-accent); border-color: var(--color-accent); }
+details[open] .chev svg { transform: rotate(45deg); }
+details p { padding-bottom: var(--space-lg); color: var(--color-muted); max-width: 62ch; }
 
-  /* ---------- section scaffolding ---------- */
-  section{padding:84px 0}
-  .sec-head{max-width:62ch}
-  .sec-head h2{font-family:"Bricolage Grotesque";font-weight:700;font-size:clamp(1.85rem,3.4vw,2.7rem);line-height:1.07;letter-spacing:-.02em;color:var(--pine);margin:.7rem 0 0}
-  .sec-head p{color:var(--ink-soft);font-size:1.1rem;margin:.9rem 0 0;max-width:54ch}
+/* ---------- close (tangerine field) ---------- */
+.close { background: var(--color-accent); color: var(--color-accent-ink); padding-block: var(--section-gap-s); border-top: var(--rule-hair) solid var(--color-ink); }
+.close :focus-visible { outline-color: var(--color-ink); }
+.close-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-2xl); align-items: end; }
+.close h2 { font-size: var(--text-display); max-width: 14ch; line-height: 1.0; }
+.close-side { display: grid; gap: var(--space-lg); justify-items: start; }
+.close-side p { font-size: var(--text-lead); line-height: 1.45; max-width: 36ch; }
+.close .btn:not(.btn--ink) { border-color: var(--color-ink); }
+.cta-row { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.cta-mail a { font-weight: 500; }
 
-  /* ---------- money / calculator ---------- */
-  .money{background:var(--pine);color:#eaf3ee}
-  .money h2{color:#fff}
-  .money .sec-head p{color:#bcd3c8}
-  .calc{margin-top:42px;display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
-  .calc-control label{font-size:.95rem;font-weight:500;color:#bcd3c8}
-  .bignum{font-family:"Bricolage Grotesque";font-weight:700;font-size:clamp(2.2rem,5vw,3.2rem);color:#fff;line-height:1;margin:.4rem 0 1.3rem}
-  .bignum small{font-size:1rem;color:#9fc0b2;font-family:"Geist Mono",monospace;font-weight:400;letter-spacing:.04em}
-  input[type=range]{width:100%;-webkit-appearance:none;appearance:none;height:6px;border-radius:999px;background:#1c5a45;outline-offset:6px}
-  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:var(--karak);border:4px solid #0B3D2E;cursor:pointer;box-shadow:0 0 0 1px var(--karak)}
-  input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--karak);border:4px solid #0B3D2E;cursor:pointer}
-  .rng-scale{display:flex;justify-content:space-between;font-family:"Geist Mono",monospace;font-size:.72rem;color:#9fc0b2;margin-top:.5rem}
-  .calc-out{background:#0a3527;border:1px solid #1c5a45;border-radius:var(--r-lg);padding:26px;box-shadow:var(--shadow)}
-  .breakdown{display:flex;flex-direction:column;gap:14px}
-  .brk{display:flex;justify-content:space-between;align-items:baseline;padding-bottom:14px;border-bottom:1px dashed #1c5a45}
-  .brk .k{color:#bcd3c8;font-size:.95rem}
-  .brk .v{font-family:"Geist Mono",monospace;font-size:1.15rem;font-weight:500}
-  .brk.bad .v{color:#ff9a8b}
-  .brk.flat .v{color:#eaf3ee}
-  .keep{margin-top:6px;background:var(--karak);color:#3a2406;border-radius:var(--r-md);padding:16px 18px}
-  .keep .k{font-size:.9rem;font-weight:600}
-  .keep .v{font-family:"Bricolage Grotesque";font-weight:700;font-size:2rem;line-height:1.1}
-  .keep .yr{font-family:"Geist Mono",monospace;font-size:.82rem;opacity:.85}
-  .calc-foot{margin-top:18px;font-size:.85rem;color:#9fc0b2}
+/* ---------- footer (mast) ---------- */
+.site-foot { background: var(--color-ink); color: var(--color-on-ink-muted); padding-block: var(--space-3xl) var(--space-xl); }
+.site-foot :focus-visible { outline-color: var(--color-focus-on-ink); }
+.foot-mast { display: flex; align-items: center; gap: var(--space-md); color: var(--color-on-ink); font-family: var(--font-display); font-weight: 600; font-size: clamp(2.5rem, 6vw, 5.5rem); line-height: 1; letter-spacing: -0.04em; }
+.foot-mast img { width: clamp(40px, 5vw, 72px); height: auto; }
+.foot-grid { margin-top: var(--space-xl); padding-top: var(--space-lg); border-top: var(--rule-hair) solid var(--color-ink-rule); display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-lg); }
+.foot-tag { max-width: 44ch; }
+.foot-links { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-lg); }
+.foot-links a { color: var(--color-on-ink); text-decoration: none; white-space: nowrap; }
+.foot-links a:hover { text-decoration: underline; }
+.foot-bottom { margin-top: var(--space-xl); display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-sm) var(--space-lg); font-size: var(--text-sm); }
+.foot-bottom a { color: var(--color-on-ink); }
 
-  /* ---------- problem cards ---------- */
+/* ---------- sticky mobile bar ---------- */
+.mobile-cta { display: none; }
+@media (max-width: 54rem) {
+  .mobile-cta { position: fixed; inset-inline: 0; bottom: 0; z-index: var(--z-sticky); display: flex; gap: var(--space-xs); padding: var(--space-sm) var(--space-md) calc(var(--space-sm) + env(safe-area-inset-bottom)); background: color-mix(in oklab, var(--color-paper) 96%, transparent); border-top: var(--rule-hair) solid var(--color-ink); transform: translateY(110%); transition: transform var(--dur-short) var(--ease-out); }
+  .mobile-cta.show { transform: none; }
+  .mobile-cta .btn { flex: 1; }
+  .site-foot { padding-bottom: calc(var(--space-xl) + 80px); }
+}
 
-  /* ---------- solution flow ---------- */
-  .step:not(:last-child)::after{content:"";position:absolute;top:19px;right:-2px;left:calc(50% + 26px);height:2px;background:repeating-linear-gradient(90deg,var(--line) 0 6px,transparent 6px 12px)}
+/* ---------- languages ---------- */
+body.lang-ar { --font-body: var(--font-ar); --font-display: var(--font-ar); --font-outlier: var(--font-ar); }
+body.lang-ml { --font-body: var(--font-ml); --font-display: var(--font-ml); }
+body.lang-ar, body.lang-ml { --tracking-display: 0; }
+body.lang-ar h1, body.lang-ar h2 { line-height: 1.25; }
+body.lang-ml h1 { font-size: clamp(2.25rem, 3.4vw + 0.5rem, 3.75rem); line-height: 1.3; }
+body.lang-ml h2 { font-size: clamp(1.75rem, 2vw + 1rem, 2.75rem); line-height: 1.3; }
+body.lang-ml h3, body.lang-ml summary { line-height: 1.4; }
+[dir=rtl] [data-no-i18n] { direction: ltr; }
 
-  /* ---------- features ---------- */
+/* ---------- responsive ---------- */
+@media (max-width: 60rem) {
+  :root { --gutter: 24px; --section-gap-s: 80px; --section-gap: 96px; --section-gap-l: 120px; }
+  .hero { min-height: 0; padding-block: var(--space-xl) var(--space-2xl); }
+  .hero-grid, .split, .money-grid, .sec-head, .panel, .offer, .faq-wrap, .close-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); }
+  .sec-head .lead { justify-self: start; }
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .facts > div:nth-child(3) { padding-inline-start: 0; border-inline-start: 0; }
+  .facts > div:nth-child(n+3) { border-top: var(--rule-hair) solid var(--color-rule); }
+  .steps, .tiers { grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); }
+  .faq-head { position: static; }
+}
+@media (max-width: 40rem) {
+  :root { --gutter: 16px; --section-gap-s: 56px; --section-gap: 72px; --section-gap-l: 96px; --gap-columns: 16px; }
+  .board { grid-template-columns: minmax(0, 1fr); padding: var(--space-md) var(--space-md) var(--space-2xl); min-height: 0; }
+  .board figcaption { inset-inline-start: var(--space-md); }
+  .route { justify-self: center; transform: rotate(90deg); }
+  [dir=rtl] .route { transform: rotate(90deg); }
+  .hero-cta .btn { flex: 1 1 100%; }
+  .panel-visual, .incl, .cols { grid-template-columns: minmax(0, 1fr); }
+  .seg { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; }
+  .compare thead { display: none; }
+  .compare, .compare tbody, .compare tr, .compare th, .compare td { display: block; width: 100%; }
+  .compare tbody th, .compare td { width: 100%; }
+  .compare tbody th { background: var(--color-paper-3); border-bottom: 0; }
+  .compare td { border-bottom: 0; padding-block: var(--space-xs); }
+  .compare tr { border-bottom: var(--rule-hair) solid var(--color-rule); }
+  .compare .col-lbl { display: block; font-size: var(--text-sm); color: var(--color-muted); font-weight: 400; }
+  .facts dt { font-size: var(--text-3xl); }
+  .receipt, .sheet, .tier { padding: var(--space-lg); }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
+`;
 
-  /* ---------- experience split ---------- */
-
-  /* ---------- owner value ---------- */
-
-  /* ---------- pricing ---------- */
-  .pricing{background:var(--paper-2)}
-  .price-wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:34px;margin-top:42px;align-items:center}
-  .incl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.7rem}
-  .incl li{display:flex;gap:.7rem;align-items:center;font-size:1.03rem}
-  .incl svg{width:20px;height:20px;color:var(--emerald);flex:0 0 auto}
-
-  /* ---------- faq ---------- */
-  .faq-list{margin-top:38px;border-top:1px solid var(--line)}
-  details{border-bottom:1px solid var(--line)}
-  summary{list-style:none;cursor:pointer;padding:22px 4px;display:flex;justify-content:space-between;align-items:center;gap:1rem;font-family:"Bricolage Grotesque";font-weight:600;font-size:1.12rem;color:var(--pine)}
-  summary::-webkit-details-marker{display:none}
-  .chev{flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;transition:transform .25s ease,background .2s ease}
-  details[open] .chev{transform:rotate(45deg);background:var(--karak);border-color:var(--karak);color:#fff}
-  .chev svg{width:15px;height:15px}
-  details p{margin:0 0 22px;color:var(--ink-soft);font-size:1.02rem;max-width:62ch}
-
-  /* ---------- final cta ---------- */
-  .cta{background:var(--pine);color:#fff;text-align:center}
-  .cta h2{font-family:"Bricolage Grotesque";font-weight:700;font-size:clamp(2rem,4vw,3rem);letter-spacing:-.02em;color:#fff;max-width:18ch;margin:0 auto}
-  .cta p{color:#bcd3c8;font-size:1.15rem;margin:1.2rem auto 0;max-width:48ch}
-  .cta-row{display:flex;gap:.9rem;justify-content:center;margin-top:2.2rem;flex-wrap:wrap}
-
-  /* ---------- footer ---------- */
-  footer{background:#08301f;color:#9fc0b2;padding:46px 0 40px}
-  .foot-grid{display:flex;justify-content:space-between;align-items:flex-start;gap:30px;flex-wrap:wrap}
-  .foot-brand{display:flex;align-items:center;gap:.6rem;color:#fff;font-family:"Bricolage Grotesque";font-weight:700;font-size:1.15rem}
-  .foot-links{display:flex;gap:1.6rem;font-size:.95rem}
-  .foot-links a:hover{color:#fff}
-  .foot-bottom{margin-top:30px;padding-top:20px;border-top:1px solid #134736;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;font-size:.85rem;font-family:"Geist Mono",monospace}
-
-  /* ---------- responsive ---------- */
-  @media(max-width:960px){
-    .hero-grid{grid-template-columns:1fr;gap:46px}
-    .hero p.lede{max-width:46ch}
-    .calc{grid-template-columns:1fr;gap:30px}
-    .step:not(:last-child)::after{display:none}
-    .price-wrap{grid-template-columns:1fr}
-  }
-  @media(max-width:560px){
-    body{font-size:16px}
-    section{padding:60px 0}
-    .wrap{padding:0 18px}
-    .stage{grid-template-columns:1fr;gap:46px}
-    .hero-cta .btn{flex:1;justify-content:center}
-  }
-
-  @media(prefers-reduced-motion:reduce){
-    html{scroll-behavior:auto}
-    *{animation:none !important;transition:none !important}
-    .bubble,.trow,.tmeta,.ttotal{opacity:1 !important;transform:none !important}
-    .btn:hover{transform:none}
-  }
-
-  /* ===== operating-system section (front / back of house) ===== */
-
-
-  /* feedback signature card */
-  .fb-msg{background:#fff;border-radius:12px;border-top-left-radius:3px;padding:.6rem .75rem;font-size:.84rem;max-width:92%;box-shadow:0 1px 1px rgba(0,0,0,.06)}
-  .fb-msg .stars{color:var(--karak);letter-spacing:2px;font-size:1rem}
-  .fb-reply{align-self:flex-end;background:#DCF8C6;border-radius:12px;border-top-right-radius:3px;padding:.55rem .75rem;font-size:.84rem;max-width:80%}
-  .fb-chip{display:inline-flex;align-items:center;gap:.45rem;align-self:flex-start;margin-top:.2rem;background:var(--pine);color:#dff3e9;font-family:"Geist Mono",monospace;font-size:.72rem;padding:.4rem .7rem;border-radius:999px}
-  .fb-chip b{color:#fff}
-
-  /* shift / cash reconciliation slip */
-  .srow{display:flex;justify-content:space-between;padding:.4rem 0;border-bottom:1px dashed var(--line);color:var(--ink)}
-  .srow .lab{color:var(--ink-soft)}
-  .srow.out .val{color:var(--karak-deep)}
-  .sresult{display:flex;justify-content:space-between;align-items:center;margin-top:.7rem;padding-top:.7rem;border-top:2px solid var(--ink)}
-  .sresult .lab{font-family:"Instrument Sans";font-weight:600;color:var(--pine)}
-  .balanced{display:inline-flex;align-items:center;gap:.4rem;background:rgba(15,163,107,.12);color:var(--emerald-ink);font-weight:600;padding:.3rem .6rem;border-radius:999px;font-size:.8rem}
-  .balanced svg{width:14px;height:14px}
-
-  /* AI menu card */
-  .ai .aiitem.s1{width:90%}.ai .aiitem.s2{width:70%}.ai .aiitem.s3{width:80%}
-
-  /* pwa strip */
-
-  @media(max-width:960px){
-  }
-  @media(max-width:560px){
-  }
-
-  /* ===== proof band (live pilot) ===== */
-  @media(max-width:860px){.proof-band{grid-template-columns:1fr;gap:26px;padding:30px}}
-
-  /* ===== comparison table ===== */
-  .compare{margin-top:42px;background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow-soft)}
-  .crow{display:grid;grid-template-columns:1.5fr 1fr 1fr}
-  .crow:not(:last-child){border-bottom:1px solid var(--line)}
-  .crow .cc{padding:16px 20px;display:flex;align-items:center;gap:.5rem;font-size:.98rem;line-height:1.3}
-  .crow .cc.feat-lbl{color:var(--ink);font-weight:500}
-  .crow .cc.mkt{color:var(--ink-soft);border-left:1px solid var(--line)}
-  .crow .cc.wo{background:rgba(15,163,107,.055);border-left:1px solid var(--line);color:var(--pine);font-weight:600}
-  .crow.chead .cc{font-size:.9rem;font-weight:600;background:var(--paper-2);color:var(--ink-soft)}
-  .crow.chead .cc.wo{background:var(--pine);color:#fff}
-  .crow .cc svg{width:17px;height:17px;flex:0 0 auto}
-  .cc.wo svg{color:var(--emerald)}
-  .cc.mkt svg{color:var(--karak-deep)}
-  @media(max-width:600px){
-    .crow{grid-template-columns:1fr}
-    .crow.chead{display:none}
-    .crow .cc.feat-lbl{font-weight:700;background:var(--paper-2);padding-bottom:8px}
-    .crow .cc.mkt,.crow .cc.wo{border-left:none;padding-top:8px}
-    .cc.mkt::before{content:"Marketplace";font-family:"Geist Mono",monospace;font-size:.66rem;text-transform:uppercase;letter-spacing:.07em;color:var(--karak-deep);width:88px;flex:0 0 auto}
-    .cc.wo::before{content:"WhatsOrder";font-family:"Geist Mono",monospace;font-size:.66rem;text-transform:uppercase;letter-spacing:.07em;color:var(--emerald-ink);width:88px;flex:0 0 auto}
-  }
-
-  /* ===== growth / AI section ===== */
-  .recap-msg{background:#fff;border-radius:12px;border-top-left-radius:3px;padding:.7rem .8rem;font-size:.84rem;line-height:1.5;max-width:95%;box-shadow:0 1px 1px rgba(0,0,0,.06)}
-  .recap-msg b{color:var(--pine)}
-  .recap-msg .rec-head{display:flex;align-items:center;gap:.4rem;font-family:"Geist Mono",monospace;font-size:.64rem;letter-spacing:.06em;text-transform:uppercase;color:var(--emerald-ink);margin-bottom:.35rem}
-  .recap-msg .rec-head::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--emerald)}
-
-  /* ===== sticky mobile CTA ===== */
-  .mobile-cta{display:none}
-  @media(max-width:860px){
-    .mobile-cta{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;gap:.55rem;
-      padding:.7rem .9rem calc(.7rem + env(safe-area-inset-bottom));
-      background:rgba(251,247,239,.94);backdrop-filter:blur(12px);border-top:1px solid var(--line)}
-    .mobile-cta .btn{flex:1;justify-content:center;padding:.8rem 1rem}
-    body{padding-bottom:78px}
-  }
-  @media(prefers-reduced-motion:reduce){.proof-band::before{display:none}}
-
-  /* ===== language switcher + i18n ===== */
-  .lang-switch{display:flex;align-items:center;gap:2px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px}
-  .lang-switch button{border:0;background:transparent;cursor:pointer;font-family:"Geist Mono",ui-monospace,monospace;font-size:.7rem;font-weight:600;color:var(--ink-soft);padding:.32rem .5rem;border-radius:999px;transition:background .15s ease,color .15s ease;white-space:nowrap}
-  .lang-switch button:hover{color:var(--pine)}
-  .lang-switch button.on{background:var(--pine);color:#fff}
-  @media(max-width:560px){.nav-cta .btn-primary{display:none}}
-
-  body.lang-ar{font-family:"IBM Plex Sans Arabic","Instrument Sans",system-ui,sans-serif}
-  body.lang-ml{font-family:"Noto Sans Malayalam","Instrument Sans",system-ui,sans-serif}
-  body.lang-ar *{letter-spacing:0 !important}
-  body.lang-ml *{letter-spacing:normal !important}
-  body.lang-ar :is(h1,h2,h3,h4,summary,.display,.bignum,.keep .v,.price-amt,.eyebrow,.band-desc b){font-family:"IBM Plex Sans Arabic",system-ui,sans-serif}
-  body.lang-ml :is(h1,h2,h3,h4,summary,.display,.bignum,.keep .v,.price-amt,.eyebrow,.band-desc b){font-family:"Noto Sans Malayalam",system-ui,sans-serif}
-  body.lang-ar .hero h1{line-height:1.2}
-  body.lang-ar h2,body.lang-ar h3{line-height:1.25}
-  body.lang-ml .hero h1{font-size:clamp(2rem,4.4vw,3.3rem);line-height:1.3}
-  body.lang-ml h2{line-height:1.3}
-  body.lang-ml h3,body.lang-ml summary{line-height:1.4}
-  [dir=rtl] .step:not(:last-child)::after{display:none}
-  [dir=rtl] [data-no-i18n]{direction:ltr;text-align:left}
-  [dir=rtl] .crow .cc.mkt,[dir=rtl] .crow .cc.wo{border-left:none;border-right:1px solid var(--line)}
-  [dir=rtl] .crow.chead .cc.wo{border-right:none}
-
-  /* ===== 2026-11 landing refresh ===== */
-  h1,h2,h3{text-wrap:balance}
-  .btn-lg{padding:1rem 1.6rem;font-size:1.04rem}
-  .kicker{margin:0;font-weight:600;font-size:.98rem;color:var(--karak-deep)}
-  .hero{padding:64px 0 0}
-  .hero h1{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:800;line-height:1.02;letter-spacing:-.03em;font-size:clamp(2.6rem,5.6vw,4.5rem);margin:.9rem 0 0}
-  .hero h1 span{display:block}
-  .hero p.lede{max-width:40ch;font-size:1.2rem}
-  .hero-note{margin:1.1rem 0 0;font-size:.95rem;color:var(--ink-soft)}
-  .device-cap{margin:14px 0 0;text-align:center;font-size:.9rem;color:var(--ink-soft)}
-  .ticket .badge{letter-spacing:0;font-size:.68rem}
-
-  .facts{margin:64px 0 0;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line)}
-  .facts > div{padding:26px 24px 30px 0}
-  .facts > div + div{padding-left:24px;border-left:1px solid var(--line)}
-  .facts dt{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:800;font-size:clamp(1.7rem,3vw,2.3rem);line-height:1;letter-spacing:-.02em;color:var(--pine)}
-  .facts dd{margin:.45rem 0 0;color:var(--ink-soft);font-size:.98rem;line-height:1.35}
-  [dir=rtl] .facts > div{padding:26px 0 30px 24px}
-  [dir=rtl] .facts > div + div{padding-right:24px;border-left:none;border-right:1px solid var(--line)}
-
-  .money .calc-foot{max-width:44ch}
-
-  .steps3{list-style:none;margin:48px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:40px}
-  .steps3 li{border-top:2px solid var(--pine);padding-top:18px}
-  .steps3 .n{display:block;font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:800;font-size:3.2rem;line-height:1;color:var(--karak)}
-  .steps3 h3{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:700;font-size:1.3rem;line-height:1.2;margin:.8rem 0 .4rem;color:var(--pine)}
-  .steps3 p{margin:0;color:var(--ink-soft);font-size:1rem}
-
-  .live{margin-top:64px;background:var(--pine);color:#eaf3ee;border-radius:var(--r-lg);padding:34px 38px;display:flex;align-items:center;justify-content:space-between;gap:30px;flex-wrap:wrap}
-  .live-copy{flex:1 1 420px}
-  .live h3{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:700;font-size:clamp(1.45rem,2.6vw,1.9rem);line-height:1.12;letter-spacing:-.02em;color:#fff;margin:0 0 .5rem}
-  .live p{margin:0;color:#bcd3c8;max-width:52ch}
-  .live-cta{display:flex;flex-direction:column;align-items:flex-start;gap:.7rem}
-  .live-dot{display:inline-flex;align-items:center;gap:.5rem;font-size:.88rem;color:#a9e7c9}
-  .live-dot i{width:9px;height:9px;border-radius:50%;background:var(--wa);box-shadow:0 0 0 4px rgba(37,211,102,.22)}
-
-  .feat-sec{background:var(--paper-2)}
-  .cols3{margin-top:46px;display:grid;grid-template-columns:repeat(3,1fr);gap:0;background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
-  .cols3 .col{padding:30px 30px 32px}
-  .cols3 .col + .col{border-left:1px solid var(--line)}
-  [dir=rtl] .cols3 .col + .col{border-left:none;border-right:1px solid var(--line)}
-  .cols3 h3{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:700;font-size:1.35rem;line-height:1.2;color:var(--pine);margin:0 0 1rem}
-  .cols3 ul{list-style:none;margin:0;padding:0}
-  .cols3 li{position:relative;padding:.62rem 0 .62rem 1.7rem;border-top:1px solid var(--line);font-size:1rem;line-height:1.4;color:var(--ink)}
-  .cols3 li::before{content:"";position:absolute;left:.15rem;top:1.02rem;width:.8rem;height:.42rem;border-left:2px solid var(--emerald);border-bottom:2px solid var(--emerald);transform:rotate(-45deg)}
-  [dir=rtl] .cols3 li{padding:.62rem 1.7rem .62rem 0}
-  [dir=rtl] .cols3 li::before{left:auto;right:.15rem}
-  .cols3 li.is-soon{color:var(--ink-soft)}
-  .cols3 li.is-soon::before{border-color:var(--karak)}
-
-  .show{margin-top:22px;display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
-  .show-item{margin:0;background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;display:flex;flex-direction:column}
-  .show-ui{min-height:206px;padding:22px;display:flex;flex-direction:column;gap:.55rem;justify-content:center}
-  .show-ui.chatbg{background:#ECE5DD}
-  .show-ui.slipbg{background:var(--pine)}
-  .mini-slip{background:#fff;border-radius:10px;padding:12px 16px;font-family:"Geist Mono",ui-monospace,monospace;font-size:.8rem}
-  .mini-slip .srow{padding:.3rem 0}
-  .mini-slip .sresult{margin-top:.5rem;padding-top:.5rem}
-  .show-item figcaption{padding:22px 24px 26px;border-top:1px solid var(--line)}
-  .show-item h3{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:700;font-size:1.15rem;line-height:1.25;color:var(--pine);margin:0 0 .4rem}
-  .show-item p{margin:0;color:var(--ink-soft);font-size:.96rem}
-
-  .pricing .price-wrap{grid-template-columns:minmax(0,420px) 1fr;gap:56px;align-items:start}
-  .receipt{position:relative;background:#fff;padding:30px 30px 34px;font-family:"Geist Mono",ui-monospace,monospace;font-size:.95rem;color:var(--ink);box-shadow:var(--shadow);border-radius:6px 6px 0 0;transform:rotate(-1.2deg)}
-  .receipt::after{content:"";position:absolute;left:0;right:0;bottom:-10px;height:10px;background:linear-gradient(135deg,#fff 50%,transparent 50%) 0 0/14px 10px repeat-x,linear-gradient(-135deg,#fff 50%,transparent 50%) 0 0/14px 10px repeat-x}
-  .rc-head{text-align:center;padding-bottom:16px;margin-bottom:8px;border-bottom:2px dashed var(--line)}
-  .rc-head b{display:block;font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:800;font-size:1.35rem;letter-spacing:-.01em;color:var(--pine)}
-  .rc-head span{font-size:.8rem;color:var(--karak-deep)}
-  .rc-row{display:flex;justify-content:space-between;gap:16px;padding:.55rem 0;border-bottom:1px dashed var(--line)}
-  .rc-row span:first-child{color:var(--ink-soft)}
-  .rc-row span:last-child{white-space:nowrap}
-  .rc-total{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-top:14px;padding-top:14px;border-top:2px solid var(--ink);font-weight:600;color:var(--pine)}
-  .rc-total span:last-child{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:800;font-size:2rem;line-height:1}
-  .price-side h3{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:700;font-size:1.3rem;color:var(--pine);margin:0 0 1rem}
-  .price-side .incl{display:grid;grid-template-columns:1fr 1fr;gap:.75rem 1.6rem}
-  .price-side .incl li{align-items:flex-start;font-size:1rem;line-height:1.4}
-  .price-side .incl svg{margin-top:.15rem}
-  .price-cta{display:flex;flex-wrap:wrap;gap:.8rem;margin-top:2rem}
-  .pricing .btn-ghost{background:#fff}
-  .hero-offer{display:inline-block;margin:1.1rem 0 0;padding:.45rem .8rem;border-radius:14px;background:#FDF1E2;color:var(--karak-deep);font-weight:600;font-size:.95rem}
-  .tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:56px}
-  .tier{position:relative;display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:28px 26px}
-  .tier.featured{border:2px solid var(--pine);box-shadow:var(--shadow)}
-  .tier-badge{position:absolute;top:-13px;left:26px;background:var(--pine);color:#fff;font-size:.78rem;font-weight:700;padding:.25rem .7rem;border-radius:999px}
-  .tier h3{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:700;font-size:1.25rem;color:var(--pine);margin:0}
-  .tier-for{margin:.3rem 0 0;color:var(--ink-soft);font-size:.92rem}
-  .tier-price{margin:1rem 0 0;font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:800;font-size:2rem;line-height:1;color:var(--ink)}
-  .tier-price small{font-size:.95rem;font-weight:500;color:var(--ink-soft)}
-  .tier-from{font-size:1.1rem;font-weight:600}
-  .tier-sub{margin:.45rem 0 0;font-size:.88rem;color:var(--ink-soft)}
-  .tier-sub.offer{color:var(--karak-deep);font-weight:600}
-  .tier ul{list-style:none;padding:0;margin:1.2rem 0 0;display:grid;gap:.55rem;font-size:.95rem}
-  .tier li{display:flex;gap:.5rem;align-items:flex-start;line-height:1.4}
-  .tier li svg{flex:none;width:18px;height:18px;margin-top:.12rem;color:var(--emerald)}
-  .tier ul{margin-bottom:1.6rem}
-  .tier .btn{margin-top:auto;justify-content:center}
-  .tiers-note{margin:1.2rem 0 0;font-size:.9rem;color:var(--ink-soft);text-align:center}
-
-  .faq-wrap{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:56px;align-items:start}
-  .faq-wrap .faq-list{margin-top:0}
-  @media(min-width:961px){.faq-wrap .sec-head{position:sticky;top:100px}}
-
-  .cta h2{line-height:1.05;max-width:16ch}
-  .cta-mail{font-size:.95rem !important;margin-top:1.6rem !important}
-  .cta-mail a{color:#fff;text-decoration:underline;text-underline-offset:3px}
-  .foot-tag{margin:.7rem 0 0;max-width:38ch;font-size:.92rem}
-  .foot-links{flex-wrap:wrap;gap:.8rem 1.6rem}
-
-  .mobile-cta{transform:translateY(110%);transition:transform .25s ease}
-  .mobile-cta.show{transform:none}
-
-  body.lang-ar :is(.facts dt,.steps3 .n,.rc-head b,.rc-total span,.tier h3,.tier-price){font-family:"IBM Plex Sans Arabic",system-ui,sans-serif}
-  body.lang-ml :is(.facts dt,.rc-head b){font-family:"Noto Sans Malayalam",system-ui,sans-serif}
-  body.lang-ar .hero h1,body.lang-ml .hero h1{max-width:16ch;letter-spacing:0}
-  body.lang-ar .hero h1{line-height:1.25}
-  body.lang-ml .hero h1{font-size:clamp(1.9rem,4vw,3rem);line-height:1.35}
-  body.lang-ar .receipt,body.lang-ml .receipt{font-family:inherit}
-
-  @media(max-width:960px){
-    .facts{grid-template-columns:1fr 1fr}
-    .facts > div{padding:22px 16px 22px 0}
-    .facts > div + div{padding-left:0;border-left:none}
-    .facts > div:nth-child(even){padding-left:20px;border-left:1px solid var(--line)}
-    .facts > div:nth-child(n+3){border-top:1px solid var(--line)}
-    .steps3{grid-template-columns:1fr;gap:30px}
-    .cols3{grid-template-columns:1fr}
-    .cols3 .col + .col{border-left:none;border-top:1px solid var(--line)}
-    .show{grid-template-columns:1fr}
-    .pricing .price-wrap{grid-template-columns:1fr;gap:44px}
-    .receipt{max-width:420px}
-    .faq-wrap{grid-template-columns:1fr;gap:30px}
-    .tiers{grid-template-columns:1fr;gap:28px}
-  }
-  @media(max-width:560px){
-    .hero{padding-top:40px}
-    .facts{margin-top:44px}
-    .live{padding:26px 22px}
-    .cols3 .col{padding:24px 20px}
-    .price-side .incl{grid-template-columns:1fr}
-    .price-cta .btn,.live-cta .btn{width:100%;justify-content:center}
-    .live-cta{width:100%}
-    .receipt{transform:none}
-  }
-  @media(prefers-reduced-motion:reduce){.receipt{transform:none}}`;
-
-const landingMarkup = String.raw`<!-- ===== HEADER ===== -->
-<header>
-  <div class="wrap nav">
+const landingMarkup = String.raw`<header class="site-head">
+  <div class="container nav">
     <a class="brand" href="#top" aria-label="WhatsOrder home">
-      <img class="brand-mark" src="/icons/whatsorder-mark.png" alt="" width="36" height="36">
+      <img src="/icons/whatsorder-mark.png" alt="" width="32" height="32">
       WhatsOrder
     </a>
     <nav class="nav-links" aria-label="Primary">
@@ -517,70 +409,64 @@ const landingMarkup = String.raw`<!-- ===== HEADER ===== -->
         <button type="button" data-lang="ar" lang="ar">عربي</button>
         <button type="button" data-lang="ml" lang="ml">മലയാളം</button>
       </div>
-      <a class="btn btn-ghost" href="/r/chaixpress">Live demo</a>
-      <a class="btn btn-primary" href="/try?src=home">Start free trial</a>
+      <a class="btn" href="/r/chaixpress">Live demo</a>
+      <a class="btn btn--primary" href="/try?src=home">Start free trial</a>
     </div>
   </div>
 </header>
 
 <main id="top">
 
-<!-- ===== HERO ===== -->
 <section class="hero">
-  <div class="wrap hero-grid">
+  <div class="container hero-grid">
     <div class="hero-copy">
-      <p class="kicker">For cafes and small restaurants in the UAE</p>
       <h1><span>Take orders on WhatsApp.</span> <span>Keep every dirham.</span></h1>
-      <p class="lede">WhatsOrder gives your cafe its own menu link, turns each chat into a clean order ticket, and remembers every customer. No commission, ever.</p>
+      <p class="lead">WhatsOrder gives your cafe its own menu link, turns each chat into a clean order ticket, and remembers every customer. No commission, ever.</p>
       <div class="hero-cta">
-        <a class="btn btn-primary btn-lg" href="/try?src=home">Start 14-day free trial</a>
-        <a class="btn btn-ghost btn-lg" href="/r/chaixpress">Order from the live demo</a>
+        <a class="btn btn--primary" href="/try?src=home">Start 14-day free trial</a>
+        <a class="btn" href="/r/chaixpress">Order from the live demo</a>
       </div>
-      <p class="hero-note">Build your menu from a photo in about 2 minutes. No card needed.</p>
-      <p class="hero-offer">Founding offer: AED 2 a day for your first year. First 50 restaurants.</p>
+      <div class="hero-terms">
+        <p>Build your menu from a photo in about 2 minutes. No card needed.</p>
+        <p>For cafes and small restaurants in the UAE</p>
+      </div>
     </div>
 
-    <!-- signature device -->
-    <div class="device">
-      <div class="stage" id="stage" data-no-i18n>
-        <div class="chatcard">
-          <div class="card-top">
-            <span class="ava">A</span>
-            <span>Customer · WhatsApp</span>
-          </div>
-          <div class="chat-body">
-            <div class="bubble in">2 karak chai &amp; one zinger burger pls</div>
-            <div class="bubble out">Anything else?</div>
-            <div class="bubble in">ya add a lime juice. deliver to rawdha 3 near the masjid</div>
-            <div class="bubble in">cash on delivery<span class="t">8:41 PM</span></div>
-          </div>
-        </div>
-        <div class="arrow" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none"><path d="M4 12h15m0 0-6-6m6 6-6 6" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </div>
-        <div class="ticket">
-          <div class="card-top">
-            <span class="lbl"><span class="dot" style="background:var(--emerald)"></span> Order #1043</span>
-            <span class="badge">Ready to make</span>
-          </div>
-          <div class="ticket-body">
-            <div class="trow"><span>Karak Tea <span class="qty">×2</span></span><span>AED&nbsp;4</span></div>
-            <div class="trow"><span>Zinger Burger <span class="qty">×1</span></span><span>AED&nbsp;15</span></div>
-            <div class="trow"><span>Fresh Lime Juice <span class="qty">×1</span></span><span>AED&nbsp;8</span></div>
-            <div class="tmeta">
-              <div class="row"><svg viewBox="0 0 24 24" fill="none"><path d="M12 21s7-6.4 7-11a7 7 0 1 0-14 0c0 4.6 7 11 7 11Z" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2.4" stroke="currentColor" stroke-width="2"/></svg> Rawdha 3, near the masjid</div>
-              <div class="row"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="6" width="18" height="12" rx="2" stroke="currentColor" stroke-width="2"/><path d="M3 10h18" stroke="currentColor" stroke-width="2"/></svg> Cash on delivery</div>
-            </div>
-            <div class="ttotal"><span>Total</span><span>AED&nbsp;27</span></div>
-          </div>
+    <figure class="board">
+      <div class="chat" data-no-i18n>
+        <div class="chat-head"><span class="ava" aria-hidden="true">A</span><span>Customer on WhatsApp</span></div>
+        <div class="chat-body">
+          <p class="bubble">2 karak chai &amp; one zinger burger pls</p>
+          <p class="bubble out">Anything else?</p>
+          <p class="bubble">ya add a lime juice. deliver to rawdha 3 near the masjid</p>
+          <p class="bubble">cash on delivery<time>8:41 PM</time></p>
         </div>
       </div>
-      <p class="device-cap">The same order, before and after WhatsOrder.</p>
-    </div>
+      <div class="route" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M4 12h15m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="ticket" data-no-i18n>
+        <div class="ticket-head"><span>New order</span><span class="num">8:41 PM</span></div>
+        <div class="ticket-no">#1043</div>
+        <div class="ticket-rows">
+          <div><span>Karak Tea <span class="qty">×2</span></span><span class="num">AED&nbsp;4</span></div>
+          <div><span>Zinger Burger <span class="qty">×1</span></span><span class="num">AED&nbsp;15</span></div>
+          <div><span>Fresh Lime Juice <span class="qty">×1</span></span><span class="num">AED&nbsp;8</span></div>
+        </div>
+        <div class="ticket-meta">
+          <div><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21s7-6.4 7-11a7 7 0 1 0-14 0c0 4.6 7 11 7 11Z" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2.4" stroke="currentColor" stroke-width="2"/></svg>Rawdha 3, near the masjid</div>
+          <div><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" stroke="currentColor" stroke-width="2"/><path d="M3 10h18" stroke="currentColor" stroke-width="2"/></svg>Cash on delivery</div>
+        </div>
+        <div class="ticket-total"><span>Total</span><span class="num">AED&nbsp;27</span></div>
+        <div class="ticket-foot"><span class="chip chip--ok"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Ready to make</span></div>
+      </div>
+      <figcaption>The same order, before and after WhatsOrder.</figcaption>
+    </figure>
   </div>
+</section>
 
-  <!-- key facts -->
-  <div class="wrap">
+<section class="figures-sec" aria-label="WhatsOrder in numbers">
+  <div class="container">
     <dl class="facts">
       <div><dt>0%</dt><dd>commission on every order</dd></div>
       <div><dt>AED 2</dt><dd>a day in your first year (founding offer)</dd></div>
@@ -590,233 +476,232 @@ const landingMarkup = String.raw`<!-- ===== HEADER ===== -->
   </div>
 </section>
 
-<!-- ===== MONEY / CALCULATOR ===== -->
-<section class="money" id="math">
-  <div class="wrap">
-    <div class="sec-head">
-      <h2>Delivery apps take a cut of every order. Direct orders don't.</h2>
-      <p>Move some of your regulars to your own WhatsApp link and that commission stays with you. Drag the slider to match your numbers.</p>
-    </div>
-    <div class="calc">
-      <div class="calc-control">
-        <label for="vol">Monthly orders you move to direct</label>
-        <div class="bignum" id="volOut">AED 20,000 <small>/ month</small></div>
-        <input type="range" id="vol" min="5000" max="100000" step="5000" value="20000" aria-describedby="volOut">
-        <div class="rng-scale" data-no-i18n><span>AED 5k</span><span>AED 50k</span><span>AED 100k</span></div>
-        <p class="calc-foot">Assumes about 27% delivery-app commission. Real rates vary by platform and plan.</p>
-        <p class="calc-foot">After the founding year, Starter is AED 149 a month.</p>
-      </div>
-      <div class="calc-out" aria-live="polite">
-        <div class="breakdown">
-          <div class="brk bad">
-            <span class="k">Delivery-app commission on those orders (27%)</span>
-            <span class="v" id="commOut">−AED 5,400</span>
-          </div>
-          <div class="brk flat">
-            <span class="k">WhatsOrder Starter, founding offer (AED 2 a day)</span>
-            <span class="v" id="flatOut">AED 60</span>
-          </div>
-        </div>
-        <div class="keep">
-          <div class="k">You keep, every month</div>
-          <div class="v" id="keepOut">AED 5,340</div>
-          <div class="yr" id="yrOut">≈ AED 64,080 a year back in your pocket</div>
-        </div>
+<section class="place-sec">
+  <div class="container split">
+    <figure class="photo" data-slot="chai-xpress" data-alt="Chai Xpress, Ajman">
+      <img src="/landing/stand-in-chapati.jpg" alt="Hands rolling chapati dough on a floured board" width="1280" height="963" loading="lazy">
+    </figure>
+    <div class="place-copy">
+      <h2>Running every day at Chai Xpress, Ajman.</h2>
+      <p>WhatsOrder is built inside a working cafe, not a lab. Open the real menu, add a karak to your cart and see exactly what your customers would see.</p>
+      <div class="live-row">
+        <a class="btn btn--primary" href="/r/chaixpress">Order from the live menu</a>
+        <span class="live" role="status">Live now</span>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ===== HOW IT WORKS ===== -->
-<section id="how">
-  <div class="wrap">
+<section class="money" id="math">
+  <div class="container money-grid">
+    <div class="money-head">
+      <h2>Delivery apps take a cut of every order. Direct orders don't.</h2>
+      <p class="lead">Move some of your regulars to your own WhatsApp link and that commission stays with you. Drag the slider to match your numbers.</p>
+      <div class="calc-control">
+        <label for="vol">Monthly sales you move to direct</label>
+        <div class="bignum" id="volOut">AED 20,000 <small>/ month</small></div>
+        <input type="range" id="vol" min="5000" max="100000" step="5000" value="20000" aria-describedby="volOut">
+        <div class="rng-scale" data-no-i18n><span>AED 5k</span><span>AED 50k</span><span>AED 100k</span></div>
+        <div class="calc-notes">
+          <p>Assumes about 27% delivery-app commission. Real rates vary by platform and plan.</p>
+          <p>After the founding year, Starter is AED 149 a month.</p>
+        </div>
+      </div>
+    </div>
+    <div class="sheet" aria-live="polite">
+      <div class="brk bad">
+        <span class="k">Delivery-app commission on those orders (27%)</span>
+        <span class="v" id="commOut">−AED 5,400</span>
+      </div>
+      <div class="brk">
+        <span class="k">WhatsOrder Starter, founding offer (AED 2 a day)</span>
+        <span class="v" id="flatOut">AED 60</span>
+      </div>
+      <div class="keep">
+        <div class="k">You keep, every month</div>
+        <div class="v" id="keepOut">AED 5,340</div>
+        <div class="yr" id="yrOut">≈ AED 64,080 a year back in your pocket</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="how" id="how">
+  <div class="container">
     <div class="sec-head">
       <h2>Three steps from paper menu to first order.</h2>
-      <p>Your customers keep ordering on WhatsApp, exactly as they do now. You get the order in a form your kitchen can use.</p>
+      <p class="lead">Your customers keep ordering on WhatsApp, exactly as they do now. You get the order in a form your kitchen can use.</p>
     </div>
-    <ol class="steps3">
+    <ol class="steps">
       <li>
-        <span class="n" aria-hidden="true">1</span>
         <h3>Snap your menu</h3>
         <p>Photograph your paper menu. AI turns it into categories, items and prices. You check it, fix anything, and add photos.</p>
       </li>
       <li>
-        <span class="n" aria-hidden="true">2</span>
         <h3>Share your link</h3>
         <p>You get one link and a QR code for your WhatsApp status, Instagram bio, tables and flyers. Customers order in their browser with nothing to install.</p>
       </li>
       <li>
-        <span class="n" aria-hidden="true">3</span>
         <h3>Orders arrive ready to make</h3>
         <p>Each order lands as a clean WhatsApp message and on your order board, with items, address and payment method. Print a kitchen ticket if you want one.</p>
       </li>
     </ol>
-
-    <div class="live">
-      <div class="live-copy">
-        <h3>Running every day at Chai Xpress, Ajman.</h3>
-        <p>WhatsOrder is built inside a working cafe, not a lab. Open the real menu, add a karak to your cart and see exactly what your customers would see.</p>
-      </div>
-      <div class="live-cta">
-        <a class="btn btn-wa btn-lg" href="/r/chaixpress">Order from the live menu</a>
-        <span class="live-dot"><i></i>Live now</span>
-      </div>
-    </div>
   </div>
 </section>
 
-<!-- ===== FEATURES ===== -->
 <section class="feat-sec" id="features">
-  <div class="wrap">
+  <div class="container">
     <div class="sec-head">
       <h2>Everything a small cafe runs on, in one app.</h2>
-      <p>Ordering is the front door. Behind it is what you need to bring customers back and close the day without a notebook.</p>
+      <p class="lead">Ordering is the front door. Behind it is what you need to bring customers back and close the day without a notebook.</p>
     </div>
 
-    <div class="cols3">
-      <div class="col">
-        <h3>Take orders</h3>
-        <ul>
-          <li>Menu link and QR code</li>
-          <li>Delivery, pickup, car pickup and dine-in</li>
-          <li>Sizes, add-ons and offers</li>
-          <li>Menu in English and Arabic</li>
-          <li>Live order board with sound alerts</li>
-          <li>Kitchen ticket printing</li>
-          <li>Counter orders entered by staff</li>
-        </ul>
+    <div class="switch" id="featSwitch">
+      <div class="seg" role="tablist" aria-label="Features">
+        <button type="button" role="tab" id="tab-orders" aria-controls="panel-orders" aria-selected="true">Take orders</button>
+        <button type="button" role="tab" id="tab-back" aria-controls="panel-back" aria-selected="false" tabindex="-1">Bring customers back</button>
+        <button type="button" role="tab" id="tab-close" aria-controls="panel-close" aria-selected="false" tabindex="-1">Close the day</button>
       </div>
-      <div class="col">
-        <h3>Bring customers back</h3>
-        <ul>
-          <li>Customer list built from every order</li>
-          <li>New, repeat, VIP and inactive groups</li>
-          <li>Stamp-card loyalty</li>
-          <li>Feedback request after each order</li>
-          <li>AI daily recap with one move for today</li>
-          <li>Marketing posters made from your menu (Growth)</li>
-          <li class="is-soon">WhatsApp campaigns, coming soon</li>
-        </ul>
-      </div>
-      <div class="col">
-        <h3>Close the day</h3>
-        <ul>
-          <li>Shift open and cash-up</li>
-          <li>Supplier pay-outs logged against the shift</li>
-          <li>Sales reports with CSV export</li>
-          <li>Delivery-app sales recorded alongside</li>
-          <li>Customer credit accounts</li>
-          <li>Delivery riders assigned to orders</li>
-          <li>Installs on your phone like an app</li>
-        </ul>
-      </div>
-    </div>
 
-    <div class="show">
-      <figure class="show-item">
-        <div class="show-ui chatbg" aria-hidden="true" data-no-i18n>
-          <div class="recap-msg">
-            <div class="rec-head">Daily recap · Tuesday</div>
-            Solid Tuesday — <b>41 orders, AED 1,490</b>, your best in 4 weeks. <b>Karak Tea is rising</b> (+30% on last week). Make it today's hero: pair it with samosa from 4–6 PM to lift your quiet hour.
-          </div>
+      <div class="panel on" id="panel-orders" role="tabpanel" aria-labelledby="tab-orders">
+        <div class="panel-list">
+          <h3 class="panel-title">Take orders</h3>
+          <ul class="ruled">
+            <li>Menu link and QR code</li>
+            <li>Delivery, pickup, car pickup and dine-in</li>
+            <li>Sizes, add-ons and offers</li>
+            <li>Menu in English and Arabic</li>
+            <li>Live order board with sound alerts</li>
+            <li>Kitchen ticket printing</li>
+            <li>Counter orders entered by staff</li>
+          </ul>
         </div>
-        <figcaption>
-          <h3>A morning recap that tells you what to do</h3>
-          <p>AI reads yesterday's sales against your usual weekday and sends one clear move for today.</p>
-        </figcaption>
-      </figure>
-      <figure class="show-item">
-        <div class="show-ui chatbg" aria-hidden="true" data-no-i18n>
-          <div class="fb-msg">How was order <b>#1043</b>? <div class="stars">★★★★★</div></div>
-          <div class="fb-reply">5/5 — karak was perfect 🔥</div>
-          <span class="fb-chip">This week: <b>★ 4.7</b> · 12 reviews</span>
-        </div>
-        <figcaption>
-          <h3>Feedback tied to the exact order</h3>
-          <p>Every completed order asks one question, so you can spot a bad night by item and fix it.</p>
-        </figcaption>
-      </figure>
-      <figure class="show-item">
-        <div class="show-ui slipbg" aria-hidden="true" data-no-i18n>
-          <div class="mini-slip">
-            <div class="srow"><span class="lab">Opening float</span><span class="val">AED 300</span></div>
-            <div class="srow"><span class="lab">Cash sales</span><span class="val">AED 1,240</span></div>
-            <div class="srow out"><span class="lab">Paid out · milk supplier</span><span class="val">−AED 180</span></div>
-            <div class="srow"><span class="lab">Counted</span><span class="val">AED 1,360</span></div>
-            <div class="sresult">
-              <span class="lab">Variance</span>
-              <span class="balanced"><svg viewBox="0 0 24 24" fill="none"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg> AED 0 · balanced</span>
+        <div class="panel-visual one">
+          <div class="shot-ui" aria-hidden="true" data-no-i18n>
+            <div class="cols">
+              <div class="col">
+                <p class="col-h"><span>New</span><span class="num">1</span></p>
+                <div class="mini is-new"><b><span>#1044</span><span class="num">8:44 PM</span></b><span>Karak Tea ×3</span><span>Car pickup</span></div>
+              </div>
+              <div class="col">
+                <p class="col-h"><span>Making</span><span class="num">1</span></p>
+                <div class="mini"><b><span>#1043</span><span class="num">8:41 PM</span></b><span>Karak Tea ×2, Zinger Burger, Fresh Lime Juice</span><span>Delivery</span></div>
+              </div>
+              <div class="col">
+                <p class="col-h"><span>Ready</span><span class="num">2</span></p>
+                <div class="mini"><b><span>#1041</span><span class="num">8:32 PM</span></b><span>Karak Tea ×1</span><span>Dine-in</span></div>
+                <div class="mini"><b><span>#1042</span><span class="num">8:35 PM</span></b><span>Samosa ×2</span><span>Pickup</span></div>
+              </div>
             </div>
           </div>
         </div>
-        <figcaption>
-          <h3>A cash drawer that ties out</h3>
-          <p>Open a shift, log pay-outs as they happen, count at close. The app shows any difference straight away.</p>
-        </figcaption>
-      </figure>
+      </div>
+
+      <div class="panel" id="panel-back" role="tabpanel" aria-labelledby="tab-back">
+        <div class="panel-list">
+          <h3 class="panel-title">Bring customers back</h3>
+          <ul class="ruled">
+            <li>Customer list built from every order</li>
+            <li>New, repeat, VIP and inactive groups</li>
+            <li>Stamp-card loyalty</li>
+            <li>Feedback request after each order</li>
+            <li>AI daily recap with one move for today</li>
+            <li>Marketing posters made from your menu (Growth)</li>
+            <li class="is-soon">WhatsApp campaigns, coming soon</li>
+          </ul>
+        </div>
+        <div class="panel-visual">
+          <figure class="shot">
+            <div class="shot-ui" aria-hidden="true" data-no-i18n>
+              <div class="msg"><span class="msg-head">Daily recap, Tuesday</span>Solid Tuesday: <b>41 orders, AED 1,490</b>, your best in 4 weeks. <b>Karak Tea is rising</b> (+30% on last week). Make it today's hero: pair it with samosa from 4 to 6 PM to lift your quiet hour.</div>
+            </div>
+            <figcaption>
+              <h3>A morning recap that tells you what to do</h3>
+              <p>AI reads yesterday's sales against your usual weekday and sends one clear move for today.</p>
+            </figcaption>
+          </figure>
+          <figure class="shot">
+            <div class="shot-ui" aria-hidden="true" data-no-i18n>
+              <div class="msg">How was order <b>#1043</b>? <span class="stars">★★★★★</span></div>
+              <div class="msg out">5/5, karak was perfect</div>
+              <span class="chip chip--ok tally">This week: 4.7 stars from 12 reviews</span>
+            </div>
+            <figcaption>
+              <h3>Feedback tied to the exact order</h3>
+              <p>Every completed order asks one question, so you can spot a bad night by item and fix it.</p>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div class="panel" id="panel-close" role="tabpanel" aria-labelledby="tab-close">
+        <div class="panel-list">
+          <h3 class="panel-title">Close the day</h3>
+          <ul class="ruled">
+            <li>Shift open and cash-up</li>
+            <li>Supplier pay-outs logged against the shift</li>
+            <li>Sales reports with CSV export</li>
+            <li>Delivery-app sales recorded alongside</li>
+            <li>Customer credit accounts</li>
+            <li>Delivery riders assigned to orders</li>
+            <li>Installs on your phone like an app</li>
+          </ul>
+        </div>
+        <div class="panel-visual one">
+          <figure class="shot">
+            <div class="shot-ui" aria-hidden="true" data-no-i18n>
+              <div class="slip">
+                <div><span class="lab">Opening float</span><span class="num">AED 300</span></div>
+                <div><span class="lab">Cash sales</span><span class="num">AED 1,240</span></div>
+                <div class="out"><span class="lab">Paid out, milk supplier</span><span class="num">−AED 180</span></div>
+                <div><span class="lab">Counted</span><span class="num">AED 1,360</span></div>
+                <div class="result"><span class="lab">Variance</span><span class="chip chip--ok"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Balanced, AED 0</span></div>
+              </div>
+            </div>
+            <figcaption>
+              <h3>A cash drawer that ties out</h3>
+              <p>Open a shift, log pay-outs as they happen, count at close. The app shows any difference straight away.</p>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
     </div>
   </div>
 </section>
 
-<!-- ===== COMPARISON ===== -->
-<section id="compare">
-  <div class="wrap">
+<section class="compare-sec" id="compare">
+  <div class="container">
     <div class="sec-head">
-      <h2>Same orders. You keep the margin — and the customer.</h2>
-      <p>You can keep your delivery apps for new customers. WhatsOrder is for the regulars who already know you.</p>
+      <h2>Same orders. You keep the margin and the customer.</h2>
+      <p class="lead">You can keep your delivery apps for new customers. WhatsOrder is for the regulars who already know you.</p>
     </div>
-    <div class="compare">
-      <div class="crow chead">
-        <div class="cc feat-lbl"></div>
-        <div class="cc mkt">Marketplace app</div>
-        <div class="cc wo">WhatsOrder</div>
-      </div>
-      <div class="crow">
-        <div class="cc feat-lbl">Commission on every order</div>
-        <div class="cc mkt"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> 15–30%, forever</div>
-        <div class="cc wo"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Zero, ever</div>
-      </div>
-      <div class="crow">
-        <div class="cc feat-lbl">Who owns the customer</div>
-        <div class="cc mkt"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> The platform</div>
-        <div class="cc wo"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> You do</div>
-      </div>
-      <div class="crow">
-        <div class="cc feat-lbl">Customer history &amp; insights</div>
-        <div class="cc mkt"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> Hidden from you</div>
-        <div class="cc wo"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Built in</div>
-      </div>
-      <div class="crow">
-        <div class="cc feat-lbl">Feedback tied to each order</div>
-        <div class="cc mkt"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> No</div>
-        <div class="cc wo"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Yes</div>
-      </div>
-      <div class="crow">
-        <div class="cc feat-lbl">Shifts, cash &amp; vendor payouts</div>
-        <div class="cc mkt"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> Not included</div>
-        <div class="cc wo"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Built in</div>
-      </div>
-      <div class="crow">
-        <div class="cc feat-lbl">What it costs you</div>
-        <div class="cc mkt"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> A cut of all sales</div>
-        <div class="cc wo"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> From AED 60 flat / month</div>
-      </div>
-    </div>
+    <table class="compare">
+      <thead>
+        <tr><td></td><th scope="col">Marketplace app</th><th scope="col" class="wo">WhatsOrder</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">Commission on every order</th><td class="mkt"><small class="col-lbl">Marketplace app</small><span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>15 to 30%, forever</span></td><td class="wo"><small class="col-lbl">WhatsOrder</small><span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Zero, ever</span></td></tr>
+        <tr><th scope="row">Who owns the customer</th><td class="mkt"><small class="col-lbl">Marketplace app</small><span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>The platform</span></td><td class="wo"><small class="col-lbl">WhatsOrder</small><span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>You do</span></td></tr>
+        <tr><th scope="row">Customer history &amp; insights</th><td class="mkt"><small class="col-lbl">Marketplace app</small><span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Hidden from you</span></td><td class="wo"><small class="col-lbl">WhatsOrder</small><span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Built in</span></td></tr>
+        <tr><th scope="row">Feedback tied to each order</th><td class="mkt"><small class="col-lbl">Marketplace app</small><span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>No</span></td><td class="wo"><small class="col-lbl">WhatsOrder</small><span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Yes</span></td></tr>
+        <tr><th scope="row">Shifts, cash &amp; vendor payouts</th><td class="mkt"><small class="col-lbl">Marketplace app</small><span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Not included</span></td><td class="wo"><small class="col-lbl">WhatsOrder</small><span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Built in</span></td></tr>
+        <tr><th scope="row">What it costs you</th><td class="mkt"><small class="col-lbl">Marketplace app</small><span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>A cut of all sales</span></td><td class="wo"><small class="col-lbl">WhatsOrder</small><span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>From AED 60 flat / month</span></td></tr>
+      </tbody>
+    </table>
   </div>
 </section>
 
-<!-- ===== PRICING ===== -->
 <section class="pricing" id="pricing">
-  <div class="wrap">
+  <div class="container">
     <div class="sec-head">
       <h2>Simple flat plans. Free for the first 14 days.</h2>
-      <p>One flat monthly price, never a percentage of your sales. Founding restaurants pay about the cost of a karak a day for their first year.</p>
+      <p class="lead">One flat monthly price, never a percentage of your sales. Founding restaurants pay about the cost of a karak a day for their first year.</p>
     </div>
-    <div class="price-wrap">
+    <div class="offer">
       <div class="receipt" aria-label="Starter plan price summary">
         <div class="rc-head">
           <b>WhatsOrder Starter</b>
-          <span>Founding offer · first 50 restaurants</span>
+          <span>Founding offer: AED 2 a day for your first year. First 50 restaurants.</span>
         </div>
         <div class="rc-row"><span>Per day, first year</span><span data-no-i18n>AED 2</span></div>
         <div class="rc-row"><span>Per month, first year</span><span data-no-i18n>AED 60</span></div>
@@ -829,18 +714,18 @@ const landingMarkup = String.raw`<!-- ===== HEADER ===== -->
       <div class="price-side">
         <h3>Starter includes</h3>
         <ul class="incl">
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Menu link and QR code</li>
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> WhatsApp ordering and live order board</li>
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Customer list, groups and stamp-card loyalty</li>
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Feedback after every order</li>
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> AI daily recap and sales reports</li>
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Shift cash-up and supplier pay-outs</li>
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> AI menu builder</li>
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Setup help on WhatsApp</li>
+          <li>Menu link and QR code</li>
+          <li>WhatsApp ordering and live order board</li>
+          <li>Customer list, groups and stamp-card loyalty</li>
+          <li>Feedback after every order</li>
+          <li>AI daily recap and sales reports</li>
+          <li>Shift cash-up and supplier pay-outs</li>
+          <li>AI menu builder</li>
+          <li>Setup help on WhatsApp</li>
         </ul>
         <div class="price-cta">
-          <a class="btn btn-primary btn-lg" href="/try?src=home">Start 14-day free trial</a>
-          <a class="btn btn-ghost btn-lg" href="https://wa.me/971551150068?text=Hi%20WhatsOrder%2C%20I%20would%20like%20to%20start%20a%20free%20trial%20for%20my%20restaurant." target="_blank" rel="noopener">Ask a question on WhatsApp</a>
+          <a class="btn btn--primary" href="/try?src=home">Start 14-day free trial</a>
+          <a class="btn" href="https://wa.me/971551150068?text=Hi%20WhatsOrder%2C%20I%20would%20like%20to%20start%20a%20free%20trial%20for%20my%20restaurant." target="_blank" rel="noopener"><svg class="wa" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15l-1.3 4.8 4.9-1.3A10 10 0 1 0 12 2Zm5.4 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.6-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1-1.3-1-2.6 0-1.2.6-1.8.9-2 .2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 1.9c.1.2.1.3 0 .5l-.4.5-.3.3c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2 1.1.9 2 1.2 2.3 1.4.2.1.4.1.6-.1l.7-.9c.2-.3.4-.2.6-.1l1.8.9c.3.1.4.2.5.3 0 .2 0 .8-.3 1.4Z"/></svg>Ask a question on WhatsApp</a>
         </div>
       </div>
     </div>
@@ -850,13 +735,13 @@ const landingMarkup = String.raw`<!-- ===== HEADER ===== -->
         <p class="tier-for">For a single cafe starting direct orders</p>
         <p class="tier-price"><span data-no-i18n>AED 149</span> <small>/ month</small></p>
         <p class="tier-sub">or AED 1,490 a year</p>
-        <p class="tier-sub offer">Founding offer: AED 60 a month in your first year</p>
-        <ul>
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Everything listed above</li>
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> 3 staff accounts</li>
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> 10 AI images a month</li>
+        <p class="tier-sub offer-line">Founding offer: AED 60 a month in your first year</p>
+        <ul class="ruled">
+          <li>Everything listed above</li>
+          <li>3 staff accounts</li>
+          <li>10 AI images a month</li>
         </ul>
-        <a class="btn btn-ghost" href="/try?src=home">Start 14-day free trial</a>
+        <a class="btn" href="/try?src=home">Start 14-day free trial</a>
       </article>
       <article class="tier featured">
         <span class="tier-badge">Most popular</span>
@@ -864,44 +749,43 @@ const landingMarkup = String.raw`<!-- ===== HEADER ===== -->
         <p class="tier-for">For restaurants moving orders off delivery apps</p>
         <p class="tier-price"><span data-no-i18n>AED 299</span> <small>/ month</small></p>
         <p class="tier-sub">or AED 2,990 a year (2 months free)</p>
-        <ul>
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Everything in Starter</li>
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Marketing posters with AI artwork</li>
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Share posters with your customers on WhatsApp</li>
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> WhatsApp chat inbox with AI replies</li>
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Finance, recipe costing and bill scanning</li>
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Scheduled orders</li>
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> 10 staff accounts</li>
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> 100 AI images a month</li>
+        <ul class="ruled">
+          <li>Everything in Starter</li>
+          <li>Marketing posters with AI artwork</li>
+          <li>Share posters with your customers on WhatsApp</li>
+          <li>WhatsApp chat inbox with AI replies</li>
+          <li>Finance, recipe costing and bill scanning</li>
+          <li>Scheduled orders</li>
+          <li>10 staff accounts</li>
+          <li>100 AI images a month</li>
         </ul>
-        <a class="btn btn-primary" href="/try?src=home">Start 14-day free trial</a>
+        <a class="btn btn--primary" href="/try?src=home">Start 14-day free trial</a>
       </article>
       <article class="tier">
         <h3>Personalised</h3>
         <p class="tier-for">For groups, cloud kitchens and several branches</p>
         <p class="tier-price"><span class="tier-from">From</span> <span data-no-i18n>AED 599</span> <small>/ month</small></p>
         <p class="tier-sub">Priced for the branches you run</p>
-        <ul>
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Everything in Growth</li>
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Custom pricing for more branches</li>
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Up to 50 staff accounts</li>
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> 300 or more AI images a month</li>
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Setup done for you</li>
-          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Priority support on WhatsApp</li>
+        <ul class="ruled">
+          <li>Everything in Growth</li>
+          <li>Custom pricing for more branches</li>
+          <li>Up to 50 staff accounts</li>
+          <li>300 or more AI images a month</li>
+          <li>Setup done for you</li>
+          <li>Priority support on WhatsApp</li>
         </ul>
-        <a class="btn btn-ghost" href="https://wa.me/971551150068?text=Hi%20WhatsOrder%2C%20I%20would%20like%20to%20talk%20about%20the%20Personalised%20plan." target="_blank" rel="noopener">Talk to us on WhatsApp</a>
+        <a class="btn" href="https://wa.me/971551150068?text=Hi%20WhatsOrder%2C%20I%20would%20like%20to%20talk%20about%20the%20Personalised%20plan." target="_blank" rel="noopener"><svg class="wa" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15l-1.3 4.8 4.9-1.3A10 10 0 1 0 12 2Zm5.4 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.6-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1-1.3-1-2.6 0-1.2.6-1.8.9-2 .2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 1.9c.1.2.1.3 0 .5l-.4.5-.3.3c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2 1.1.9 2 1.2 2.3 1.4.2.1.4.1.6-.1l.7-.9c.2-.3.4-.2.6-.1l1.8.9c.3.1.4.2.5.3 0 .2 0 .8-.3 1.4Z"/></svg>Talk to us on WhatsApp</a>
       </article>
     </div>
     <p class="tiers-note">Your 14-day free trial includes every Growth feature. No card needed.</p>
   </div>
 </section>
 
-<!-- ===== FAQ ===== -->
-<section id="faq">
-  <div class="wrap faq-wrap">
-    <div class="sec-head">
+<section class="faq-sec" id="faq">
+  <div class="container faq-wrap">
+    <div class="faq-head">
       <h2>The questions owners ask first.</h2>
-      <p>Still unsure about something? Message us on WhatsApp and a person will answer.</p>
+      <p class="lead">Still unsure about something? Message us on WhatsApp and a person will answer.</p>
     </div>
     <div class="faq-list">
       <details open>
@@ -930,7 +814,7 @@ const landingMarkup = String.raw`<!-- ===== HEADER ===== -->
       </details>
       <details>
         <summary>Do customers need to install an app? <span class="chev"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span></summary>
-        <p>No. They open a menu link or scan a QR code in their browser — no download, no account, no friction.</p>
+        <p>No. They open a menu link or scan a QR code in their browser. No download, no account, no friction.</p>
       </details>
       <details>
         <summary>Does WhatsOrder replace WhatsApp? <span class="chev"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span></summary>
@@ -956,32 +840,27 @@ const landingMarkup = String.raw`<!-- ===== HEADER ===== -->
   </div>
 </section>
 
-<!-- ===== FINAL CTA ===== -->
-<section class="cta" id="contact">
-  <div class="wrap">
+<section class="close" id="contact">
+  <div class="container close-grid">
     <h2>Put your menu on WhatsApp today.</h2>
-    <p>Start your 14-day free trial, or message us and we'll set it up with you.</p>
-    <div class="cta-row">
-      <a class="btn btn-primary btn-lg" href="/try?src=home">Start 14-day free trial</a>
-      <a class="btn btn-wa btn-lg" href="https://wa.me/971551150068?text=Hi%20WhatsOrder%2C%20I%20would%20like%20to%20start%20a%20free%20trial%20for%20my%20restaurant." target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15l-1.3 4.8 4.9-1.3A10 10 0 1 0 12 2Zm5.4 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.6-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1-1.3-1-2.6 0-1.2.6-1.8.9-2 .2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 1.9c.1.2.1.3 0 .5l-.4.5-.3.3c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2 1.1.9 2 1.2 2.3 1.4.2.1.4.1.6-.1l.7-.9c.2-.3.4-.2.6-.1l1.8.9c.3.1.4.2.5.3 0 .2 0 .8-.3 1.4Z"/></svg> Message us on WhatsApp</a>
+    <div class="close-side">
+      <p>Start your 14-day free trial, or message us and we'll set it up with you.</p>
+      <div class="cta-row">
+        <a class="btn btn--ink" href="/try?src=home">Start 14-day free trial</a>
+        <a class="btn" href="https://wa.me/971551150068?text=Hi%20WhatsOrder%2C%20I%20would%20like%20to%20start%20a%20free%20trial%20for%20my%20restaurant." target="_blank" rel="noopener"><svg class="wa" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15l-1.3 4.8 4.9-1.3A10 10 0 1 0 12 2Zm5.4 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.6-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1-1.3-1-2.6 0-1.2.6-1.8.9-2 .2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 1.9c.1.2.1.3 0 .5l-.4.5-.3.3c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2 1.1.9 2 1.2 2.3 1.4.2.1.4.1.6-.1l.7-.9c.2-.3.4-.2.6-.1l1.8.9c.3.1.4.2.5.3 0 .2 0 .8-.3 1.4Z"/></svg>Message us on WhatsApp</a>
+      </div>
+      <p class="cta-mail">Prefer email? <a href="mailto:whatsorder.ae@gmail.com?subject=WhatsOrder%20free%20trial" data-no-i18n>whatsorder.ae@gmail.com</a></p>
     </div>
-    <p class="cta-mail">Prefer email? <a href="mailto:whatsorder.ae@gmail.com?subject=WhatsOrder%20free%20trial" data-no-i18n>whatsorder.ae@gmail.com</a></p>
   </div>
 </section>
 
 </main>
 
-<!-- ===== FOOTER ===== -->
-<footer>
-  <div class="wrap">
+<footer class="site-foot">
+  <div class="container">
+    <div class="foot-mast"><img src="/icons/whatsorder-mark.png" alt="" width="72" height="72">WhatsOrder</div>
     <div class="foot-grid">
-      <div>
-        <div class="foot-brand">
-          <img src="/icons/whatsorder-mark.png" alt="" width="32" height="32">
-          WhatsOrder
-        </div>
-        <p class="foot-tag">Commission-free WhatsApp ordering for cafes and small restaurants. Built in Ajman.</p>
-      </div>
+      <p class="foot-tag">Commission-free WhatsApp ordering for cafes and small restaurants. Built in Ajman.</p>
       <nav class="foot-links" aria-label="Footer">
         <a href="/r/chaixpress">Live demo</a>
         <a href="#pricing">Pricing</a>
@@ -992,32 +871,22 @@ const landingMarkup = String.raw`<!-- ===== HEADER ===== -->
       </nav>
     </div>
     <div class="foot-bottom" data-no-i18n>
-      <span>© <span id="yr"></span> WhatsOrder · @whatsorder.ae</span>
+      <span>© <span id="yr"></span> WhatsOrder</span>
+      <span>@whatsorder.ae</span>
       <span>whatsorder.ae@gmail.com</span>
+      <span>Stand-in photo: <a href="https://commons.wikimedia.org/wiki/File:Kneading_Chapati_Dough_04.jpg" target="_blank" rel="noopener">Ssemmanda will</a>, CC BY-SA 4.0</span>
     </div>
   </div>
 </footer>
 
-<!-- ===== STICKY MOBILE CTA ===== -->
 <div class="mobile-cta" id="mobileCta">
-  <a class="btn btn-wa" href="https://wa.me/971551150068?text=Hi%20WhatsOrder%2C%20I%20would%20like%20to%20start%20a%20free%20trial%20for%20my%20restaurant." target="_blank" rel="noopener" aria-label="Message WhatsOrder on WhatsApp"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15l-1.3 4.8 4.9-1.3A10 10 0 1 0 12 2Zm5.4 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.6-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1-1.3-1-2.6 0-1.2.6-1.8.9-2 .2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 1.9c.1.2.1.3 0 .5l-.4.5-.3.3c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2 1.1.9 2 1.2 2.3 1.4.2.1.4.1.6-.1l.7-.9c.2-.3.4-.2.6-.1l1.8.9c.3.1.4.2.5.3 0 .2 0 .8-.3 1.4Z"/></svg> WhatsApp</a>
-  <a class="btn btn-primary" href="/try?src=home">Start free trial</a>
-</div>`;
+  <a class="btn" href="https://wa.me/971551150068?text=Hi%20WhatsOrder%2C%20I%20would%20like%20to%20start%20a%20free%20trial%20for%20my%20restaurant." target="_blank" rel="noopener" aria-label="Message WhatsOrder on WhatsApp"><svg class="wa" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15l-1.3 4.8 4.9-1.3A10 10 0 1 0 12 2Zm5.4 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.6-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1-1.3-1-2.6 0-1.2.6-1.8.9-2 .2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 1.9c.1.2.1.3 0 .5l-.4.5-.3.3c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2 1.1.9 2 1.2 2.3 1.4.2.1.4.1.6-.1l.7-.9c.2-.3.4-.2.6-.1l1.8.9c.3.1.4.2.5.3 0 .2 0 .8-.3 1.4Z"/></svg>WhatsApp</a>
+  <a class="btn btn--primary" href="/try?src=home">Start free trial</a>
+</div>
+`;
 
 const landingScript = String.raw`// year
   document.getElementById('yr').textContent = new Date().getFullYear();
-
-  // reveal animation on hero device (respect reduced motion)
-  (function(){
-    var stage = document.getElementById('stage');
-    if(!stage) return;
-    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if(reduce){ stage.classList.add('anim'); return; }
-    var io = new IntersectionObserver(function(entries){
-      entries.forEach(function(e){ if(e.isIntersecting){ stage.classList.add('anim'); io.disconnect(); } });
-    }, {threshold:.4});
-    io.observe(stage);
-  })();
 
   // commission calculator
   (function(){
@@ -1044,6 +913,7 @@ const landingScript = String.raw`// year
   // ===== i18n (EN / AR / ML) =====
   (function(){
     var AR = {
+      "For cafes and small restaurants in the UAE": "للمقاهي والمطاعم الصغيرة في الإمارات",
       "From": "ابتداءً من",
       "WhatsOrder gives your cafe its own menu link, turns each chat into a clean order ticket, and remembers every customer. No commission, ever.": "واتس أوردر يمنح مقهاك رابط قائمة خاصاً به، ويحوّل كل محادثة إلى تذكرة طلب واضحة، ويتذكّر كل عميل. من دون أي عمولة، أبداً.",
       "Founding offer: AED 2 a day for your first year. First 50 restaurants.": "عرض المؤسسين: درهمان في اليوم خلال سنتك الأولى. لأول 50 مطعماً.",
@@ -1111,7 +981,7 @@ const landingScript = String.raw`// year
       "to build a menu from a photo": "لإنشاء قائمة من صورة",
       "Delivery apps take a cut of every order. Direct orders don't.": "تطبيقات التوصيل تقتطع من كل طلب. الطلبات المباشرة لا.",
       "Move some of your regulars to your own WhatsApp link and that commission stays with you. Drag the slider to match your numbers.": "انقل بعض زبائنك الدائمين إلى رابط واتساب الخاص بك وستبقى تلك العمولة معك. حرّك المؤشر ليطابق أرقامك.",
-      "Monthly orders you move to direct": "الطلبات الشهرية التي تنقلها إلى الطلب المباشر",
+      "Monthly sales you move to direct": "المبيعات الشهرية التي تنقلها إلى الطلب المباشر",
       "Assumes about 27% delivery-app commission. Real rates vary by platform and plan.": "بافتراض عمولة تطبيقات توصيل بنحو 27%. النسب الفعلية تختلف حسب المنصة والباقة.",
       "Delivery-app commission on those orders (27%)": "عمولة تطبيق التوصيل على تلك الطلبات (27%)",
       "You keep, every month": "يبقى لك كل شهر",
@@ -1158,11 +1028,11 @@ const landingScript = String.raw`// year
       "Every completed order asks one question, so you can spot a bad night by item and fix it.": "كل طلب مكتمل يطرح سؤالاً واحداً، فتعرف أي صنف أفسد الليلة وتعالجه.",
       "A cash drawer that ties out": "درج نقد مطابق دائماً",
       "Open a shift, log pay-outs as they happen, count at close. The app shows any difference straight away.": "افتح الوردية، سجّل المدفوعات عند حدوثها، وعُدّ النقد عند الإقفال. التطبيق يُظهر أي فرق فوراً.",
-      "Same orders. You keep the margin — and the customer.": "نفس الطلبات. أنت تحتفظ بالهامش — وبالعميل.",
+      "Same orders. You keep the margin and the customer.": "نفس الطلبات. أنت تحتفظ بالهامش وبالعميل.",
       "You can keep your delivery apps for new customers. WhatsOrder is for the regulars who already know you.": "يمكنك إبقاء تطبيقات التوصيل للعملاء الجدد. واتس أوردر لزبائنك الدائمين الذين يعرفونك.",
       "Marketplace app": "تطبيق المنصة",
       "Commission on every order": "عمولة على كل طلب",
-      "15–30%, forever": "‏15–30%، للأبد",
+      "15 to 30%, forever": "‏15 إلى 30%، للأبد",
       "Zero, ever": "صفر، دائماً",
       "Who owns the customer": "من يملك العميل",
       "The platform": "المنصة",
@@ -1205,7 +1075,7 @@ const landingScript = String.raw`// year
       "Can I keep my delivery apps?": "هل أستطيع إبقاء تطبيقات التوصيل؟",
       "Yes. WhatsOrder handles your direct orders and works alongside them. You can also record delivery-app sales at shift close, so the day's totals sit in one place.": "نعم. واتس أوردر يدير طلباتك المباشرة ويعمل إلى جانبها. ويمكنك أيضاً تسجيل مبيعات تطبيقات التوصيل عند إقفال الوردية، لتكون إجماليات اليوم في مكان واحد.",
       "Do customers need to install an app?": "هل يحتاج العملاء إلى تثبيت تطبيق؟",
-      "No. They open a menu link or scan a QR code in their browser — no download, no account, no friction.": "لا. يفتحون رابط القائمة أو يمسحون رمز QR في المتصفح — بلا تنزيل ولا حساب ولا عناء.",
+      "No. They open a menu link or scan a QR code in their browser. No download, no account, no friction.": "لا. يفتحون رابط القائمة أو يمسحون رمز QR في المتصفح. بلا تنزيل ولا حساب ولا عناء.",
       "Does WhatsOrder replace WhatsApp?": "هل يستبدل واتس أوردر واتساب؟",
       "No. It works alongside WhatsApp and simply makes the orders that arrive there clean and structured. Your customers keep messaging you exactly where they already do.": "لا. إنه يعمل إلى جانب واتساب ويجعل الطلبات التي تصل إليه نظيفة ومنظمة فحسب. يبقى عملاؤك يراسلونك حيث اعتادوا تماماً.",
       "Who owns the customer data?": "من يملك بيانات العملاء؟",
@@ -1294,7 +1164,7 @@ const landingScript = String.raw`// year
       "to build a menu from a photo": "ഫോട്ടോയിൽ നിന്ന് മെനു തയ്യാറാക്കാൻ",
       "Delivery apps take a cut of every order. Direct orders don't.": "ഡെലിവറി ആപ്പുകൾ ഓരോ ഓർഡറിൽ നിന്നും ഒരു പങ്ക് എടുക്കുന്നു. നേരിട്ടുള്ള ഓർഡറുകളിൽ അതില്ല.",
       "Move some of your regulars to your own WhatsApp link and that commission stays with you. Drag the slider to match your numbers.": "സ്ഥിരം കസ്റ്റമർമാരിൽ ചിലരെ നിങ്ങളുടെ സ്വന്തം വാട്ട്സ്ആപ്പ് ലിങ്കിലേക്ക് മാറ്റൂ; ആ കമ്മീഷൻ നിങ്ങളുടെ കൈയിൽ തന്നെ നിൽക്കും. നിങ്ങളുടെ കണക്കിനനുസരിച്ച് സ്ലൈഡർ നീക്കൂ.",
-      "Monthly orders you move to direct": "നേരിട്ടുള്ള ഓർഡറിലേക്ക് മാറ്റുന്ന മാസ വിൽപ്പന",
+      "Monthly sales you move to direct": "നേരിട്ടുള്ള ഓർഡറിലേക്ക് മാറ്റുന്ന മാസ വിൽപ്പന",
       "Assumes about 27% delivery-app commission. Real rates vary by platform and plan.": "ഏകദേശം 27% ഡെലിവറി ആപ്പ് കമ്മീഷൻ കണക്കാക്കിയിരിക്കുന്നു. യഥാർത്ഥ നിരക്ക് പ്ലാറ്റ്ഫോമും പ്ലാനും അനുസരിച്ച് മാറും.",
       "Delivery-app commission on those orders (27%)": "ആ ഓർഡറുകളിലെ ഡെലിവറി ആപ്പ് കമ്മീഷൻ (27%)",
       "You keep, every month": "ഓരോ മാസവും നിങ്ങൾക്കു കിട്ടുന്നത്",
@@ -1341,11 +1211,11 @@ const landingScript = String.raw`// year
       "Every completed order asks one question, so you can spot a bad night by item and fix it.": "പൂർത്തിയായ ഓരോ ഓർഡറും ഒരു ചോദ്യം ചോദിക്കും; മോശം രാത്രിക്കു കാരണമായ ഇനം കണ്ടെത്തി പരിഹരിക്കാം.",
       "A cash drawer that ties out": "കണക്കൊക്കുന്ന ക്യാഷ് ഡ്രോയർ",
       "Open a shift, log pay-outs as they happen, count at close. The app shows any difference straight away.": "ഷിഫ്റ്റ് തുറക്കൂ, പേ-ഔട്ടുകൾ അപ്പപ്പോൾ രേഖപ്പെടുത്തൂ, ക്ലോസിംഗിൽ എണ്ണൂ. വ്യത്യാസമുണ്ടെങ്കിൽ ആപ്പ് ഉടൻ കാണിക്കും.",
-      "Same orders. You keep the margin — and the customer.": "അതേ ഓർഡറുകൾ. മാർജിനും കസ്റ്റമറും നിങ്ങൾക്കു സ്വന്തം.",
+      "Same orders. You keep the margin and the customer.": "അതേ ഓർഡറുകൾ. മാർജിനും കസ്റ്റമറും നിങ്ങൾക്കു സ്വന്തം.",
       "You can keep your delivery apps for new customers. WhatsOrder is for the regulars who already know you.": "പുതിയ കസ്റ്റമർമാർക്കായി ഡെലിവറി ആപ്പുകൾ തുടരാം. WhatsOrder നിങ്ങളെ അറിയുന്ന സ്ഥിരക്കാർക്കുള്ളതാണ്.",
       "Marketplace app": "മാർക്കറ്റ്പ്ലേസ് ആപ്പ്",
       "Commission on every order": "ഓരോ ഓർഡറിലും കമ്മീഷൻ",
-      "15–30%, forever": "15–30%, എന്നും",
+      "15 to 30%, forever": "15 മുതൽ 30% വരെ, എന്നും",
       "Zero, ever": "പൂജ്യം, എപ്പോഴും",
       "Who owns the customer": "കസ്റ്റമർ ആരുടേത്",
       "The platform": "പ്ലാറ്റ്ഫോമിന്റേത്",
@@ -1388,7 +1258,7 @@ const landingScript = String.raw`// year
       "Can I keep my delivery apps?": "ഡെലിവറി ആപ്പുകൾ തുടരാമോ?",
       "Yes. WhatsOrder handles your direct orders and works alongside them. You can also record delivery-app sales at shift close, so the day's totals sit in one place.": "തുടരാം. WhatsOrder നിങ്ങളുടെ നേരിട്ടുള്ള ഓർഡറുകൾ കൈകാര്യം ചെയ്ത് അവയ്ക്കൊപ്പം പ്രവർത്തിക്കും. ഷിഫ്റ്റ് ക്ലോസിൽ ഡെലിവറി ആപ്പ് വിൽപ്പനയും രേഖപ്പെടുത്താം; ദിവസത്തെ മൊത്തം കണക്ക് ഒരിടത്ത് കിട്ടും.",
       "Do customers need to install an app?": "കസ്റ്റമർമാർ ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്യണോ?",
-      "No. They open a menu link or scan a QR code in their browser — no download, no account, no friction.": "വേണ്ട. ബ്രൗസറിൽ മെനു ലിങ്ക് തുറക്കുകയോ QR സ്കാൻ ചെയ്യുകയോ ചെയ്യുന്നു — ഡൗൺലോഡില്ല, അക്കൗണ്ടില്ല, തടസ്സമില്ല.",
+      "No. They open a menu link or scan a QR code in their browser. No download, no account, no friction.": "വേണ്ട. ബ്രൗസറിൽ മെനു ലിങ്ക് തുറക്കുകയോ QR സ്കാൻ ചെയ്യുകയോ ചെയ്യുന്നു. ഡൗൺലോഡില്ല, അക്കൗണ്ടില്ല, തടസ്സമില്ല.",
       "Does WhatsOrder replace WhatsApp?": "WhatsOrder വാട്ട്സ്ആപ്പിനു പകരമാണോ?",
       "No. It works alongside WhatsApp and simply makes the orders that arrive there clean and structured. Your customers keep messaging you exactly where they already do.": "അല്ല. വാട്ട്സ്ആപ്പിനൊപ്പം പ്രവർത്തിച്ച്, അവിടെ എത്തുന്ന ഓർഡറുകൾ വൃത്തിയും ചിട്ടയുമുള്ളതാക്കുന്നു. കസ്റ്റമർമാർ പതിവുപോലെ അവിടെത്തന്നെ മെസേജ് ചെയ്യുന്നു.",
       "Who owns the customer data?": "കസ്റ്റമർ ഡാറ്റ ആരുടേതാണ്?",
@@ -1448,6 +1318,38 @@ const landingScript = String.raw`// year
     if(saved !== 'en') applyLang(saved);
   })();
 
+  // feature switcher: tabs once script runs; every panel stays readable without it
+  (function(){
+    var sw = document.getElementById('featSwitch');
+    if(!sw) return;
+    var tabs = Array.prototype.slice.call(sw.querySelectorAll('[role=tab]'));
+    function select(tab, focus){
+      tabs.forEach(function(t){
+        var on = t === tab;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        t.tabIndex = on ? 0 : -1;
+        var panel = document.getElementById(t.getAttribute('aria-controls'));
+        if(panel) panel.classList.toggle('on', on);
+      });
+      if(focus) tab.focus();
+    }
+    tabs.forEach(function(t, i){
+      t.addEventListener('click', function(){ select(t, false); });
+      t.addEventListener('keydown', function(e){
+        var rtl = document.documentElement.dir === 'rtl';
+        var step = null;
+        if(e.key === 'ArrowRight') step = rtl ? -1 : 1;
+        else if(e.key === 'ArrowLeft') step = rtl ? 1 : -1;
+        else if(e.key === 'Home') step = -i;
+        else if(e.key === 'End') step = tabs.length - 1 - i;
+        if(step === null) return;
+        e.preventDefault();
+        select(tabs[(i + step + tabs.length) % tabs.length], true);
+      });
+    });
+    sw.classList.add('ready');
+  })();
+
   // sticky mobile bar: show once the hero buttons are off screen
   (function(){
     var bar = document.getElementById('mobileCta');
@@ -1467,10 +1369,6 @@ export default function LandingPage() {
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
       <link rel="stylesheet" href={landingFontsHref} precedence="default" />
       <style dangerouslySetInnerHTML={{ __html: landingStyles }} />
-      {/* Without JS the reveal never runs; show the hero chat and ticket as-is. */}
-      <noscript>
-        <style>{".bubble,.trow,.tmeta,.ttotal{opacity:1!important;transform:none!important}"}</style>
-      </noscript>
       <div dangerouslySetInnerHTML={{ __html: landingMarkup }} />
       <Script id="whatsorder-landing-interactions" strategy="afterInteractive">
         {landingScript}
