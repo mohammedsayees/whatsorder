@@ -180,24 +180,58 @@ export async function submitStaffOrderAction(
 // Best-effort: the order never depends on it.
 async function withStampClaim(result: StaffOrderState): Promise<StaffOrderState> {
   const order = result.order;
-  if (!order || result.error || order.customer_phone?.trim() || order.status === "Cancelled") {
+  if (!order || result.error) {
     return result;
   }
   try {
-    const session = await requireRestaurantAdmin();
-    const restaurant = session.restaurant;
-    if (restaurant.loyalty_enabled === false || !(Number(restaurant.loyalty_stamps_required ?? 0) > 0)) {
-      return result;
-    }
-    const token = await mintStampClaimToken({ restaurantId: session.restaurantId, orderId: order.id });
-    if (!token) {
-      return result;
-    }
-    const url = buildStampClaimUrl(await appBaseUrl(), restaurant.slug, token);
-    const qrDataUrl = await QRCode.toDataURL(url, { margin: 1, width: 220, errorCorrectionLevel: "M" });
-    return { ...result, stampClaim: { url, qrDataUrl } };
+    const stampClaim = await buildStampClaim(order);
+    return stampClaim ? { ...result, stampClaim } : result;
   } catch {
     return result;
+  }
+}
+
+async function buildStampClaim(
+  order: Pick<Order, "id" | "customer_phone" | "status">
+): Promise<{ url: string; qrDataUrl: string } | null> {
+  if (order.customer_phone?.trim() || order.status === "Cancelled") {
+    return null;
+  }
+  const session = await requireRestaurantAdmin();
+  const restaurant = session.restaurant;
+  if (restaurant.loyalty_enabled === false || !(Number(restaurant.loyalty_stamps_required ?? 0) > 0)) {
+    return null;
+  }
+  const token = await mintStampClaimToken({ restaurantId: session.restaurantId, orderId: order.id });
+  if (!token) {
+    return null;
+  }
+  const url = buildStampClaimUrl(await appBaseUrl(), restaurant.slug, token);
+  const qrDataUrl = await QRCode.toDataURL(url, { margin: 1, width: 220, errorCorrectionLevel: "M" });
+  return { url, qrDataUrl };
+}
+
+// Receipt QR for an order that already exists (printing the customer copy
+// from the Orders list after the KOT). Scoped to the session's restaurant.
+export async function stampClaimQrForOrderAction(orderId: string): Promise<string | null> {
+  try {
+    const session = await requireRestaurantAdmin();
+    const supabase = getSupabaseAdmin();
+    if (!supabase || typeof orderId !== "string" || !orderId) {
+      return null;
+    }
+    const { data } = await supabase
+      .from("orders")
+      .select("id, customer_phone, status")
+      .eq("restaurant_id", session.restaurantId)
+      .eq("id", orderId)
+      .maybeSingle();
+    if (!data) {
+      return null;
+    }
+    return (await buildStampClaim(data as Pick<Order, "id" | "customer_phone" | "status">))?.qrDataUrl ?? null;
+  } catch {
+    return null;
   }
 }
 

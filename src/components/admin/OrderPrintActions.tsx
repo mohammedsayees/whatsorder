@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Files, Printer, ReceiptText } from "lucide-react";
 import { recordOrderPrintEventsAction } from "@/app/actions";
+import { stampClaimQrForOrderAction } from "@/app/admin/orders/actions";
 import { renderOrderTickets, type PrintKind } from "@/lib/order-print";
 import { printHtmlDocument } from "@/lib/print-ticket";
 import type { Order, Restaurant } from "@/lib/types";
@@ -61,7 +62,7 @@ export function OrderPrintActions({
     });
   }
 
-  function print(selection: PrintSelection) {
+  async function print(selection: PrintSelection) {
     if (isPrinting) {
       return;
     }
@@ -70,8 +71,14 @@ export function OrderPrintActions({
     setPrintError(null);
     const kinds: PrintKind[] = selection === "both" ? ["kot", "receipt"] : [selection];
 
+    // Customer copy carries the "scan to collect your stamp" QR for orders
+    // without a phone. Best-effort: printing never waits on it failing.
+    const stampClaimQr = kinds.includes("receipt")
+      ? await stampClaimQrForOrderAction(order.id).catch(() => null)
+      : null;
+
     printHtmlDocument(
-      renderOrderTickets({ order, restaurant, kinds, reprint: printed }),
+      renderOrderTickets({ order, restaurant, kinds, reprint: printed, stampClaimQr }),
       setPrintError
     );
 
