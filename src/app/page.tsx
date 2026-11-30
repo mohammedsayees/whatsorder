@@ -34,6 +34,8 @@ const landingStyles = String.raw`/* Hallmark · shape: Proof Sheets (custom dire
 /* Hallmark · waive 79 · the hero's brand panel starts at 732px inside the first screen; the linter measures the centred text block above it */
 /* Hallmark · waive 59 · the figures strip reads as the hero's foot, 64px under the brand panel; every other gap is 112px or more */
 /* Hallmark · dismissed 72 · the reported overflow is the answer inside a closed FAQ item, hidden until opened */
+/* Hallmark · waive 80 · the five drifting strokes on the green panels are an aria-hidden line texture under the content, not a drawing of an object */
+/* Hallmark · motion: one hero loop (the order arriving, 9s, visible pause control, stops off screen), one ambient drift of the panel lines (24s), one sequence per feature tab on open; every element is visible at rest and with scripting off */
 /* Hallmark · note 46a · the sample proof cards render only on preview builds, each marked Sample; production omits them until the owner supplies real quotes */
 :root {
   color-scheme: light;
@@ -124,8 +126,7 @@ button, input { font: inherit; }
 .hero-terms { display: grid; gap: var(--space-3xs); font-size: var(--text-sm); color: var(--color-muted); }
 
 .stagepanel { margin: var(--space-2xl) 0 0; position: relative; border-radius: var(--radius-sheet); background: var(--grad-brand); overflow: hidden; padding: var(--space-3xl) var(--space-2xl) var(--space-2xl); display: grid; grid-template-columns: minmax(0, 340px) 64px minmax(0, 360px); justify-content: center; align-items: center; gap: var(--space-lg); text-align: start; }
-.stagepanel::before { content: ""; position: absolute; inset: 0; background: repeating-radial-gradient(circle at 110% 120%, transparent 0 46px, oklch(100% 0 0 / 0.05) 46px 47px); pointer-events: none; }
-.stagepanel figcaption { position: absolute; inset-inline: 0; bottom: var(--space-md); text-align: center; font-size: var(--text-sm); color: var(--color-on-pine-muted); }
+.stagepanel figcaption { z-index: 1; position: absolute; inset-inline: 0; bottom: var(--space-md); text-align: center; font-size: var(--text-sm); color: var(--color-on-pine-muted); }
 .chat, .ticket { position: relative; border-radius: var(--radius-card); background: var(--color-paper); box-shadow: var(--shadow-float); overflow: hidden; }
 .chat-head { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-sm) var(--space-md); background: var(--color-pine); color: var(--color-on-pine); font-size: var(--text-sm); font-weight: 500; }
 .chat-head .ava { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--color-brand); color: var(--color-pine); font-size: var(--text-xs); font-weight: 600; }
@@ -133,7 +134,7 @@ button, input { font: inherit; }
 .bubble { max-width: 88%; padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-sm); font-size: var(--text-sm); line-height: 1.4; background: var(--color-paper); justify-self: start; border-start-start-radius: 4px; box-shadow: 0 1px 1px oklch(22% 0.012 160 / 0.06); }
 .bubble.out { justify-self: end; background: var(--color-mint-2); border-start-start-radius: var(--radius-sm); border-start-end-radius: 4px; }
 .bubble time { display: block; margin-top: var(--space-3xs); text-align: end; font-size: var(--text-xs); color: var(--color-muted); }
-.route { width: 56px; height: 56px; border-radius: 50%; background: var(--color-paper); color: var(--color-pine); display: grid; place-items: center; box-shadow: var(--shadow-card); justify-self: center; }
+.route { position: relative; z-index: 1; width: 56px; height: 56px; border-radius: 50%; background: var(--color-paper); color: var(--color-pine); display: grid; place-items: center; box-shadow: var(--shadow-card); justify-self: center; }
 .route svg { width: 24px; height: 24px; }
 [dir=rtl] .route svg { transform: scaleX(-1); }
 .ticket-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm); padding: var(--space-md) var(--space-lg) 0; font-size: var(--text-sm); color: var(--color-muted); }
@@ -179,7 +180,7 @@ button, input { font: inherit; }
 .sample .chip--sample { position: absolute; top: var(--space-md); inset-inline-end: var(--space-md); z-index: 1; }
 
 /* ---------- money (green sheet) ---------- */
-.money { margin-top: var(--section-gap-s); background: var(--grad-brand); color: var(--color-on-pine); padding-block: var(--section-gap-s) calc(var(--section-gap-s) + var(--radius-sheet)); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; }
+.money { position: relative; overflow: hidden; margin-top: var(--section-gap-s); background: var(--grad-brand); color: var(--color-on-pine); padding-block: var(--section-gap-s) calc(var(--section-gap-s) + var(--radius-sheet)); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; }
 .money :focus-visible { outline-color: var(--color-focus-on-dark); }
 .money .lead { color: var(--color-on-pine-muted); }
 .money-grid { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: var(--space-2xl); align-items: center; }
@@ -321,7 +322,7 @@ details[open] .chev svg { transform: rotate(45deg); }
 details p { padding-bottom: var(--space-lg); color: var(--color-muted); max-width: 62ch; }
 
 /* close (green sheet) */
-.close { position: relative; margin-top: calc(var(--radius-sheet) * -1); background: var(--grad-brand); color: var(--color-on-pine); padding-block: var(--section-gap-s) calc(var(--section-gap-s) + var(--radius-sheet)); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; overflow: hidden; }
+.close { isolation: isolate; position: relative; margin-top: calc(var(--radius-sheet) * -1); background: var(--grad-brand); color: var(--color-on-pine); padding-block: var(--section-gap-s) calc(var(--section-gap-s) + var(--radius-sheet)); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; overflow: hidden; }
 .close :focus-visible { outline-color: var(--color-focus-on-dark); }
 .close-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-2xl); align-items: center; }
 .close-copy { display: grid; gap: var(--space-lg); justify-items: start; }
@@ -352,6 +353,32 @@ details p { padding-bottom: var(--space-lg); color: var(--color-muted); max-widt
   .mobile-cta.show { transform: none; }
   .mobile-cta .btn { flex: 1; }
   .site-foot { padding-bottom: calc(var(--space-xl) + 80px); }
+}
+
+/* ---------- motion ---------- */
+.drift { position: absolute; inset: -12% -8%; width: 116%; height: 124%; pointer-events: none; stroke: oklch(100% 0 0 / 0.09); stroke-width: 1.2; vector-effect: non-scaling-stroke; animation: drift 24s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate; }
+.money > .container, .close > .container { position: relative; z-index: 1; }
+@keyframes drift { from { transform: translate3d(-3%, 2%, 0); } to { transform: translate3d(3%, -3%, 0); } }
+.wo-still .drift { animation-play-state: paused; }
+.motion-toggle { position: absolute; z-index: 2; top: var(--space-md); inset-inline-end: var(--space-md); min-height: 36px; padding: 0 var(--space-md); border: 0; border-radius: var(--radius-pill); background: oklch(100% 0 0 / 0.16); color: var(--color-on-pine); font-size: var(--text-sm); font-weight: 500; cursor: pointer; }
+.motion-toggle:hover { background: oklch(100% 0 0 / 0.26); }
+.motion-toggle:focus-visible { outline: 2px solid var(--color-focus-on-dark); outline-offset: 2px; }
+[data-s], [data-q] { transition: opacity 0.45s var(--ease-out), transform 0.45s var(--ease-out); }
+.stagepanel.is-playing [data-s]:not(.on), .seq-armed [data-q]:not(.on) { opacity: 0; transform: translateY(10px); }
+.stagepanel.is-playing .route:not(.on) { transform: scale(0.6); }
+.route.on { animation: pop 0.5s var(--ease-out); }
+.ticket-foot.on .chip, .seq-armed .tally.on, .seq-armed .result.on .chip { animation: pop 0.5s var(--ease-out); }
+.seq-armed .mini.is-new.on { animation: drop 0.6s var(--ease-out); }
+@keyframes pop { 0% { transform: scale(0.85); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
+@keyframes drop { 0% { transform: translateY(-24px); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.bubble.typing { display: none; gap: 4px; align-items: center; padding: var(--space-sm) var(--space-md); }
+.stagepanel.is-playing .bubble.typing.show { display: inline-flex; }
+.bubble.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--color-muted); animation: dot 1s ease-in-out infinite; }
+.bubble.typing i:nth-child(2) { animation-delay: 0.15s; } .bubble.typing i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes dot { 0%, 60%, 100% { transform: translateY(0); opacity: 0.45; } 30% { transform: translateY(-4px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .drift, .bubble.typing i, .route.on, .ticket-foot.on .chip, .seq-armed .tally.on, .seq-armed .result.on .chip, .seq-armed .mini.is-new.on { animation: none !important; }
+  .stagepanel.is-playing [data-s], .seq-armed [data-q] { opacity: 1 !important; transform: none !important; }
 }
 
 /* languages */
@@ -439,32 +466,35 @@ const landingMarkup = String.raw`<header class="site-head">
     </div>
 
     <figure class="stagepanel">
+      <svg class="drift" aria-hidden="true" viewBox="0 0 1200 600" preserveAspectRatio="none" fill="none"><path d="M-50 520C200 430 330 560 560 470S960 300 1250 380"/><path d="M-50 450C220 360 360 500 600 400S980 240 1250 300"/><path d="M-50 380C240 290 390 440 640 330S1000 180 1250 220"/><path d="M-50 310C260 220 420 380 680 260S1020 120 1250 140"/><path d="M-50 240C280 150 450 320 720 190S1040 60 1250 60"/></svg>
+      <button type="button" class="motion-toggle" aria-pressed="false" hidden><span class="m-pause">Pause animation</span><span class="m-play" hidden>Play animation</span></button>
       <div class="chat" data-no-i18n>
         <div class="chat-head"><span class="ava" aria-hidden="true">A</span><span>Customer on WhatsApp</span></div>
         <div class="chat-body">
-          <p class="bubble">2 karak chai &amp; one zinger burger pls</p>
-          <p class="bubble out">Anything else?</p>
-          <p class="bubble">ya add a lime juice. deliver to rawdha 3 near the masjid</p>
-          <p class="bubble">cash on delivery<time>8:41 PM</time></p>
+          <p class="bubble" data-s="1">2 karak chai &amp; one zinger burger pls</p>
+          <p class="bubble out" data-s="2">Anything else?</p>
+          <p class="bubble" data-s="3">ya add a lime juice. deliver to rawdha 3 near the masjid</p>
+          <p class="bubble" data-s="4">cash on delivery<time>8:41 PM</time></p>
+          <p class="bubble typing" aria-hidden="true"><i></i><i></i><i></i></p>
         </div>
       </div>
-      <div class="route" aria-hidden="true">
+      <div class="route" aria-hidden="true" data-s="5">
         <svg viewBox="0 0 24 24" fill="none"><path d="M4 12h15m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </div>
       <div class="ticket" data-no-i18n>
         <div class="ticket-head"><span>New order</span><span class="num">8:41 PM</span></div>
         <div class="ticket-no">#1043</div>
         <div class="ticket-rows">
-          <div><span>Karak Tea <span class="qty">×2</span></span><span class="num">AED&nbsp;4</span></div>
-          <div><span>Zinger Burger <span class="qty">×1</span></span><span class="num">AED&nbsp;15</span></div>
-          <div><span>Fresh Lime Juice <span class="qty">×1</span></span><span class="num">AED&nbsp;8</span></div>
+          <div data-s="6"><span>Karak Tea <span class="qty">×2</span></span><span class="num">AED&nbsp;4</span></div>
+          <div data-s="7"><span>Zinger Burger <span class="qty">×1</span></span><span class="num">AED&nbsp;15</span></div>
+          <div data-s="8"><span>Fresh Lime Juice <span class="qty">×1</span></span><span class="num">AED&nbsp;8</span></div>
         </div>
-        <div class="ticket-meta">
+        <div class="ticket-meta" data-s="9">
           <div><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21s7-6.4 7-11a7 7 0 1 0-14 0c0 4.6 7 11 7 11Z" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2.4" stroke="currentColor" stroke-width="2"/></svg>Rawdha 3, near the masjid</div>
           <div><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" stroke="currentColor" stroke-width="2"/><path d="M3 10h18" stroke="currentColor" stroke-width="2"/></svg>Cash on delivery</div>
         </div>
-        <div class="ticket-total"><span>Total</span><span class="num">AED&nbsp;27</span></div>
-        <div class="ticket-foot"><span class="chip chip--ok"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Ready to make</span></div>
+        <div class="ticket-total" data-s="10"><span>Total</span><span class="num" data-count="27">AED&nbsp;27</span></div>
+        <div class="ticket-foot" data-s="11"><span class="chip chip--ok"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Ready to make</span></div>
       </div>
       <figcaption>The same order, before and after WhatsOrder.</figcaption>
     </figure>
@@ -502,6 +532,7 @@ const landingMarkup = String.raw`<header class="site-head">
 </section>
 
 <section class="money" id="math">
+  <svg class="drift" aria-hidden="true" viewBox="0 0 1200 600" preserveAspectRatio="none" fill="none"><path d="M-50 520C200 430 330 560 560 470S960 300 1250 380"/><path d="M-50 450C220 360 360 500 600 400S980 240 1250 300"/><path d="M-50 380C240 290 390 440 640 330S1000 180 1250 220"/><path d="M-50 310C260 220 420 380 680 260S1020 120 1250 140"/><path d="M-50 240C280 150 450 320 720 190S1040 60 1250 60"/></svg>
   <div class="container money-grid">
     <div class="money-head">
       <h2>Delivery apps take a cut of every order. Direct orders don't.</h2>
@@ -590,7 +621,7 @@ const landingMarkup = String.raw`<header class="site-head">
             <div class="cols">
               <div class="col">
                 <p class="col-h"><span>New</span><span class="num">1</span></p>
-                <div class="mini is-new"><b><span>#1044</span><span class="num">8:44 PM</span></b><span>Karak Tea ×3</span><span>Car pickup</span></div>
+                <div class="mini is-new" data-q="1"><b><span>#1044</span><span class="num">8:44 PM</span></b><span>Karak Tea ×3</span><span>Car pickup</span></div>
               </div>
               <div class="col">
                 <p class="col-h"><span>Making</span><span class="num">1</span></p>
@@ -622,7 +653,7 @@ const landingMarkup = String.raw`<header class="site-head">
         <div class="panel-visual">
           <figure class="shot">
             <div class="shot-ui" aria-hidden="true" data-no-i18n>
-              <div class="msg"><span class="msg-head">Daily recap, Tuesday</span>Solid Tuesday: <b>41 orders, AED 1,490</b>, your best in 4 weeks. <b>Karak Tea is rising</b> (+30% on last week). Make it today's hero: pair it with samosa from 4 to 6 PM to lift your quiet hour.</div>
+              <div class="msg" data-q="1"><span class="msg-head">Daily recap, Tuesday</span>Solid Tuesday: <b>41 orders, AED 1,490</b>, your best in 4 weeks. <b>Karak Tea is rising</b> (+30% on last week). Make it today's hero: pair it with samosa from 4 to 6 PM to lift your quiet hour.</div>
             </div>
             <figcaption>
               <h3>A morning recap that tells you what to do</h3>
@@ -631,9 +662,9 @@ const landingMarkup = String.raw`<header class="site-head">
           </figure>
           <figure class="shot">
             <div class="shot-ui" aria-hidden="true" data-no-i18n>
-              <div class="msg">How was order <b>#1043</b>? <span class="stars">★★★★★</span></div>
-              <div class="msg out">5/5, karak was perfect</div>
-              <span class="chip chip--ok tally">This week: 4.7 stars from 12 reviews</span>
+              <div class="msg" data-q="2">How was order <b>#1043</b>? <span class="stars">★★★★★</span></div>
+              <div class="msg out" data-q="3">5/5, karak was perfect</div>
+              <span class="chip chip--ok tally" data-q="4">This week: 4.7 stars from 12 reviews</span>
             </div>
             <figcaption>
               <h3>Feedback tied to the exact order</h3>
@@ -660,11 +691,11 @@ const landingMarkup = String.raw`<header class="site-head">
           <figure class="shot">
             <div class="shot-ui" aria-hidden="true" data-no-i18n>
               <div class="slip">
-                <div><span class="lab">Opening float</span><span class="num">AED 300</span></div>
-                <div><span class="lab">Cash sales</span><span class="num">AED 1,240</span></div>
-                <div class="out"><span class="lab">Paid out, milk supplier</span><span class="num">−AED 180</span></div>
-                <div><span class="lab">Counted</span><span class="num">AED 1,360</span></div>
-                <div class="result"><span class="lab">Variance</span><span class="chip chip--ok"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Balanced, AED 0</span></div>
+                <div data-q="1"><span class="lab">Opening float</span><span class="num">AED 300</span></div>
+                <div data-q="2"><span class="lab">Cash sales</span><span class="num">AED 1,240</span></div>
+                <div class="out" data-q="3"><span class="lab">Paid out, milk supplier</span><span class="num">−AED 180</span></div>
+                <div data-q="4"><span class="lab">Counted</span><span class="num">AED 1,360</span></div>
+                <div class="result" data-q="5"><span class="lab">Variance</span><span class="chip chip--ok"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Balanced, AED 0</span></div>
               </div>
             </div>
             <figcaption>
@@ -850,6 +881,7 @@ const landingMarkup = String.raw`<header class="site-head">
 </section>
 
 <section class="close" id="contact">
+  <svg class="drift" aria-hidden="true" viewBox="0 0 1200 600" preserveAspectRatio="none" fill="none"><path d="M-50 520C200 430 330 560 560 470S960 300 1250 380"/><path d="M-50 450C220 360 360 500 600 400S980 240 1250 300"/><path d="M-50 380C240 290 390 440 640 330S1000 180 1250 220"/><path d="M-50 310C260 220 420 380 680 260S1020 120 1250 140"/><path d="M-50 240C280 150 450 320 720 190S1040 60 1250 60"/></svg>
   <div class="container close-grid">
     <div class="close-copy">
       <h2>Put your menu on WhatsApp today.</h2>
@@ -938,31 +970,46 @@ const showSampleProof =
 const landingScript = String.raw`// year
   document.getElementById('yr').textContent = new Date().getFullYear();
 
-  // commission calculator
+  // commission calculator: the totals glide to their new values as the slider moves
   (function(){
     var vol = document.getElementById('vol');
     if(!vol) return;
     var fmt = new Intl.NumberFormat('en-AE');
     var RATE = 0.27, FLAT = 60;
-    function render(){
-      var m = +vol.value;
-      var comm = Math.round(m * RATE);
-      var keep = comm - FLAT;
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function totals(m){ var comm = Math.round(m * RATE); return { m: m, comm: comm, keep: comm - FLAT }; }
+    var shown = totals(+vol.value), raf = 0;
+    function paint(v){
       var t = window.__woCalcI18n || { month: '/ month', yr: '≈ AED {v} a year back in your pocket' };
-      document.getElementById('volOut').innerHTML = 'AED ' + fmt.format(m) + ' <small>' + t.month + '</small>';
-      document.getElementById('commOut').textContent = '−AED ' + fmt.format(comm);
+      var keep = Math.round(v.keep);
+      document.getElementById('volOut').innerHTML = 'AED ' + fmt.format(Math.round(v.m)) + ' <small>' + t.month + '</small>';
+      document.getElementById('commOut').textContent = '−AED ' + fmt.format(Math.round(v.comm));
       document.getElementById('flatOut').textContent = 'AED ' + FLAT;
       document.getElementById('keepOut').textContent = 'AED ' + fmt.format(keep);
       document.getElementById('yrOut').textContent = t.yr.replace('{v}', fmt.format(keep * 12));
     }
+    function render(){
+      var target = totals(+vol.value);
+      cancelAnimationFrame(raf);
+      if(reduce){ shown = target; paint(shown); return; }
+      var from = shown, t0 = performance.now(), D = 320;
+      (function step(now){
+        var k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3);
+        shown = { m: from.m + (target.m - from.m) * e, comm: from.comm + (target.comm - from.comm) * e, keep: from.keep + (target.keep - from.keep) * e };
+        paint(shown);
+        if(k < 1) raf = requestAnimationFrame(step); else { shown = target; paint(shown); }
+      })(t0);
+    }
     vol.addEventListener('input', render);
-    window.__woCalcRender = render;
-    render();
+    window.__woCalcRender = function(){ cancelAnimationFrame(raf); shown = totals(+vol.value); paint(shown); };
+    window.__woCalcRender();
   })();
 
   // ===== i18n (EN / AR / ML) =====
   (function(){
     var AR = {
+      "Pause animation": "إيقاف الحركة مؤقتاً",
+      "Play animation": "تشغيل الحركة",
       "Live at Chai Xpress, Ajman": "يعمل الآن في تشاي إكسبريس، عجمان",
       "For cafes and small restaurants in the UAE": "للمقاهي والمطاعم الصغيرة في الإمارات",
       "From": "ابتداءً من",
@@ -1148,6 +1195,8 @@ const landingScript = String.raw`// year
       "WhatsApp": "واتساب"
     };
     var ML = {
+      "Pause animation": "ആനിമേഷൻ നിർത്തുക",
+      "Play animation": "ആനിമേഷൻ പ്ലേ ചെയ്യുക",
       "Live at Chai Xpress, Ajman": "ചായ് എക്സ്പ്രസ്, അജ്മാനിൽ ലൈവ്",
       "From": "മുതൽ",
       "WhatsOrder gives your cafe its own menu link, turns each chat into a clean order ticket, and remembers every customer. No commission, ever.": "WhatsOrder നിങ്ങളുടെ കഫേക്ക് സ്വന്തം മെനു ലിങ്ക് നൽകുന്നു, ഓരോ ചാറ്റും വ്യക്തമായ ഓർഡർ ടിക്കറ്റാക്കുന്നു, ഓരോ ഉപഭോക്താവിനെയും ഓർക്കുന്നു. ഒരിക്കലും കമ്മീഷൻ ഇല്ല.",
@@ -1370,6 +1419,83 @@ const landingScript = String.raw`// year
     if(saved !== 'en') applyLang(saved);
   })();
 
+  // ===== motion: everything below starts from the finished, visible state =====
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  // a sequence inside one feature panel, played when the panel is shown
+  function playSeq(root){
+    if(!root || reduceMotion.matches || document.documentElement.classList.contains('wo-still')) return;
+    var items = Array.prototype.slice.call(root.querySelectorAll('[data-q]'));
+    if(!items.length) return;
+    items.sort(function(a, b){ return a.getAttribute('data-q') - b.getAttribute('data-q'); });
+    clearTimeout(root.__seqT); (root.__seqTs || []).forEach(clearTimeout);
+    root.classList.add('seq-armed');
+    items.forEach(function(el){ el.classList.remove('on'); });
+    root.__seqTs = items.map(function(el, i){ return setTimeout(function(){ el.classList.add('on'); }, 250 + i * 420); });
+    root.__seqT = setTimeout(function(){ root.classList.remove('seq-armed'); }, 600 + items.length * 420);
+  }
+
+  // hero: an order arriving on WhatsApp and turning into a ticket, on a loop with a pause control
+  (function(){
+    var panel = document.querySelector('.stagepanel');
+    if(!panel || !('IntersectionObserver' in window) || reduceMotion.matches) return;
+    var steps = Array.prototype.slice.call(panel.querySelectorAll('[data-s]'));
+    steps.sort(function(a, b){ return a.getAttribute('data-s') - b.getAttribute('data-s'); });
+    var typing = panel.querySelector('.typing');
+    var total = panel.querySelector('[data-count]');
+    var btn = panel.querySelector('.motion-toggle');
+    var timers = [], visible = false, paused = false, running = false;
+    function at(ms, fn){ timers.push(setTimeout(fn, ms)); }
+    function stop(){
+      timers.forEach(clearTimeout); timers = []; running = false;
+      panel.classList.remove('is-playing');
+      steps.forEach(function(s){ s.classList.add('on'); });
+      if(typing) typing.classList.remove('show');
+      if(total) total.textContent = 'AED ' + total.getAttribute('data-count');
+    }
+    function countUp(el){
+      var to = +el.getAttribute('data-count'), t0 = performance.now();
+      (function f(now){
+        var k = Math.min(1, (now - t0) / 600);
+        el.textContent = 'AED ' + Math.round(to * (1 - Math.pow(1 - k, 3)));
+        if(k < 1 && running) requestAnimationFrame(f);
+      })(t0);
+    }
+    function cycle(){
+      timers.forEach(clearTimeout); timers = []; running = true;
+      panel.classList.add('is-playing');
+      steps.forEach(function(s){ s.classList.remove('on'); });
+      var t = 500;
+      steps.forEach(function(s){
+        var incoming = s.classList.contains('bubble') && !s.classList.contains('out');
+        if(incoming && typing){
+          at(t, function(){ typing.classList.add('show'); });
+          t += 950;
+          at(t, function(){ typing.classList.remove('show'); });
+        }
+        at(t, function(){ s.classList.add('on'); if(total && s.contains(total)) countUp(total); });
+        t += s.classList.contains('bubble') ? 650 : 360;
+      });
+      at(t + 4200, cycle);
+    }
+    function start(){ if(visible && !paused && !running) { running = true; at(1200, cycle); } }
+    if(btn){
+      btn.hidden = false;
+      btn.addEventListener('click', function(){
+        paused = !paused;
+        btn.setAttribute('aria-pressed', paused ? 'true' : 'false');
+        btn.querySelector('.m-pause').hidden = paused;
+        btn.querySelector('.m-play').hidden = !paused;
+        document.documentElement.classList.toggle('wo-still', paused);
+        if(paused) stop(); else start();
+      });
+    }
+    new IntersectionObserver(function(entries){
+      visible = entries[0].isIntersecting;
+      if(visible) start(); else stop();
+    }, { threshold: 0.35 }).observe(panel);
+  })();
+
   // feature switcher: tabs once script runs; every panel stays readable without it
   (function(){
     var sw = document.getElementById('featSwitch');
@@ -1381,7 +1507,7 @@ const landingScript = String.raw`// year
         t.setAttribute('aria-selected', on ? 'true' : 'false');
         t.tabIndex = on ? 0 : -1;
         var panel = document.getElementById(t.getAttribute('aria-controls'));
-        if(panel) panel.classList.toggle('on', on);
+        if(panel){ panel.classList.toggle('on', on); if(on && sw.__seen) playSeq(panel); }
       });
       if(focus) tab.focus();
     }
@@ -1400,6 +1526,14 @@ const landingScript = String.raw`// year
       });
     });
     sw.classList.add('ready');
+    if('IntersectionObserver' in window){
+      var seen = new IntersectionObserver(function(entries){
+        if(!entries[0].isIntersecting) return;
+        sw.__seen = true; seen.disconnect();
+        playSeq(sw.querySelector('.panel.on'));
+      }, { threshold: 0.4 });
+      seen.observe(sw);
+    }
   })();
 
   // sticky mobile bar: show once the hero buttons are off screen
