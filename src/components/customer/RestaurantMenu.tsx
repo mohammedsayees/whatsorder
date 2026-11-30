@@ -8,6 +8,7 @@ import {
   useCallback,
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState
@@ -91,11 +92,17 @@ const ItemOptionsSheet = dynamic(
 // Anonymous customers have no loyalty or reorder content. Keep that UI and its
 // icons out of the critical menu chunk; Next only loads it when the server
 // supplies returning-customer data.
-const ReturningCustomerPanel = dynamic(() =>
+const loadReturningCustomerPanel = () =>
   import("@/components/customer/ReturningCustomerPanel").then(
     (module) => module.ReturningCustomerPanel
-  )
-);
+  );
+const ReturningCustomerPanel = dynamic(loadReturningCustomerPanel);
+
+// Last personalization response, kept per store on this device so a returning
+// customer's panel renders on the first client paint instead of popping in
+// (and shifting the menu down) once the network fetch completes.
+const personalizationCacheKey = (restaurantId: string) =>
+  `whatsorder-personalization-v1-${restaurantId}`;
 
 // The category drawer is interaction-only. Loading it on the first category
 // button tap keeps its markup and close icon out of the initial menu chunk.
@@ -277,6 +284,28 @@ export function RestaurantMenu({
   const cartChecked = useRef(false);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
+  // Runs before paint, so cached returning-customer content never causes a
+  // layout shift. State stays empty during SSR/hydration to avoid mismatches.
+  useLayoutEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(
+        personalizationCacheKey(restaurant.id)
+      );
+      if (!raw) return;
+      const cached = JSON.parse(raw) as {
+        loyalty?: CustomerLoyalty | null;
+        recentOrders?: CustomerRecentOrder[];
+      };
+      const recentOrders = Array.isArray(cached.recentOrders)
+        ? cached.recentOrders
+        : [];
+      setPersonalization({ loyalty: cached.loyalty ?? null, recentOrders });
+      void loadReturningCustomerPanel();
+    } catch {
+      // Storage blocked or corrupt cache: fall back to the network response.
+    }
+  }, [restaurant.id]);
+
   useEffect(() => {
     setCurrentTime(new Date());
     const clock = window.setInterval(() => setCurrentTime(new Date()), 60_000);
@@ -337,12 +366,26 @@ export function RestaurantMenu({
       })
       .then((customer) => {
         if (!customer) return;
-        setPersonalization({
+        const next = {
           loyalty: customer.loyalty ?? null,
           recentOrders: Array.isArray(customer.recentOrders)
             ? customer.recentOrders
             : []
-        });
+        };
+        setPersonalization(next);
+        try {
+          const key = personalizationCacheKey(restaurant.id);
+          if (
+            next.loyalty?.enabled ||
+            next.recentOrders.length > 0
+          ) {
+            window.localStorage.setItem(key, JSON.stringify(next));
+          } else {
+            window.localStorage.removeItem(key);
+          }
+        } catch {
+          // Storage blocked: the panel just appears after the fetch.
+        }
       })
       .catch((error: unknown) => {
         if (!(error instanceof DOMException && error.name === "AbortError")) {
