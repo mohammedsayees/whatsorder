@@ -20,7 +20,10 @@ import {
   getDeliveryRiders,
   getLatestOrderRiderAssignments
 } from "@/lib/rider-data";
-import { getCustomerCreditSummariesForOrders } from "@/lib/customer-credit-data";
+import {
+  getCustomerCreditSummariesForOrders,
+  getSelectableCreditCustomers
+} from "@/lib/customer-credit-data";
 import { parseOrderSourceView, type OrderSourceView } from "@/lib/order-source";
 
 const primaryStatusTabs: { label: string; value: "active" | "completed" | "cancelled" }[] = [
@@ -150,6 +153,11 @@ export default async function AdminOrdersPage({
     getLatestOrderRiderAssignments(restaurant.id, orderIds),
     getCustomerCreditSummariesForOrders(restaurant, ordersPage.items)
   ]);
+  // Only unpaid open tickets can still take a credit customer after the KOT.
+  const creditCustomers =
+    isOperational && ordersPage.items.some((order) => !order.payment_method)
+      ? await getSelectableCreditCustomers(restaurant)
+      : [];
   const visibleHighlightedOrderId = ordersPage.items.some(
     (order) => order.id === highlightedOrderId
   )
@@ -324,6 +332,8 @@ export default async function AdminOrdersPage({
       <div className="mt-3">
         {ordersPage.items.length > 0 ? (
           <OrderList
+            canManageCredit={session.role !== "staff"}
+            creditCustomers={creditCustomers}
             customers={customers}
             customerCredit={customerCredit}
             discountLimitPercent={discountLimitPercentForRole(

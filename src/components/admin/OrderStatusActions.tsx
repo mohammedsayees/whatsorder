@@ -4,7 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { updateOrderStatusAction } from "@/app/actions";
-import { collectPaymentAndCompleteAction } from "@/app/admin/orders/actions";
+import {
+  attachCreditCustomerAndChargeAction,
+  collectPaymentAndCompleteAction
+} from "@/app/admin/orders/actions";
+import { StaffCreditCustomerSelector } from "@/components/admin/StaffCreditCustomerSelector";
 import { useSetPendingOrderStatus } from "@/components/admin/OptimisticOrderStatus";
 import {
   canCancelOrder,
@@ -16,7 +20,9 @@ import type {
   CustomerCreditSummary,
   FulfilmentType,
   OrderStatus,
-  PaymentMethod
+  PaymentMethod,
+  Restaurant,
+  StaffCreditCustomerOption
 } from "@/lib/types";
 
 const basePaymentOptions: { label: string; value: PaymentMethod }[] = [
@@ -26,7 +32,10 @@ const basePaymentOptions: { label: string; value: PaymentMethod }[] = [
 
 export function OrderStatusActions({
   fulfilmentType,
+  canManageCredit = false,
   credit,
+  creditCustomers = [],
+  restaurant,
   countryCode,
   orderId,
   onboardingTest = false,
@@ -36,7 +45,11 @@ export function OrderStatusActions({
   showCancel = true
 }: {
   fulfilmentType: FulfilmentType;
+  canManageCredit?: boolean;
   credit?: CustomerCreditSummary;
+  /** Enabled credit customers, so one can be attached after the KOT. */
+  creditCustomers?: StaffCreditCustomerOption[];
+  restaurant?: Restaurant;
   countryCode?: CountryCode;
   orderId: string;
   onboardingTest?: boolean;
@@ -144,6 +157,17 @@ export function OrderStatusActions({
               {credit.available < orderTotal ? " · Limit too low for this order" : ""}
             </p>
           ) : null}
+          {restaurant && creditCustomers.length > 0 ? (
+            <AttachCreditCustomer
+              canManageCredit={canManageCredit}
+              creditCustomers={creditCustomers}
+              disabled={busy}
+              onDone={() => router.refresh()}
+              orderId={orderId}
+              orderTotal={orderTotal}
+              restaurant={restaurant}
+            />
+          ) : null}
         </details>
       ) : nextStatus ? (
         <form
@@ -171,6 +195,71 @@ export function OrderStatusActions({
       ) : null}
 
       {showCancel && cancellable ? <CancelOrderAction orderId={orderId} /> : null}
+    </div>
+  );
+}
+
+function AttachCreditCustomer({
+  canManageCredit,
+  creditCustomers,
+  disabled,
+  onDone,
+  orderId,
+  orderTotal,
+  restaurant
+}: {
+  canManageCredit: boolean;
+  creditCustomers: StaffCreditCustomerOption[];
+  disabled: boolean;
+  onDone: () => void;
+  orderId: string;
+  orderTotal: number;
+  restaurant: Restaurant;
+}) {
+  const [customerId, setCustomerId] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const selected = creditCustomers.find((customer) => customer.id === customerId);
+
+  async function charge() {
+    if (!selected) return;
+    setPending(true);
+    setError(null);
+    try {
+      const result = await attachCreditCustomerAndChargeAction(orderId, selected.id);
+      if (result.error) setError(result.error);
+      else onDone();
+    } catch {
+      setError("Customer Credit could not be recorded. Please retry.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2 rounded-b-lg bg-white p-2 text-ink">
+      <StaffCreditCustomerSelector
+        canManageCredit={canManageCredit}
+        customers={creditCustomers}
+        disabled={disabled || pending}
+        onClear={() => setCustomerId("")}
+        onSelect={(customer) => setCustomerId(customer.id)}
+        restaurant={restaurant}
+        selectedCustomerId={customerId}
+        total={orderTotal}
+      />
+      {error ? <p role="alert" className="text-xs font-bold text-rose-700">{error}</p> : null}
+      {selected ? (
+        <button
+          className="focus-ring inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-3 py-3 text-sm font-black text-white disabled:opacity-50"
+          disabled={disabled || pending || orderTotal > selected.available}
+          onClick={charge}
+          type="button"
+        >
+          {pending ? <Loader2 className="animate-spin" size={16} /> : <CheckCircle2 size={16} />}
+          Complete · Credit · {selected.name}
+        </button>
+      ) : null}
     </div>
   );
 }

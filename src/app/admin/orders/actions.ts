@@ -925,6 +925,113 @@ export async function collectPaymentAndCompleteAction(formData: FormData) {
   revalidatePath("/admin/shifts");
 }
 
+export type AttachCreditCustomerState = {
+  error?: string;
+  success?: string;
+};
+
+// Lets staff pick a credit customer AFTER the KOT is sent, when the ticket was
+// punched without one. Only an open, unpaid order can be attached. The customer
+// must belong to this restaurant and have an enabled credit account. The order
+// is then charged through the same locked RPC as every other credit sale, so
+// the limit check and ledger entry stay in one transaction. If the charge is
+// refused, the order's previous customer fields are restored.
+export async function attachCreditCustomerAndChargeAction(
+  orderId: string,
+  customerId: string
+): Promise<AttachCreditCustomerState> {
+  const session = await requireRestaurantAdmin();
+  const supabase = getSupabaseAdmin();
+  if (!supabase) return { error: "Customer Credit is unavailable." };
+  if (!isClientOrderId(orderId) || !isClientOrderId(customerId)) {
+    return { error: "Select the customer again." };
+  }
+
+  const [orderResult, customerResult, accountResult] = await Promise.all([
+    supabase
+      .from("orders")
+      .select("id, status, payment_method, customer_id, customer_name, customer_phone")
+      .eq("restaurant_id", session.restaurantId)
+      .eq("id", orderId)
+      .maybeSingle(),
+    supabase
+      .from("customers")
+      .select("id, name, phone")
+      .eq("restaurant_id", session.restaurantId)
+      .eq("id", customerId)
+      .maybeSingle(),
+    supabase
+      .from("customer_credit_accounts")
+      .select("is_enabled")
+      .eq("restaurant_id", session.restaurantId)
+      .eq("customer_id", customerId)
+      .maybeSingle()
+  ]);
+  if (orderResult.error || customerResult.error || accountResult.error) {
+    return { error: "The customer could not be verified. Please retry." };
+  }
+  const order = orderResult.data;
+  const customer = customerResult.data;
+  if (!order) return { error: "Order not found. Refresh and try again." };
+  if (order.status === "Completed" || order.status === "Cancelled") {
+    return { error: "This order is already closed." };
+  }
+  if (order.payment_method) {
+    return { error: "A payment method is already recorded for this order." };
+  }
+  if (!customer || !accountResult.data?.is_enabled) {
+    return { error: "Credit is not enabled for this customer." };
+  }
+
+  const attached = await supabase
+    .from("orders")
+    .update({
+      customer_id: customer.id,
+      customer_name: customer.name,
+      customer_phone: customer.phone
+    })
+    .eq("restaurant_id", session.restaurantId)
+    .eq("id", orderId)
+    .is("payment_method", null);
+  if (attached.error) {
+    return { error: "The customer could not be attached. Please retry." };
+  }
+
+  const { data, error } = await supabase.rpc("record_customer_credit_order", {
+    target_restaurant_id: session.restaurantId,
+    target_order_id: orderId,
+    event_actor_user_id: session.userId
+  });
+  if (error || !data?.order_id) {
+    // Put the order back as it was so a refused charge leaves no stray link.
+    await supabase
+      .from("orders")
+      .update({
+        customer_id: order.customer_id,
+        customer_name: order.customer_name,
+        customer_phone: order.customer_phone
+      })
+      .eq("restaurant_id", session.restaurantId)
+      .eq("id", orderId)
+      .is("payment_method", null);
+    const known = Object.keys(creditChargeErrors).find((message) =>
+      error?.message?.includes(message)
+    );
+    return {
+      error: known
+        ? `Customer Credit was not recorded because ${creditChargeErrors[known]}.`
+        : "Customer Credit could not be recorded. Please retry."
+    };
+  }
+
+  if (data.changed) scheduleOrderNotifications(session.restaurantId);
+  revalidatePath("/admin");
+  revalidatePath("/admin/orders");
+  revalidatePath("/admin/shifts");
+  revalidatePath("/admin/customers");
+  return { success: `Charged to ${customer.name}'s credit account.` };
+}
+
 export type ChangePaymentState = {
   error?: string;
   success?: string;
