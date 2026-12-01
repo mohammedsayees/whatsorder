@@ -1,5 +1,14 @@
+"use client";
+
 import Link from "next/link";
+import { useSyncExternalStore } from "react";
 import { ArrowRight, BellRing, CircleCheck } from "lucide-react";
+
+import {
+  getLiveNewOrderCount,
+  getServerNewOrderCount,
+  subscribeNewOrderCount
+} from "@/lib/live-new-order-count";
 
 function countLabel(count: number, noun: string) {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
@@ -10,12 +19,20 @@ function countLabel(count: number, noun: string) {
  * shows how the business is doing, /admin/orders is where work happens.
  */
 export function DashboardAttentionStrip({
-  newOrders,
+  newOrders: serverNewOrders,
   inProgressOrders
 }: {
   newOrders: number;
   inProgressOrders: number;
 }) {
+  // Follow the header's live count; the server value can be stale after a
+  // back navigation or a new order arriving while the page is open.
+  const liveNewOrders = useSyncExternalStore(
+    subscribeNewOrderCount,
+    getLiveNewOrderCount,
+    getServerNewOrderCount
+  );
+  const newOrders = liveNewOrders ?? serverNewOrders;
   if (newOrders === 0 && inProgressOrders === 0) {
     return (
       <div className="flex items-center justify-between gap-3 rounded-lg border border-stone-200 bg-white px-4 py-3 shadow-sm">

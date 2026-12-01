@@ -128,6 +128,25 @@ describe("restaurant operational reliability boundaries", () => {
     expect(actions).not.toContain("formData.get(\"restaurant_id\")");
   });
 
+  it("tags owners' guided test orders and leaves them out of order-source reports", () => {
+    const checkout = source("src/app/r/[restaurantSlug]/checkout/actions.ts");
+    expect(checkout).toContain("const attributionSource = onboardingTest\n    ? ONBOARDING_TEST_SOURCE");
+    // A customer link can't hide an order by claiming the test tag.
+    expect(checkout).toContain("linkSource === ONBOARDING_TEST_SOURCE\n      ? null");
+    expect(source("src/lib/store-order-sources.ts")).toContain(
+      ".filter((source) => source !== ONBOARDING_TEST_SOURCE)"
+    );
+  });
+
+  it("keeps the dashboard's new-order strip on the header's live count", () => {
+    expect(source("src/components/admin/NewOrderAlerts.tsx")).toContain(
+      "publishNewOrderCount(newOrderCount)"
+    );
+    expect(source("src/components/admin/DashboardAttentionStrip.tsx")).toContain(
+      "const newOrders = liveNewOrders ?? serverNewOrders;"
+    );
+  });
+
   it("serves the PDF menu worker from our own origin, which the CSP allows", () => {
     // A worker loaded from a CDN is blocked by script-src 'self', which broke
     // every PDF menu upload in production.

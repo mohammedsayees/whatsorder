@@ -1,5 +1,6 @@
 import "server-only";
 
+import { ONBOARDING_TEST_SOURCE } from "@/lib/attribution";
 import { summarizeAttribution } from "@/lib/attribution-report";
 import type { StoreOrderSourceSummary } from "@/components/admin/StoreShareKit";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -30,9 +31,10 @@ export async function getStoreOrderSourceSummary(
     console.error("WhatsOrder share: order sources failed", error.code);
     return null;
   }
-  const sources = ((data ?? []) as { attribution_source: string | null }[]).map(
-    (row) => row.attribution_source
-  );
+  // Owners' own guided test orders aren't customer orders.
+  const sources = ((data ?? []) as { attribution_source: string | null }[])
+    .map((row) => row.attribution_source)
+    .filter((source) => source !== ONBOARDING_TEST_SOURCE);
   return {
     days: SOURCE_WINDOW_DAYS,
     total: sources.length,

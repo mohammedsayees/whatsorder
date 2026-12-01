@@ -17,6 +17,7 @@ import {
   findUnseenOrderIds,
   rememberOrderIds
 } from "@/lib/new-order-alerts";
+import { publishNewOrderCount } from "@/lib/live-new-order-count";
 
 const highlightDurationMs = 9_000;
 const repeatIntervalMs = 18_000;
@@ -238,6 +239,10 @@ export function NewOrderAlertsProvider({
   const [newOrderCount, setNewOrderCount] = useState(
     initialNewOrderAlertState.newOrderCount
   );
+  // Share the live count so dashboard widgets don't contradict this badge.
+  useEffect(() => {
+    publishNewOrderCount(newOrderCount);
+  }, [newOrderCount]);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [repeatEnabled, setRepeatEnabled] = useState(false);
   const [soundBlocked, setSoundBlocked] = useState(false);
