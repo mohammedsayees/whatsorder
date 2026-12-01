@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Upload, X } from "lucide-react";
 import { buildDemoStoreAction, type DemoReviewData } from "@/app/try/actions";
+import type { ResumableDemo } from "@/app/try/claim/claimable-demo";
 import DemoMenuReview from "@/components/try/DemoMenuReview";
 import { FOUNDER_WHATSAPP_NUMBER, DEMO_MAX_PAGES, DEMO_MAX_TOTAL_BASE64 } from "@/lib/demo-store";
 
@@ -172,12 +173,22 @@ function BuildProgress() {
 }
 
 export default function InstantDemoBuilder({
-  signupSource = null
+  signupSource = null,
+  existingDemo = null
 }: {
   /** Validated ?src= from the /try link, recorded on the demo restaurant. */
   signupSource?: string | null;
+  /** An unclaimed demo this browser already built: reopen on it, not an empty form. */
+  existingDemo?: ResumableDemo | null;
 } = {}) {
-  const [phase, setPhase] = useState<Phase>("idle");
+  const [phase, setPhase] = useState<Phase>(existingDemo ? "done" : "idle");
+  const [done, setDone] = useState<{
+    url: string;
+    claimUrl: string;
+    itemCount: number;
+    ownerWhatsApp: string | null;
+    daysLeft: number | null;
+  } | null>(existingDemo);
   const [name, setName] = useState("");
   const [whatsApp, setWhatsApp] = useState("");
   const [countryCode, setCountryCode] = useState<"AE" | "IN">("AE");
@@ -287,7 +298,13 @@ export default function InstantDemoBuilder({
       <DemoMenuReview
         review={result.review}
         onDone={(itemCount) => {
-          setResult({ ...result, itemCount });
+          setDone({
+            url: result.url,
+            claimUrl: result.claimUrl,
+            itemCount,
+            ownerWhatsApp: result.ownerWhatsApp,
+            daysLeft: null
+          });
           setPhase("done");
           window.scrollTo({ top: 0, behavior: "smooth" });
         }}
@@ -295,39 +312,51 @@ export default function InstantDemoBuilder({
     );
   }
 
-  if (phase === "done" && result) {
+  if (phase === "done" && done) {
+    const resumed = done.daysLeft !== null;
     return (
       <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center">
         <div className="text-4xl">🎉</div>
         <h2 className="mt-3 text-xl font-bold text-emerald-950">
-          Your demo store is live with {result.itemCount} items
+          {resumed ? "Your demo store is ready" : "Your store is live"} with {done.itemCount}{" "}
+          {done.itemCount === 1 ? "item" : "items"}
         </h2>
         <p className="mt-2 text-sm text-emerald-900/80">
-          Open it and place a test order. This demo stays live for 7 days. Claim it to keep your
-          menu and start your 14-day free trial. Claim from this phone or computer: it&apos;s where
-          your demo is saved.
+          Preview it, then claim it to keep it, free for 14 days.
+          {resumed
+            ? ` This demo stays live for ${done.daysLeft} more ${done.daysLeft === 1 ? "day" : "days"}.`
+            : ""}
         </p>
         <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-center">
           <a
-            href={result.claimUrl}
+            href={done.claimUrl}
             className="rounded-full bg-emerald-950 px-6 py-3 font-semibold text-white shadow hover:bg-emerald-900"
           >
             Claim this restaurant →
           </a>
+          {/* New tab, so this screen (and the Claim button) is still here after previewing. */}
           <a
-            href={result.url}
+            href={done.url}
+            target="_blank"
+            rel="noopener"
             className="rounded-full border border-emerald-600 px-6 py-3 font-semibold text-emerald-800 hover:bg-emerald-100"
           >
             Preview store
           </a>
         </div>
-        {result.ownerWhatsApp && (
+        <p className="mt-3 text-xs text-emerald-900/70">
+          Claim on this phone or computer. It&apos;s where your demo is saved.
+        </p>
+        {done.ownerWhatsApp && (
           <a
-            href={`https://wa.me/${result.ownerWhatsApp}?text=${encodeURIComponent(
-              `My WhatsOrder demo store: ${
-                typeof window !== "undefined" ? window.location.origin : ""
-              }${result.url}`
-            )}`}
+            href={`https://wa.me/${done.ownerWhatsApp}`}
+            // The message needs this site's origin, which the server render
+            // doesn't know; fill it in at tap time so hydration stays clean.
+            onClick={(event) => {
+              event.currentTarget.href = `https://wa.me/${done.ownerWhatsApp}?text=${encodeURIComponent(
+                `My WhatsOrder demo store: ${window.location.origin}${done.url}`
+              )}`;
+            }}
             target="_blank"
             rel="noopener"
             className="mt-3 inline-block text-sm font-semibold text-emerald-800 underline"
@@ -335,6 +364,18 @@ export default function InstantDemoBuilder({
             Send the link to my WhatsApp →
           </a>
         )}
+        {resumed ? (
+          <button
+            type="button"
+            onClick={() => {
+              setDone(null);
+              setPhase("idle");
+            }}
+            className="mt-4 block w-full text-sm text-slate-500 underline"
+          >
+            Build a different menu instead
+          </button>
+        ) : null}
       </div>
     );
   }

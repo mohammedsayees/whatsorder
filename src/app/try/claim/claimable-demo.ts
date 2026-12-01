@@ -20,6 +20,7 @@ export type ClaimableDemo = {
   claimToken: string;
   /** WhatsApp number the owner gave while building the demo, if any. */
   ownerPhone: string | null;
+  expiresAt: string;
 };
 
 // Resolves the demo restaurant this browser built, from the private httpOnly
@@ -62,7 +63,41 @@ export async function getClaimableDemo(): Promise<ClaimableDemo | null> {
     slug: String(restaurant.slug),
     countryCode: isCountryCode(restaurant.country_code) ? restaurant.country_code : "AE",
     claimToken: claim.token,
-    ownerPhone: restaurant.owner_phone ? String(restaurant.owner_phone) : null
+    ownerPhone: restaurant.owner_phone ? String(restaurant.owner_phone) : null,
+    expiresAt: String(proof.expires_at)
+  };
+}
+
+export type ResumableDemo = {
+  name: string;
+  url: string;
+  claimUrl: string;
+  itemCount: number;
+  ownerWhatsApp: string | null;
+  daysLeft: number;
+};
+
+// For /try: a demo this browser already built and hasn't claimed, so the page
+// can reopen on it instead of an empty form (e.g. after "Preview store", a
+// closed tab, or coming back the next day).
+export async function getResumableDemo(): Promise<ResumableDemo | null> {
+  const demo = await getClaimableDemo();
+  const admin = getSupabaseAdmin();
+  if (!demo || !admin) {
+    return null;
+  }
+  const { count } = await admin
+    .from("menu_items")
+    .select("id", { count: "exact", head: true })
+    .eq("restaurant_id", demo.id);
+  const msLeft = new Date(demo.expiresAt).getTime() - Date.now();
+  return {
+    name: demo.name,
+    url: `/r/${demo.slug}`,
+    claimUrl: "/try/claim",
+    itemCount: count ?? 0,
+    ownerWhatsApp: demo.ownerPhone,
+    daysLeft: Math.max(1, Math.ceil(msLeft / 86_400_000))
   };
 }
 
