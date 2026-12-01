@@ -72,64 +72,70 @@ export function OnboardingProgressCard({
 
   return (
     <section className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <p className="text-sm font-black uppercase tracking-wide text-leaf">Launch your store</p>
-          <h2 className="mt-1 text-xl font-black">Three steps, then you&apos;re ready</h2>
-          <p className="mt-1 text-sm text-stone-600">Advanced settings can wait until after your first order.</p>
+          <h2 className="text-xl font-bold text-ink">Launch your store</h2>
+          <p className="mt-1 text-sm text-stone-600">
+            {completed} of {steps.length} done. Advanced settings can wait until after your first order.
+          </p>
         </div>
-        <span className="rounded-full bg-white px-3 py-1 text-sm font-black text-emerald-900">
-          {completed} of {steps.length}
-        </span>
+      </div>
+      <div
+        aria-hidden="true"
+        className="mt-3 h-1.5 overflow-hidden rounded-full bg-emerald-100"
+      >
+        <div
+          className="h-full rounded-full bg-leaf"
+          style={{ width: `${Math.round((completed / steps.length) * 100)}%` }}
+        />
       </div>
 
-      <div className="mt-5 grid gap-3 lg:grid-cols-3">
+      <ol className="mt-4 divide-y divide-emerald-100 overflow-hidden rounded-xl border border-emerald-100 bg-white">
         {steps.map((step) => {
           const isComplete = state[step.key];
           const isNext = nextStep?.key === step.key;
 
           return (
-            <article
-              className={`rounded-xl border p-4 ${
-                isNext
-                  ? "border-emerald-400 bg-white shadow-sm"
-                  : "border-emerald-100 bg-white/70"
-              }`}
-              key={step.key}
-            >
-              <div className="flex items-start gap-3">
-                {isComplete ? (
-                  <CheckCircle2 className="mt-0.5 shrink-0 text-leaf" size={20} />
-                ) : (
-                  <Circle className="mt-0.5 shrink-0 text-stone-300" size={20} />
+            <li className="flex items-start gap-3 p-4" key={step.key}>
+              {isComplete ? (
+                <CheckCircle2 aria-label="Done" className="mt-0.5 shrink-0 text-leaf" size={20} />
+              ) : (
+                <Circle aria-label="To do" className="mt-0.5 shrink-0 text-stone-300" size={20} />
+              )}
+              <div className="min-w-0 flex-1">
+                <h3 className={`font-semibold ${isComplete ? "text-stone-500" : "text-ink"}`}>
+                  {step.title}
+                </h3>
+                {isComplete ? null : (
+                  <p className="mt-0.5 text-sm text-stone-600">{step.description}</p>
                 )}
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-black text-ink">{step.title}</h3>
-                    {isNext ? (
-                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-emerald-800">
-                        Next
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="mt-1 text-sm text-stone-600">{step.description}</p>
-                </div>
+                {isNext ? (
+                  <Link
+                    className="focus-ring mt-3 inline-flex items-center gap-1.5 rounded-full bg-leaf px-4 py-2 text-sm font-semibold text-white"
+                    href={step.href}
+                    rel={step.newTab ? "noopener" : undefined}
+                    target={step.newTab ? "_blank" : undefined}
+                  >
+                    {step.action}
+                    <ArrowRight size={15} />
+                  </Link>
+                ) : null}
               </div>
-              <Link
-                className={`mt-4 inline-flex items-center gap-1 text-sm font-black ${
-                  isComplete ? "text-stone-500" : "text-leaf"
-                }`}
-                href={step.href}
-                rel={step.newTab ? "noopener" : undefined}
-                target={step.newTab ? "_blank" : undefined}
-              >
-                {step.action}
-                <ArrowRight size={15} />
-              </Link>
-            </article>
+              {isComplete ? (
+                <Link
+                  className="focus-ring inline-flex shrink-0 items-center gap-1 rounded text-sm font-semibold text-stone-500"
+                  href={step.href}
+                  rel={step.newTab ? "noopener" : undefined}
+                  target={step.newTab ? "_blank" : undefined}
+                >
+                  {step.action}
+                  <ArrowRight size={14} />
+                </Link>
+              ) : null}
+            </li>
           );
         })}
-      </div>
+      </ol>
     </section>
   );
 }
