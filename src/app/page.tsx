@@ -36,7 +36,7 @@ const landingStyles = String.raw`/* Hallmark · shape: Proof Sheets (custom dire
 /* Hallmark · dismissed 72 · the reported overflow is the answer inside a closed FAQ item, hidden until opened */
 /* Hallmark · waive 80 · the five drifting strokes on the green panels are an aria-hidden line texture under the content, not a drawing of an object */
 /* Hallmark · motion: one hero loop (the order arriving, 9s, visible pause control, stops off screen), one ambient drift of the panel lines (24s), one sequence per feature tab on open; every element is visible at rest and with scripting off */
-/* Hallmark · note 46a · the sample proof cards render only on preview builds, each marked Sample; production omits them until the owner supplies real quotes */
+/* Hallmark · note 46a · the proof cards state what the product does in its own voice; no quote, name or figure is attributed to a customer */
 :root {
   color-scheme: light;
   --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
@@ -151,7 +151,6 @@ button, input { font: inherit; }
 .chip { display: inline-flex; align-items: center; gap: var(--space-2xs); min-height: 28px; padding: 0 var(--space-sm); border-radius: var(--radius-pill); font-size: var(--text-sm); font-weight: 500; white-space: nowrap; }
 .chip--ok { background: var(--color-mint); color: var(--color-ok); }
 .chip--ok svg { width: 14px; height: 14px; }
-.chip--sample { background: var(--color-sand-2); color: var(--color-ink-2); }
 
 /* ---------- figures ---------- */
 .figures-sec { padding-block: var(--space-2xl) 0; }
@@ -177,9 +176,8 @@ button, input { font: inherit; }
 .sample.ui img { object-position: top left; }
 .sample.ui::after { background: linear-gradient(180deg, transparent 20%, oklch(22% 0.04 160 / 0.9) 70%); }
 .sample > div { position: relative; z-index: 1; padding: var(--space-lg); display: grid; gap: var(--space-xs); }
-.sample blockquote { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: var(--text-xl); line-height: 1.3; letter-spacing: -0.03em; }
+.sample .benefit { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: var(--text-xl); line-height: 1.3; letter-spacing: -0.03em; }
 .sample figcaption { font-size: var(--text-sm); }
-.sample .chip--sample { position: absolute; top: var(--space-md); inset-inline-end: var(--space-md); z-index: 1; }
 
 /* real product screens */
 .photo.screen { display: grid; place-items: center; padding: var(--space-xl); background: var(--grad-brand); }
@@ -475,7 +473,7 @@ const landingMarkup = String.raw`<header class="site-head">
 <section class="hero">
   <div class="container">
     <div class="hero-copy">
-      <a class="hero-chip" href="/r/chaixpress"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Live at Chai Xpress, Ajman</a>
+      <a class="hero-chip" href="/r/chaixpress"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Try a live cafe menu</a>
       <h1><span>Take orders on WhatsApp.</span> <span>Keep every dirham.</span></h1>
       <p class="lead">WhatsOrder gives your cafe its own menu link, turns each chat into a clean order ticket, and remembers every customer. No commission, ever.</p>
       <div class="hero-cta">
@@ -542,7 +540,7 @@ const landingMarkup = String.raw`<header class="site-head">
         <img src="/landing/shot-pwa-home.jpg" alt="The Chai Xpress ordering page on a phone: delivery, pickup, to car and dine-in, a stamp card two orders from a free burger, and an evening combo offer" width="720" height="1251" loading="lazy">
       </figure>
     <div class="place-copy">
-      <h2>Running every day at Chai Xpress, Ajman.</h2>
+      <h2>See it working in a real cafe.</h2>
       <p>WhatsOrder is built inside a working cafe, not a lab. Open the real menu, add a karak to your cart and see exactly what your customers would see.</p>
       <div class="live-row">
         <a class="btn btn--primary" href="/r/chaixpress">Order from the live menu</a>
@@ -550,7 +548,29 @@ const landingMarkup = String.raw`<header class="site-head">
       </div>
     </div>
     </div>
-    <!--SAMPLE_PROOF-->
+    <div class="samples">
+      <figure class="sample">
+        <img src="/landing/card-karak.jpg" alt="" width="515" height="434" loading="lazy">
+        <div>
+          <p class="benefit">Every WhatsApp chat becomes a ticket your kitchen can read.</p>
+          <figcaption>Take orders</figcaption>
+        </div>
+      </figure>
+      <figure class="sample ui">
+        <img src="/landing/card-orders.jpg" alt="" width="900" height="540" loading="lazy">
+        <div>
+          <p class="benefit">No more copying orders from chats onto paper.</p>
+          <figcaption>Kitchen ticket printing</figcaption>
+        </div>
+      </figure>
+      <figure class="sample ui">
+        <img src="/landing/card-shift.jpg" alt="" width="900" height="413" loading="lazy">
+        <div>
+          <p class="benefit">Close the day in minutes, with a drawer that matches.</p>
+          <figcaption>Close the day</figcaption>
+        </div>
+      </figure>
+    </div>
   </div>
 </section>
 
@@ -952,39 +972,6 @@ const landingMarkup = String.raw`<header class="site-head">
 </div>
 `;
 
-// Sample proof cards: preview deployments and local dev only, never production.
-// Replace with the owner's real photos and quotes before showing them anywhere live.
-const sampleProofMarkup = String.raw`<div class="samples" data-no-i18n>
-      <figure class="sample">
-        <img src="/landing/card-karak.jpg" alt="" width="515" height="434" loading="lazy">
-        <span class="chip chip--sample">Sample</span>
-        <div>
-          <blockquote>Our regulars order karak on WhatsApp every evening. Now each one lands as a ticket.</blockquote>
-          <figcaption>Sample quote, cafe owner, Ajman</figcaption>
-        </div>
-      </figure>
-      <figure class="sample ui">
-        <img src="/landing/card-orders.jpg" alt="" width="900" height="540" loading="lazy">
-        <span class="chip chip--sample">Sample</span>
-        <div>
-          <blockquote>We stopped copying orders from chats onto paper at the counter.</blockquote>
-          <figcaption>Sample quote, restaurant manager, Sharjah</figcaption>
-        </div>
-      </figure>
-      <figure class="sample ui">
-        <img src="/landing/card-shift.jpg" alt="" width="900" height="413" loading="lazy">
-        <span class="chip chip--sample">Sample</span>
-        <div>
-          <blockquote>Cash-up at midnight takes five minutes, and the drawer matches.</blockquote>
-          <figcaption>Sample quote, cafeteria owner, Dubai</figcaption>
-        </div>
-      </figure>
-    </div>
-`;
-
-const showSampleProof =
-  process.env.VERCEL_ENV === "preview" || process.env.NODE_ENV === "development";
-
 const landingScript = String.raw`// year
   document.getElementById('yr').textContent = new Date().getFullYear();
 
@@ -1032,6 +1019,11 @@ const landingScript = String.raw`// year
       "What your counter sees": "ما يراه فريق الكاونتر",
       "Posters made from your menu": "ملصقات مصنوعة من قائمتك",
       "Pick an item and a look, then share it on WhatsApp.": "اختر صنفاً وتصميماً، ثم شاركه على واتساب.",
+      "Try a live cafe menu": "جرّب قائمة مقهى حقيقية",
+      "See it working in a real cafe.": "شاهده يعمل في مقهى حقيقي.",
+      "Every WhatsApp chat becomes a ticket your kitchen can read.": "كل محادثة واتساب تتحول إلى تذكرة يقرؤها مطبخك.",
+      "No more copying orders from chats onto paper.": "لا مزيد من نسخ الطلبات من المحادثات على الورق.",
+      "Close the day in minutes, with a drawer that matches.": "أغلق يومك في دقائق، والدرج مطابق.",
       "Live at Chai Xpress, Ajman": "يعمل الآن في تشاي إكسبريس، عجمان",
       "For cafes and small restaurants in the UAE": "للمقاهي والمطاعم الصغيرة في الإمارات",
       "From": "ابتداءً من",
@@ -1223,6 +1215,11 @@ const landingScript = String.raw`// year
       "What your counter sees": "നിങ്ങളുടെ കൗണ്ടറിൽ കാണുന്നത്",
       "Posters made from your menu": "നിങ്ങളുടെ മെനുവിൽ നിന്ന് തയ്യാറാക്കിയ പോസ്റ്ററുകൾ",
       "Pick an item and a look, then share it on WhatsApp.": "ഒരു ഐറ്റവും ഡിസൈനും തിരഞ്ഞെടുത്ത് വാട്ട്സ്ആപ്പിൽ ഷെയർ ചെയ്യൂ.",
+      "Try a live cafe menu": "ഒരു ലൈവ് കഫേ മെനു പരീക്ഷിക്കൂ",
+      "See it working in a real cafe.": "ഒരു യഥാർത്ഥ കഫേയിൽ ഇത് പ്രവർത്തിക്കുന്നത് കാണൂ.",
+      "Every WhatsApp chat becomes a ticket your kitchen can read.": "ഓരോ വാട്ട്സ്ആപ്പ് ചാറ്റും നിങ്ങളുടെ അടുക്കളയ്ക്ക് വായിക്കാവുന്ന ടിക്കറ്റായി മാറുന്നു.",
+      "No more copying orders from chats onto paper.": "ചാറ്റുകളിൽ നിന്ന് ഓർഡറുകൾ പേപ്പറിലേക്ക് പകർത്തേണ്ടതില്ല.",
+      "Close the day in minutes, with a drawer that matches.": "മിനിറ്റുകൾക്കുള്ളിൽ ദിവസം ക്ലോസ് ചെയ്യൂ, ഡ്രോയറിലെ കാശ് കൃത്യം.",
       "Live at Chai Xpress, Ajman": "ചായ് എക്സ്പ്രസ്, അജ്മാനിൽ ലൈവ്",
       "From": "മുതൽ",
       "WhatsOrder gives your cafe its own menu link, turns each chat into a clean order ticket, and remembers every customer. No commission, ever.": "WhatsOrder നിങ്ങളുടെ കഫേക്ക് സ്വന്തം മെനു ലിങ്ക് നൽകുന്നു, ഓരോ ചാറ്റും വ്യക്തമായ ഓർഡർ ടിക്കറ്റാക്കുന്നു, ഓരോ ഉപഭോക്താവിനെയും ഓർക്കുന്നു. ഒരിക്കലും കമ്മീഷൻ ഇല്ല.",
@@ -1581,11 +1578,7 @@ export default function LandingPage() {
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
       <link rel="stylesheet" href={landingFontsHref} precedence="default" />
       <style dangerouslySetInnerHTML={{ __html: landingStyles }} />
-      <div
-        dangerouslySetInnerHTML={{
-          __html: landingMarkup.replace("<!--SAMPLE_PROOF-->", showSampleProof ? sampleProofMarkup : "")
-        }}
-      />
+      <div dangerouslySetInnerHTML={{ __html: landingMarkup }} />
       <Script id="whatsorder-landing-interactions" strategy="afterInteractive">
         {landingScript}
       </Script>
