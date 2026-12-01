@@ -226,6 +226,30 @@ button, input { font: inherit; }
 .why h3 { margin-bottom: var(--space-xs); }
 .why p { color: var(--color-muted); }
 
+/* daily coach */
+#coach { scroll-margin-top: var(--nav-h); }
+.coach-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--space-3xl); align-items: center; }
+.coach-phone { margin: 0; justify-self: center; width: min(100%, 400px); border-radius: 32px; background: var(--color-paper); box-shadow: var(--shadow-float); overflow: hidden; }
+.coach-head { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-md) var(--space-lg); background: var(--color-pine); color: var(--color-on-pine); }
+.coach-head .ava { width: 38px; height: 38px; border-radius: 50%; background: var(--color-paper); display: grid; place-items: center; }
+.coach-head b { display: block; font-size: var(--text-md); }
+.coach-head small { display: block; font-size: var(--text-xs); color: var(--color-on-pine-muted); }
+.coach-chat { padding: var(--space-lg) var(--space-md); background: var(--color-sand); }
+.coach-msg { border-radius: var(--radius-sm); border-start-start-radius: 4px; background: var(--color-paper); padding: var(--space-md); display: grid; gap: var(--space-xs); font-size: var(--text-sm); line-height: 1.5; box-shadow: 0 1px 2px oklch(22% 0.012 160 / 0.08); }
+.coach-msg p { margin: 0; }
+.coach-msg b { font-weight: 600; }
+.cm-title { font-weight: 600; color: var(--color-ok); }
+.cm-sub { font-weight: 600; margin-top: var(--space-2xs) !important; }
+.coach-msg ol { margin: 0; padding-inline-start: 1.2em; display: grid; gap: var(--space-2xs); list-style: decimal; }
+.coach-msg time { justify-self: end; font-size: var(--text-xs); color: var(--color-muted); }
+.coach-phone figcaption { padding: var(--space-sm) var(--space-lg); font-size: var(--text-xs); color: var(--color-muted); text-align: center; background: var(--color-sand); }
+.coach-copy { display: grid; gap: var(--space-lg); justify-items: start; }
+.coach-copy h2 { max-width: 16ch; }
+.why--stack { grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); margin: 0; }
+.coach-note { font-weight: 600; color: var(--color-ok); }
+#coach .why-ic { background: var(--color-paper); }
+@media (max-width: 60rem) { .coach-copy { order: -1; } }
+
 /* real product screens */
 .photo.screen { display: grid; place-items: center; padding: var(--space-xl); background: var(--grad-brand); }
 .photo.screen img { position: static; width: auto; height: auto; max-width: 100%; max-height: 520px; border-radius: 28px; box-shadow: var(--shadow-float); }
@@ -498,7 +522,7 @@ body.lang-ml .nav-cta .btn { font-size: var(--text-sm); }
   .stagepanel { grid-template-columns: minmax(0, 1fr); padding: var(--space-xl) var(--space-lg) var(--space-3xl); }
   .route { transform: rotate(90deg); }
   [dir=rtl] .route { transform: rotate(90deg); }
-  .split, .money-grid, .panel, .offer, .faq-wrap, .close-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); }
+  .split, .money-grid, .panel, .offer, .faq-wrap, .close-grid, .coach-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); }
   .photo { min-height: 320px; }
   .place-copy, .panel { padding: var(--space-xl) var(--space-lg); }
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -595,6 +619,7 @@ const landingMarkup = String.raw`<header class="site-head">
         <p class="link-col-h">Run your cafe</p>
           <a class="mi" href="#features" data-tab="tab-orders"><svg class="mi-ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 4.5v15M15 4.5v15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Order board and kitchen tickets</span></a>
           <a class="mi" href="#features" data-tab="tab-close"><svg class="mi-ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="6.5" width="18" height="11" rx="2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Shift cash-up</span></a>
+          <a class="mi" href="#coach"><svg class="mi-ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v2M5.6 5.6 7 7M3 12h2M19 12h2M17 7l1.4-1.4M8 15a4 4 0 1 1 8 0c0 1.5-1 2.3-1.5 3h-5C9 17.3 8 16.5 8 15ZM10 21h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Daily coach on WhatsApp</span></a>
           <a class="mi" href="#math"><svg class="mi-ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5.5" y="3" width="13" height="18" rx="2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.5 7h7M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01M8.5 15h.01M12 15h.01M15.5 15h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Commission calculator</span></a>
       </div>
     </details>
@@ -952,6 +977,38 @@ const landingMarkup = String.raw`<header class="site-head">
   </div>
 </section>
 
+<section class="sheet-sec sand" id="coach">
+  <div class="container coach-grid">
+    <figure class="coach-phone" aria-label="Example Daily Coach message on WhatsApp">
+      <div class="coach-head"><span class="ava" aria-hidden="true"><img src="/icons/whatsorder-mark.png" alt="" width="26" height="26"></span><span><b>WhatsOrder</b><small>Daily Coach</small></span></div>
+      <div class="coach-chat" data-no-i18n>
+        <div class="coach-msg" data-q="1">
+          <p class="cm-title">Daily Coach, Tuesday</p>
+          <p data-q="2"><b>AED 1,200</b> sales from <b>80 orders</b>, AED 15 average.<br>6 more orders than last Tuesday.</p>
+          <p data-q="3">Top sellers: Karak Tea, Zinger Burger.<br>Busiest: evening.</p>
+          <p class="cm-sub" data-q="4">Today's priorities</p>
+          <ol data-q="5">
+            <li>Lunch: 4 orders against a usual 9. Put Samosa first at lunch and pair it with Karak Tea.</li>
+            <li>Evening: your busiest time. Keep Zinger Burger in stock from 6 PM.</li>
+          </ol>
+          <time>7:00 AM</time>
+        </div>
+      </div>
+      <figcaption>Example report with sample figures</figcaption>
+    </figure>
+    <div class="coach-copy">
+      <h2>A business coach in your WhatsApp every morning.</h2>
+      <p class="lead">Before you open, WhatsOrder sends you yesterday in one message and what to do about it today.</p>
+      <ul class="why why--stack">
+        <li><span class="why-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 19V5m0 14h16M8 15l4-4 3 3 5-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><h3>Yesterday in one message</h3><p>Sales, orders, payments, top sellers and your busiest hours, against the same day last week.</p></div></li>
+        <li><span class="why-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M9 11.5 11.5 14 16 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/></svg></span><div><h3>Today's priorities</h3><p>One clear move for each quiet part of the day, so you know what to push and when.</p></div></li>
+        <li><span class="why-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5 5 6.5v5c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9v-5l-7-3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span><div><h3>Numbers you can trust</h3><p>Every figure comes straight from your own orders. The AI only writes the words.</p></div></li>
+      </ul>
+      <p class="coach-note">Included in every plan, on from day one.</p>
+    </div>
+  </div>
+</section>
+
 <section class="sheet-sec" id="compare">
   <div class="container">
     <div class="sec-head center">
@@ -1172,7 +1229,8 @@ const landingMarkup = String.raw`<header class="site-head">
         <p class="link-col-h">Run your cafe</p>
         <a href="#features" data-tab="tab-orders">Order board and kitchen tickets</a>
         <a href="#features" data-tab="tab-close">Shift cash-up</a>
-        <a href="#math">Commission calculator</a>
+        <a href="#coach">Daily coach on WhatsApp</a>
+      <a href="#math">Commission calculator</a>
       </div>
       <div class="link-col">
         <p class="link-col-h">Company</p>
@@ -1281,6 +1339,17 @@ const landingScript = String.raw`// year
       "Menu": "القائمة",
       "Product": "المنتج",
       "Log in": "تسجيل الدخول",
+      "A business coach in your WhatsApp every morning.": "مدرّب لأعمالك على واتساب كل صباح.",
+      "Before you open, WhatsOrder sends you yesterday in one message and what to do about it today.": "قبل أن تفتح، يرسل لك واتس أوردر ملخص أمس في رسالة واحدة وما عليك فعله اليوم.",
+      "Yesterday in one message": "أمس في رسالة واحدة",
+      "Sales, orders, payments, top sellers and your busiest hours, against the same day last week.": "المبيعات والطلبات والمدفوعات والأكثر مبيعاً وأوقات الذروة، مقارنةً بنفس اليوم من الأسبوع الماضي.",
+      "Today's priorities": "أولويات اليوم",
+      "One clear move for each quiet part of the day, so you know what to push and when.": "خطوة واضحة لكل فترة هادئة من اليوم، لتعرف ماذا تروّج ومتى.",
+      "Numbers you can trust": "أرقام يمكنك الوثوق بها",
+      "Every figure comes straight from your own orders. The AI only writes the words.": "كل رقم يأتي مباشرة من طلباتك. الذكاء الاصطناعي يكتب الكلمات فقط.",
+      "Included in every plan, on from day one.": "متاح في كل الباقات، ومفعّل من اليوم الأول.",
+      "Example report with sample figures": "تقرير مثال بأرقام توضيحية",
+      "Daily coach on WhatsApp": "المدرّب اليومي على واتساب",
       "Pause animation": "إيقاف الحركة مؤقتاً",
       "Play animation": "تشغيل الحركة",
       "What your customer sees": "ما يراه عميلك",
@@ -1515,6 +1584,17 @@ const landingScript = String.raw`// year
       "Menu": "മെനു",
       "Product": "പ്രോഡക്റ്റ്",
       "Log in": "ലോഗിൻ",
+      "A business coach in your WhatsApp every morning.": "എല്ലാ രാവിലെയും നിങ്ങളുടെ വാട്ട്സ്ആപ്പിൽ ഒരു ബിസിനസ് കോച്ച്.",
+      "Before you open, WhatsOrder sends you yesterday in one message and what to do about it today.": "നിങ്ങൾ കട തുറക്കുംമുമ്പ്, ഇന്നലത്തെ കാര്യങ്ങൾ ഒരു മെസേജിലും ഇന്ന് എന്ത് ചെയ്യണമെന്നും WhatsOrder അയയ്ക്കുന്നു.",
+      "Yesterday in one message": "ഇന്നലെ, ഒരു മെസേജിൽ",
+      "Sales, orders, payments, top sellers and your busiest hours, against the same day last week.": "വിൽപ്പന, ഓർഡറുകൾ, പേയ്മെന്റുകൾ, ടോപ് സെല്ലറുകൾ, തിരക്കുള്ള സമയം, കഴിഞ്ഞ ആഴ്ചയിലെ അതേ ദിവസവുമായി താരതമ്യം ചെയ്ത്.",
+      "Today's priorities": "ഇന്നത്തെ മുൻഗണനകൾ",
+      "One clear move for each quiet part of the day, so you know what to push and when.": "ദിവസത്തിലെ ഓരോ തിരക്കില്ലാത്ത സമയത്തിനും ഒരു വ്യക്തമായ നീക്കം, എന്ത് എപ്പോൾ പ്രൊമോട്ട് ചെയ്യണമെന്ന് അറിയാൻ.",
+      "Numbers you can trust": "വിശ്വസിക്കാവുന്ന കണക്കുകൾ",
+      "Every figure comes straight from your own orders. The AI only writes the words.": "ഓരോ കണക്കും നിങ്ങളുടെ സ്വന്തം ഓർഡറുകളിൽ നിന്ന് നേരിട്ട് വരുന്നു. AI വാക്കുകൾ മാത്രമാണ് എഴുതുന്നത്.",
+      "Included in every plan, on from day one.": "എല്ലാ പ്ലാനിലും ഉൾപ്പെടുന്നു, ആദ്യ ദിവസം മുതൽ ഓൺ.",
+      "Example report with sample figures": "സാമ്പിൾ കണക്കുകളുള്ള ഉദാഹരണ റിപ്പോർട്ട്",
+      "Daily coach on WhatsApp": "വാട്ട്സ്ആപ്പിൽ ഡെയ്ലി കോച്ച്",
       "Pause animation": "ആനിമേഷൻ നിർത്തുക",
       "Play animation": "ആനിമേഷൻ പ്ലേ ചെയ്യുക",
       "What your customer sees": "നിങ്ങളുടെ കസ്റ്റമർ കാണുന്നത്",
@@ -1890,6 +1970,17 @@ const landingScript = String.raw`// year
   document.querySelectorAll('a[data-tab]').forEach(function(a){
     a.addEventListener('click', function(){ if(window.__woSelectTab) window.__woSelectTab(a.getAttribute('data-tab')); });
   });
+
+  // daily coach message: one sequence when it scrolls into view
+  (function(){
+    var c = document.querySelector('.coach-phone');
+    if(!c || !('IntersectionObserver' in window)) return;
+    var io = new IntersectionObserver(function(entries){
+      if(!entries[0].isIntersecting) return;
+      io.disconnect(); playSeq(c);
+    }, { threshold: 0.5 });
+    io.observe(c);
+  })();
 
   // upsell diagram: one sequence when it scrolls into view
   (function(){
