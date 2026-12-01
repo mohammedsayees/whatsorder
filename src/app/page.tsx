@@ -516,6 +516,29 @@ body.lang-ml .nav-cta .btn { font-size: var(--text-sm); }
   .pair-opt.win { grid-template-columns: 1fr; }
   .receipt, .sheet, .tier, details { padding-inline: var(--space-lg); }
 }
+/* outcome carousel on phones: one card fits about one screen */
+@media (max-width: 40rem) {
+  #features .sec-head { margin-bottom: var(--space-lg); }
+  .seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-xs); border-bottom: 0; overflow: visible; margin-bottom: var(--space-md); }
+  .seg button { min-height: 44px; padding: var(--space-2xs) var(--space-sm); margin: 0; border: 0; border-radius: var(--radius-pill); background: var(--color-paper); font-size: var(--text-sm); line-height: 1.25; white-space: normal; letter-spacing: 0; }
+  .seg button[aria-selected=true] { background: var(--color-pine); color: var(--color-on-pine); }
+  .panel { padding: var(--space-lg) var(--space-md); gap: var(--space-md); min-height: 0; }
+  .panel-list { gap: var(--space-sm); }
+  .card-title { font-size: 1.45rem; margin-bottom: 0; }
+  .panel .ticks { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
+  .panel .ticks li { padding: var(--space-2xs) var(--space-sm); border-radius: var(--radius-pill); background: oklch(100% 0 0 / 0.7); font-size: var(--text-sm); line-height: 1.35; }
+  .panel .ticks li::before { display: none; }
+  #panel-upsize .ticks li { background: oklch(100% 0 0 / 0.14); }
+  #panel-back .ticks li { background: var(--color-sand); }
+  .panel-visual.screens { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-sm); }
+  .phone-shot img { aspect-ratio: 3 / 4; }
+  .phone-shot figcaption { font-size: var(--text-xs); text-align: center; }
+  #panel-back .panel-visual > .shot:not(.wide), .panel .shot figcaption { display: none; }
+  .panel .shot-ui { min-height: 0; padding: var(--space-md); }
+  .upsize-ui { padding: var(--space-md); }
+  .switch-nav { margin-top: var(--space-md); }
+  .sw-btn { width: 44px; height: 44px; }
+}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
 `;
 
@@ -1805,6 +1828,18 @@ const landingScript = String.raw`// year
         select(tabs[(cur + step + tabs.length) % tabs.length], false);
       });
     });
+    // swipe between cards on touch screens
+    var x0 = null, y0 = null;
+    sw.addEventListener('touchstart', function(e){ var t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
+    sw.addEventListener('touchend', function(e){
+      if(x0 === null) return;
+      var t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+      if(Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      var cur = tabs.findIndex(function(tb){ return tb.getAttribute('aria-selected') === 'true'; });
+      var rtl = document.documentElement.dir === 'rtl';
+      var step = (dx < 0 ? 1 : -1) * (rtl ? -1 : 1);
+      select(tabs[(cur + step + tabs.length) % tabs.length], false);
+    }, { passive: true });
     tabs.forEach(function(t, i){
       t.addEventListener('click', function(){ select(t, false); });
       t.addEventListener('keydown', function(e){
