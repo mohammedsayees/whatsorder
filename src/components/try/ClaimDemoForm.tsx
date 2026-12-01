@@ -22,6 +22,7 @@ const initialValues: Record<string, string> = {
 
 const nextSteps = [
   "Open your dashboard immediately",
+  "Add delivery, your logo and opening hours (or skip)",
   "Place and accept one test order",
   "Share your store link or download its QR code"
 ];
@@ -92,8 +93,8 @@ export default function ClaimDemoForm({
         <div className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-950">
           <p className="font-bold">Your menu is ready.</p>
           <p className="mt-1 text-emerald-900/80">
-            Start with takeaway orders. Delivery, detailed hours and fees can be added later
-            from Settings.
+            Takeaway is on to start. Right after this you can add delivery, your logo and
+            opening hours, or skip them for now.
           </p>
         </div>
 

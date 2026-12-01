@@ -227,7 +227,9 @@ export async function claimDemoRestaurantAction(
       maxAge: 60 * 60 * 24 * 30
     });
     await sendOwnerVerificationEmail(email);
-    redirect(`/admin?welcome=1${settingsError ? "&settings=0" : ""}`);
+    // Two short, skippable setup steps (delivery, then logo and hours),
+    // then the "You're live" card.
+    redirect("/admin/setup");
   }
   console.info("WhatsOrder instant owner access skipped", {
     restaurantId: String(restaurantId),

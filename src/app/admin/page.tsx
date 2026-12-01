@@ -94,8 +94,7 @@ export default async function AdminDashboardPage({
                 <Link className="font-bold underline" href={`/r/${restaurant.slug}`}>
                   /r/{restaurant.slug}
                 </Link>
-                . Place one test order, then share it with customers. Delivery and detailed hours
-                can wait.
+                . Place one test order, then share it with customers.
               </p>
             </div>
             {welcomeShare ? (
