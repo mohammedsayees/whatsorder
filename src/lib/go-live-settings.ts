@@ -121,7 +121,13 @@ function moneyValue(raw: string): number | null {
     : null;
 }
 
-export function parseGoLiveSettings(formData: FormData): GoLiveParseResult {
+export type FulfilmentSettings = Omit<GoLiveSettings, "opening_hours_enabled" | "opening_hours">;
+export type OpeningHoursSettings = Pick<GoLiveSettings, "opening_hours_enabled" | "opening_hours">;
+
+/** How customers get their order: methods, fees, location. */
+export function parseFulfilmentSettings(
+  formData: FormData
+): { ok: true; settings: FulfilmentSettings } | { ok: false; error: string } {
   const delivery = formData.get("delivery_enabled") === "on";
   const pickup = formData.get("pickup_enabled") === "on";
   const carPickup = formData.get("car_pickup_enabled") === "on";
@@ -174,6 +180,27 @@ export function parseGoLiveSettings(formData: FormData): GoLiveParseResult {
     };
   }
 
+  return {
+    ok: true,
+    settings: {
+      delivery_enabled: delivery,
+      pickup_enabled: pickup,
+      car_pickup_enabled: carPickup,
+      dine_in_enabled: dineIn,
+      delivery_fee: delivery ? deliveryFee : 0,
+      minimum_order_amount: minimumOrder,
+      delivery_radius_km: delivery ? radius : null,
+      latitude: location?.latitude ?? null,
+      longitude: location?.longitude ?? null,
+      address: text(formData, "address").slice(0, 300) || null
+    }
+  };
+}
+
+/** "Always open", or one daily open/close time with optional closed days. */
+export function parseOpeningHoursSettings(
+  formData: FormData
+): { ok: true; settings: OpeningHoursSettings } | { ok: false; error: string } {
   const hoursEnabled = text(formData, "hours_mode") !== "always";
   const open = text(formData, "open_time");
   const close = text(formData, "close_time");
@@ -200,18 +227,20 @@ export function parseGoLiveSettings(formData: FormData): GoLiveParseResult {
   return {
     ok: true,
     settings: {
-      delivery_enabled: delivery,
-      pickup_enabled: pickup,
-      car_pickup_enabled: carPickup,
-      dine_in_enabled: dineIn,
-      delivery_fee: delivery ? deliveryFee : 0,
-      minimum_order_amount: minimumOrder,
-      delivery_radius_km: delivery ? radius : null,
-      latitude: location?.latitude ?? null,
-      longitude: location?.longitude ?? null,
-      address: text(formData, "address").slice(0, 300) || null,
       opening_hours_enabled: hoursEnabled,
       opening_hours: simpleOpeningHours(open, close, hoursEnabled ? closedDays : [])
     }
   };
+}
+
+export function parseGoLiveSettings(formData: FormData): GoLiveParseResult {
+  const fulfilment = parseFulfilmentSettings(formData);
+  if (!fulfilment.ok) {
+    return fulfilment;
+  }
+  const hours = parseOpeningHoursSettings(formData);
+  if (!hours.ok) {
+    return hours;
+  }
+  return { ok: true, settings: { ...fulfilment.settings, ...hours.settings } };
 }

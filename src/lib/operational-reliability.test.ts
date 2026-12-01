@@ -120,6 +120,14 @@ describe("restaurant operational reliability boundaries", () => {
     expect(config).not.toContain('hostname: "**.supabase.co"');
   });
 
+  it("keeps post-claim setup writes owner-only and scoped to the session's restaurant", () => {
+    const actions = source("src/app/admin/setup/actions.ts");
+    expect(actions).toContain('const SETUP_ROLES = ["owner", "restaurant_admin"] as const;');
+    expect(actions).toContain("requireRestaurantRole([...SETUP_ROLES])");
+    expect(actions).toContain('.eq("id", restaurant.id)');
+    expect(actions).not.toContain("formData.get(\"restaurant_id\")");
+  });
+
   it("serves the PDF menu worker from our own origin, which the CSP allows", () => {
     // A worker loaded from a CDN is blocked by script-src 'self', which broke
     // every PDF menu upload in production.

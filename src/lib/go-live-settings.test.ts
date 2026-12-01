@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  parseFulfilmentSettings,
   parseGoLiveSettings,
+  parseOpeningHoursSettings,
   parseMapLocation,
   simpleOpeningHours
 } from "@/lib/go-live-settings";
@@ -135,5 +137,36 @@ describe("parseGoLiveSettings", () => {
       delivery_fee: 0,
       delivery_radius_km: null
     });
+  });
+});
+
+describe("setup step parsers", () => {
+  it("parses delivery on its own, without touching opening hours", () => {
+    const result = parseFulfilmentSettings(
+      form({ pickup_enabled: "on", delivery_enabled: "on", delivery_fee: "5", minimum_order_amount: "15" })
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      settings: { delivery_enabled: true, pickup_enabled: true, delivery_fee: 5, minimum_order_amount: 15 }
+    });
+    expect(result.ok && "opening_hours" in result.settings).toBe(false);
+  });
+
+  it("still requires at least one way to get the order", () => {
+    expect(parseFulfilmentSettings(form({ delivery_fee: "0" })).ok).toBe(false);
+  });
+
+  it("parses opening hours on their own, without needing delivery fields", () => {
+    expect(parseOpeningHoursSettings(form({ hours_mode: "always" }))).toMatchObject({
+      ok: true,
+      settings: { opening_hours_enabled: false }
+    });
+    const set = parseOpeningHoursSettings(
+      form({ hours_mode: "set", open_time: "10:00", close_time: "02:00", closed_days: "friday" })
+    );
+    expect(set).toMatchObject({ ok: true, settings: { opening_hours_enabled: true } });
+    expect(set.ok && set.settings.opening_hours.friday.closed).toBe(true);
+    expect(set.ok && set.settings.opening_hours.monday).toEqual({ closed: false, open: "10:00", close: "02:00" });
+    expect(parseOpeningHoursSettings(form({ hours_mode: "set", open_time: "", close_time: "" })).ok).toBe(false);
   });
 });

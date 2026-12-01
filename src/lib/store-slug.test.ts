@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   normalizeStoreSlug,
+  storeSlugAlternatives,
   STORE_SLUG_PATTERN,
   storeSlugError,
   suggestStoreSlug
@@ -43,5 +44,15 @@ describe("store slugs", () => {
     expect(suggestStoreSlug("Al Noor", "demo-al-noor-k3x9")).toBe("al-noor");
     expect(suggestStoreSlug("مطعم", "demo-matam-k3x9")).toBe("matam");
     expect(suggestStoreSlug("مطعم", "demo-restaurant-k3x9")).toBe("");
+  });
+
+  it("offers numbered alternatives that stay valid and within the length limit", () => {
+    expect(storeSlugAlternatives("chaixpress").slice(0, 2)).toEqual(["chaixpress-2", "chaixpress-3"]);
+    expect(storeSlugAlternatives("chaixpress")).toHaveLength(8);
+    const long = "a".repeat(40);
+    for (const candidate of storeSlugAlternatives(long)) {
+      expect(candidate.length).toBeLessThanOrEqual(40);
+      expect(storeSlugError(candidate)).toBeNull();
+    }
   });
 });
