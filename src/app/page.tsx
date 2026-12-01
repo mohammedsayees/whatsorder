@@ -411,8 +411,20 @@ details p { padding-bottom: var(--space-lg); color: var(--color-muted); max-widt
 .menu-btn[aria-expanded=true] .m-close { display: inline; }
 @media (max-width: 64rem) { .menu-btn:not([hidden]) { display: grid; } }
 .site-menu { position: fixed; inset: var(--nav-h) 0 0; z-index: var(--z-sticky-nav); overflow-y: auto; background: var(--color-paper); border-top: 1px solid var(--color-rule); }
-.site-menu-inner { display: grid; gap: var(--space-xl); padding-block: var(--space-xl) var(--space-3xl); }
-.site-menu .link-col a { font-family: var(--font-display); font-weight: 600; font-size: var(--text-xl); letter-spacing: -0.03em; }
+.site-menu-inner { display: grid; padding-block: var(--space-md) var(--space-3xl); }
+.site-menu .acc { border-radius: 0; background: transparent; padding-inline: 0; border-bottom: 1px solid var(--color-rule); }
+.acc summary, .acc-link { display: flex; align-items: center; justify-content: space-between; min-height: 64px; padding: var(--space-md) 0; font-family: var(--font-display); font-weight: 600; font-size: var(--text-xl); letter-spacing: -0.03em; color: var(--color-ink); text-decoration: none; cursor: pointer; list-style: none; }
+.acc summary::-webkit-details-marker { display: none; }
+.acc-link { border-bottom: 1px solid var(--color-rule); }
+.acc-chev { width: 22px; height: 22px; transition: transform var(--dur-short) var(--ease-out); }
+.acc[open] .acc-chev { transform: rotate(180deg); }
+.acc-body { display: grid; gap: var(--space-2xs); padding-bottom: var(--space-lg); }
+.acc-body .link-col-h { margin: var(--space-md) 0 0; }
+.acc-body .link-col-h:first-child { margin-top: 0; }
+.mi { display: flex; align-items: center; gap: var(--space-md); min-height: 48px; color: var(--color-ink); text-decoration: none; font-weight: 600; font-size: var(--text-lg); letter-spacing: -0.02em; }
+.mi-ic { width: 26px; height: 26px; flex: 0 0 auto; color: var(--color-muted); }
+.acc-body.plain a { min-height: 44px; display: flex; align-items: center; color: var(--color-ink); text-decoration: none; font-size: var(--text-lg); }
+.site-menu-cta { display: grid; gap: var(--space-sm); margin-top: var(--space-xl); }
 .link-col { display: grid; gap: var(--space-sm); align-content: start; }
 .link-col-h { font-size: var(--text-sm); color: var(--color-muted); margin-bottom: var(--space-2xs); }
 .link-col a { text-decoration: none; color: var(--color-ink); }
@@ -568,40 +580,45 @@ const landingMarkup = String.raw`<header class="site-head">
 </header>
 <nav class="site-menu" id="siteMenu" aria-label="Menu" hidden>
   <div class="container site-menu-inner">
-    <div class="link-col">
-      <p class="link-col-h">Get more orders</p>
-      <a href="#features" data-tab="tab-orders">Direct WhatsApp orders</a>
-      <a href="#upsell">Checkout upsell</a>
-      <a href="#features" data-tab="tab-upsize">Group orders and offers</a>
-      <a href="/r/chaixpress">Live demo</a>
-    </div>
-    <div class="link-col">
-      <p class="link-col-h">Bring customers back</p>
-      <a href="#features" data-tab="tab-back">Stamp-card loyalty</a>
-      <a href="#features" data-tab="tab-back">Feedback after every order</a>
-      <a href="#features" data-tab="tab-back">WhatsApp posters</a>
-    </div>
-    <div class="link-col">
-      <p class="link-col-h">Run your cafe</p>
-      <a href="#features" data-tab="tab-orders">Order board and kitchen tickets</a>
-      <a href="#features" data-tab="tab-close">Shift cash-up</a>
-      <a href="#math">Commission calculator</a>
-    </div>
-    <div class="link-col">
-      <p class="link-col-h">Company</p>
-      <a href="#pricing">Pricing</a>
-      <a href="#faq">FAQ</a>
-      <a href="/jobs">Restaurant jobs</a>
-      <a href="/jobs/post">Post a job</a>
-      <a href="/privacy">Privacy</a>
-    </div>
-    <div class="link-col">
-      <p class="link-col-h">Support</p>
-      <a href="https://wa.me/971551150068?text=Hi%20WhatsOrder%2C%20I%20would%20like%20to%20start%20a%20free%20trial%20for%20my%20restaurant." target="_blank" rel="noopener">WhatsApp us</a>
-      <a href="mailto:whatsorder.ae@gmail.com" data-no-i18n>whatsorder.ae@gmail.com</a>
-    </div>
+    <details class="acc">
+      <summary>Product<svg class="acc-chev" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+      <div class="acc-body">
+        <p class="link-col-h">Get more orders</p>
+          <a class="mi" href="#features" data-tab="tab-orders"><svg class="mi-ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 18.5V6.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8l-4 2Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Direct WhatsApp orders</span></a>
+          <a class="mi" href="#upsell"><svg class="mi-ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 19V5m0 14h16M8 15l4-4 3 3 5-6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Checkout upsell</span></a>
+          <a class="mi" href="#features" data-tab="tab-upsize"><svg class="mi-ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.5M17.5 14a5 5 0 0 1 3 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Group orders and offers</span></a>
+          <a class="mi" href="/r/chaixpress"><svg class="mi-ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 18h2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Live demo</span></a>
+        <p class="link-col-h">Bring customers back</p>
+          <a class="mi" href="#features" data-tab="tab-back"><svg class="mi-ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="9" r="5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="m9 14-1.5 7L12 19l4.5 2L15 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Stamp-card loyalty</span></a>
+          <a class="mi" href="#features" data-tab="tab-back"><svg class="mi-ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Feedback after every order</span></a>
+          <a class="mi" href="#features" data-tab="tab-back"><svg class="mi-ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10v4h3l7 4V6L7 10H4ZM17.5 9a4 4 0 0 1 0 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>WhatsApp posters</span></a>
+        <p class="link-col-h">Run your cafe</p>
+          <a class="mi" href="#features" data-tab="tab-orders"><svg class="mi-ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 4.5v15M15 4.5v15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Order board and kitchen tickets</span></a>
+          <a class="mi" href="#features" data-tab="tab-close"><svg class="mi-ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="6.5" width="18" height="11" rx="2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Shift cash-up</span></a>
+          <a class="mi" href="#math"><svg class="mi-ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5.5" y="3" width="13" height="18" rx="2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.5 7h7M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01M8.5 15h.01M12 15h.01M15.5 15h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Commission calculator</span></a>
+      </div>
+    </details>
+    <a class="acc-link" href="#pricing">Pricing</a>
+    <a class="acc-link" href="#how">How it works</a>
+    <a class="acc-link" href="#faq">FAQ</a>
+    <details class="acc">
+      <summary>Company<svg class="acc-chev" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+      <div class="acc-body plain">
+        <a href="/jobs">Restaurant jobs</a>
+        <a href="/jobs/post">Post a job</a>
+        <a href="/privacy">Privacy</a>
+      </div>
+    </details>
+    <details class="acc">
+      <summary>Support<svg class="acc-chev" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+      <div class="acc-body plain">
+        <a href="https://wa.me/971551150068?text=Hi%20WhatsOrder%2C%20I%20would%20like%20to%20start%20a%20free%20trial%20for%20my%20restaurant." target="_blank" rel="noopener">WhatsApp us</a>
+        <a href="mailto:whatsorder.ae@gmail.com" data-no-i18n>whatsorder.ae@gmail.com</a>
+      </div>
+    </details>
     <div class="site-menu-cta">
       <a class="btn btn--primary btn--lg" href="/try?src=home">Start 14-day free trial</a>
+      <a class="btn btn--lg" href="/admin-login">Log in</a>
     </div>
   </div>
 </nav>
@@ -1262,6 +1279,8 @@ const landingScript = String.raw`// year
       "Support": "الدعم",
       "WhatsApp us": "راسلنا على واتساب",
       "Menu": "القائمة",
+      "Product": "المنتج",
+      "Log in": "تسجيل الدخول",
       "Pause animation": "إيقاف الحركة مؤقتاً",
       "Play animation": "تشغيل الحركة",
       "What your customer sees": "ما يراه عميلك",
@@ -1494,6 +1513,8 @@ const landingScript = String.raw`// year
       "Support": "സഹായം",
       "WhatsApp us": "വാട്ട്സ്ആപ്പിൽ ബന്ധപ്പെടൂ",
       "Menu": "മെനു",
+      "Product": "പ്രോഡക്റ്റ്",
+      "Log in": "ലോഗിൻ",
       "Pause animation": "ആനിമേഷൻ നിർത്തുക",
       "Play animation": "ആനിമേഷൻ പ്ലേ ചെയ്യുക",
       "What your customer sees": "നിങ്ങളുടെ കസ്റ്റമർ കാണുന്നത്",
