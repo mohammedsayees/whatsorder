@@ -147,6 +147,16 @@ describe("restaurant operational reliability boundaries", () => {
     );
   });
 
+  it("lets a restaurant be deleted without the finance audit trigger blocking the cascade", () => {
+    const migration = source("supabase/migrations/20261216090000_finance_audit_allow_restaurant_delete.sql");
+    expect(migration).toContain("create or replace function public.capture_finance_audit_event()");
+    expect(migration).toContain(
+      "if tg_op = 'DELETE' and not exists (\n    select 1 from public.restaurants\n    where id = (target_row->>'restaurant_id')::uuid\n  ) then\n    return old;"
+    );
+    // Everything else is still audited.
+    expect(migration).toContain("insert into public.finance_audit_events (");
+  });
+
   it("serves the PDF menu worker from our own origin, which the CSP allows", () => {
     // A worker loaded from a CDN is blocked by script-src 'self', which broke
     // every PDF menu upload in production.
