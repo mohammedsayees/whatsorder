@@ -27,8 +27,8 @@ function dataUrlToBase64(dataUrl: string) {
 }
 
 async function renderPdfToImages(file: File): Promise<RenderedPage[]> {
-  const pdfjs = await import("pdfjs-dist");
-  pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+  const { loadPdfjs } = await import("@/lib/pdfjs");
+  const pdfjs = await loadPdfjs();
 
   const data = await file.arrayBuffer();
   const pdf = await pdfjs.getDocument({ data }).promise;

@@ -29,7 +29,7 @@ const contentSecurityPolicy = [
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
   `connect-src 'self' ${supabaseHttpsOrigin} ${supabaseWssOrigin}`.trim(),
-  "worker-src 'self' blob: https://unpkg.com",
+  "worker-src 'self' blob:",
   "manifest-src 'self'",
   ...(process.env.NODE_ENV === "production" ? ["upgrade-insecure-requests"] : [])
 ].join("; ");

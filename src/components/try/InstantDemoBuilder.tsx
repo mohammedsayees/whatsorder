@@ -91,8 +91,8 @@ async function fitPagesToBudget(pages: PagePreview[]): Promise<PagePreview[] | n
 // PDF menus render to images in the browser (dynamic import keeps pdfjs out
 // of the initial bundle), then take the first DEMO_MAX_PAGES pages.
 async function pdfToPages(file: File): Promise<PagePreview[]> {
-  const pdfjs = await import("pdfjs-dist");
-  pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+  const { loadPdfjs } = await import("@/lib/pdfjs");
+  const pdfjs = await loadPdfjs();
 
   const data = await file.arrayBuffer();
   const pdf = await pdfjs.getDocument({ data }).promise;

@@ -114,7 +114,9 @@ button, input { font: inherit; }
 .lang-switch button.on { background: var(--color-paper); color: var(--color-ink); box-shadow: 0 1px 3px oklch(22% 0.012 160 / 0.12); }
 @media (max-width: 78rem) { .nav-links { gap: var(--space-lg); } .nav-cta .btn:not(.btn--primary) { display: none; } }
 @media (max-width: 64rem) { .nav-links { display: none; } .nav { grid-template-columns: 1fr auto; } }
-@media (max-width: 40rem) { .nav-cta .btn--primary { display: none; } .nav { gap: var(--space-sm); } .brand { font-size: var(--text-md); gap: var(--space-2xs); } .brand img { width: 28px; height: 28px; } .lang-switch button { padding: 0 var(--space-xs); } }
+.cta-short, .menu-lang { display: none; }
+@media (max-width: 22.5rem) { body.lang-ml .nav-cta a.nav-start { padding-inline: var(--space-xs); } body.lang-ml .brand { font-size: 0.9375rem; } }
+@media (max-width: 40rem) { .nav-cta .lang-switch { display: none; } .nav-start { padding: 0 var(--space-sm); white-space: nowrap; } body.lang-ml .nav-cta .nav-start, body.lang-ar .nav-cta .nav-start { white-space: nowrap; line-height: 1; padding-block: 0; } body.lang-ml .nav-cta a.nav-start { font-size: var(--text-xs); } .nav-start .cta-long { display: none; } .nav-start .cta-short { display: inline; } .menu-lang { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); padding-block: var(--space-sm) var(--space-md); border-bottom: 1px solid var(--color-rule); } .menu-lang .lang-switch button { min-height: 44px; } .menu-lang-label { font-weight: 600; } .nav { gap: var(--space-sm); } .brand { font-size: var(--text-md); gap: var(--space-2xs); } .brand img { width: 28px; height: 28px; } .lang-switch button { padding: 0 var(--space-xs); } }
 
 /* ---------- hero (centred head over a wide brand panel) ---------- */
 .hero { padding-block: var(--space-2xl) 0; text-align: center; }
@@ -597,13 +599,21 @@ const landingMarkup = String.raw`<header class="site-head">
         <button type="button" data-lang="ml" lang="ml">മലയാളം</button>
       </div>
       <a class="btn" href="/r/chaixpress">Live demo</a>
-      <a class="btn btn--primary" href="/try?src=home">Start free trial</a>
+      <a class="btn btn--primary nav-start" href="/try?src=home"><span class="cta-long">Start free trial</span><span class="cta-short">Start free</span></a>
       <button type="button" class="menu-btn" aria-expanded="false" aria-controls="siteMenu" hidden><span class="visually-hidden">Menu</span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path class="m-open" d="M4 8h16M4 16h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="m-close" d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     </div>
   </div>
 </header>
 <nav class="site-menu" id="siteMenu" aria-label="Menu" hidden>
   <div class="container site-menu-inner">
+    <div class="menu-lang">
+      <span class="menu-lang-label">Language</span>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" data-lang="en" class="on">EN</button>
+        <button type="button" data-lang="ar" lang="ar">عربي</button>
+        <button type="button" data-lang="ml" lang="ml">മലയാളം</button>
+      </div>
+    </div>
     <details class="acc">
       <summary>Product<svg class="acc-chev" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
       <div class="acc-body">
@@ -1416,6 +1426,8 @@ const landingScript = String.raw`// year
       "FAQ": "الأسئلة الشائعة",
       "Live demo": "عرض مباشر",
       "Start free trial": "ابدأ التجربة المجانية",
+      "Start free": "ابدأ مجاناً",
+      "Language": "اللغة",
       "For cafés and small restaurants in the UAE": "للمقاهي والمطاعم الصغيرة في الإمارات",
       "Take orders on WhatsApp.": "استقبل الطلبات على واتساب.",
       "Keep every dirham.": "واحتفظ بكل درهم.",
@@ -1660,6 +1672,8 @@ const landingScript = String.raw`// year
       "FAQ": "ചോദ്യങ്ങൾ",
       "Live demo": "ലൈവ് ഡെമോ",
       "Start free trial": "സൗജന്യ ട്രയൽ തുടങ്ങൂ",
+      "Start free": "സൗജന്യ ട്രയൽ",
+      "Language": "ഭാഷ",
       "For cafes and small restaurants in the UAE": "യുഎഇയിലെ കഫേകൾക്കും ചെറുകിട റെസ്റ്ററന്റുകൾക്കും",
       "Take orders on WhatsApp.": "വാട്ട്സ്ആപ്പിൽ ഓർഡർ എടുക്കൂ.",
       "Keep every dirham.": "ഓരോ ദിർഹവും നിങ്ങൾക്കു തന്നെ.",

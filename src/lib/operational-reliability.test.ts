@@ -120,6 +120,19 @@ describe("restaurant operational reliability boundaries", () => {
     expect(config).not.toContain('hostname: "**.supabase.co"');
   });
 
+  it("serves the PDF menu worker from our own origin, which the CSP allows", () => {
+    // A worker loaded from a CDN is blocked by script-src 'self', which broke
+    // every PDF menu upload in production.
+    const loader = source("src/lib/pdfjs.ts");
+    expect(loader).toContain('new URL(\n    "pdfjs-dist/build/pdf.worker.min.mjs",\n    import.meta.url');
+    for (const path of ["src/components/try/InstantDemoBuilder.tsx", "src/components/admin/MenuImport.tsx"]) {
+      const file = source(path);
+      expect(file).toContain("loadPdfjs()");
+      expect(file).not.toContain("workerSrc");
+    }
+    expect(source("next.config.ts")).not.toContain("unpkg.com");
+  });
+
   it("fails closed when production order throttling is unavailable", () => {
     const actions = source("src/app/r/[restaurantSlug]/checkout/actions.ts");
     const limiter = actions.slice(
