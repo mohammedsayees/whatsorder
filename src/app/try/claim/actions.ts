@@ -175,7 +175,7 @@ export async function claimDemoRestaurantAction(
   cookieStore.set(demoClaimCookieName, "", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
+    sameSite: "lax",
     path: "/try",
     maxAge: 0
   });

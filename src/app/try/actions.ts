@@ -375,7 +375,10 @@ async function finishBuild(
     {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
+      // "lax", not "strict": the cookie must also come along when the owner
+      // reopens /try from a link (WhatsApp, a bookmark), so the page can resume
+      // their demo. Cross-site POSTs (the claim action) still never carry it.
+      sameSite: "lax",
       // /try covers both the review step (server action on /try) and /try/claim.
       path: "/try",
       maxAge: demoClaimLifetimeSeconds
