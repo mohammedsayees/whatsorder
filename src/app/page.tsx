@@ -35,6 +35,8 @@ const landingStyles = String.raw`/* Hallmark · shape: Proof Sheets (custom dire
 /* Hallmark · waive 59 · the figures strip reads as the hero's foot, 64px under the brand panel; every other gap is 112px or more */
 /* Hallmark · dismissed 72 · the reported overflow is the answer inside a closed FAQ item, hidden until opened */
 /* Hallmark · waive 80 · the five drifting strokes on the green panels are an aria-hidden line texture under the content, not a drawing of an object */
+/* Hallmark · waive 3 · the three explanation rows under the upsell diagram carry small icon tiles beside the head, as on the reference site the owner chose */
+/* Hallmark · waive 42 · nav and footer list grouped real destinations (outcomes, company, support), the reference site's chrome by the owner's request */
 /* Hallmark · motion: one hero loop (the order arriving, 9s, visible pause control, stops off screen), one ambient drift of the panel lines (24s), one sequence per feature tab on open; every element is visible at rest and with scripting off */
 /* Hallmark · note 46a · the proof cards state what the product does in its own voice; no quote, name or figure is attributed to a customer */
 :root {
@@ -47,7 +49,7 @@ const landingStyles = String.raw`/* Hallmark · shape: Proof Sheets (custom dire
   --container: 1312px; --gutter: 64px; --gap-columns: 24px; --section-gap-s: 112px; --section-gap: 144px;
   --z-sticky: 200; --z-sticky-nav: 300;
   /* palette from the WhatsOrder mark: the bubble green and the cloche pine */
-  --color-paper: oklch(99.4% 0.002 150); --color-sand: oklch(96.6% 0.008 75); --color-sand-2: oklch(93.5% 0.012 75);
+  --color-paper: oklch(99.4% 0.002 150); --color-sand: oklch(96.6% 0.008 75); --color-sand-2: oklch(93.5% 0.012 75); --color-line: oklch(80% 0.014 75);
   --color-ink: oklch(22% 0.012 160); --color-ink-2: oklch(34% 0.012 160); --color-muted: oklch(47% 0.012 160); --color-rule: oklch(91% 0.006 150);
   --color-pine: oklch(28% 0.05 160); --color-pine-2: oklch(34% 0.07 155); --color-brand: oklch(67% 0.16 148); --color-brand-lite: oklch(84% 0.12 148); --color-brand-deep: oklch(47% 0.13 148);
   --color-mint: oklch(95% 0.035 150); --color-mint-2: oklch(90% 0.06 150); --color-ok: oklch(46% 0.12 150);
@@ -79,6 +81,7 @@ svg { display: block; }
 button, input { font: inherit; }
 .container { width: 100%; max-width: calc(var(--container) + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
 .num { font-family: var(--font-outlier); font-variant-numeric: tabular-nums; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .lead { font-size: var(--text-lead); line-height: 1.45; color: var(--color-muted); max-width: 46ch; }
 
 /* ---------- pill buttons ---------- */
@@ -179,6 +182,50 @@ button, input { font: inherit; }
 .sample .benefit { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: var(--text-xl); line-height: 1.3; letter-spacing: -0.03em; }
 .sample figcaption { font-size: var(--text-sm); }
 
+/* outcome cards (owner-style showcase) */
+.card-title { font-family: var(--font-display); font-weight: 600; font-size: clamp(1.6rem, 1.6vw + 1rem, 2.5rem); line-height: 1.1; letter-spacing: -0.035em; max-width: 18ch; margin-bottom: var(--space-sm); }
+#panel-orders { background: linear-gradient(160deg, var(--color-mint) 0%, var(--color-paper) 70%); }
+#panel-upsize { background: var(--grad-brand); color: var(--color-on-pine); }
+#panel-upsize .ticks li::before { background-color: oklch(100% 0 0 / 0.16); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b9efc8' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E"); }
+#panel-upsize :focus-visible { outline-color: var(--color-focus-on-dark); }
+#panel-back { background: var(--color-paper); }
+#panel-close { background: linear-gradient(160deg, var(--color-sand-2) 0%, var(--color-paper) 75%); }
+.text-link { justify-self: start; font-weight: 600; text-underline-offset: 0.2em; }
+.switch-nav { display: flex; justify-content: center; gap: var(--space-sm); margin-top: var(--space-lg); }
+.switch:not(.ready) .switch-nav { display: none; }
+.sw-btn { width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--color-sand-2); color: var(--color-ink); display: grid; place-items: center; cursor: pointer; }
+.sw-btn:hover { background: var(--color-mint-2); }
+.sw-btn svg { width: 22px; height: 22px; }
+[dir=rtl] .sw-btn svg { transform: scaleX(-1); }
+.upsize-ui { background: var(--color-sand); max-width: 460px; justify-self: center; width: 100%; }
+.mini-item { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: var(--space-sm); padding: var(--space-md); border-radius: var(--radius-sm); background: var(--color-paper); color: var(--color-ink); box-shadow: var(--shadow-card); }
+.mi-name { font-weight: 600; }
+.mini-item .num { color: var(--color-muted); font-size: var(--text-sm); }
+.mi-head { color: var(--color-ink); font-weight: 600; margin-top: var(--space-xs); }
+.mi-add { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--color-pine); color: var(--color-on-pine); font-size: 1.25rem; line-height: 1; }
+.mini-item.pick { box-shadow: 0 0 0 2px var(--color-brand), var(--shadow-card); }
+
+/* checkout upsell diagram */
+#upsell .sec-head h2 { max-width: 18ch; }
+.pairing { margin: 0 auto var(--space-2xl); max-width: 720px; padding: var(--space-2xl) var(--space-xl); border-radius: var(--radius-sheet); background: var(--color-sand); display: grid; justify-items: center; }
+.pair-src { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: var(--space-md); width: min(100%, 420px); padding: var(--space-md) var(--space-lg); border-radius: var(--radius-card); background: var(--color-paper); box-shadow: var(--shadow-float); }
+.pair-src .num { color: var(--color-muted); }
+.pair-lines { width: 66.6%; height: 72px; overflow: visible; }
+.pair-lines path { fill: none; stroke: var(--color-line); stroke-width: 2; stroke-dasharray: 5 6; vector-effect: non-scaling-stroke; }
+.pair-lines path.win { stroke: var(--color-ok); stroke-dasharray: none; stroke-width: 2.5; }
+.pair-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); width: 100%; }
+.pair-opt { display: grid; justify-items: center; gap: var(--space-xs); padding: var(--space-md) var(--space-sm); border-radius: var(--radius-card); background: var(--color-paper); text-align: center; opacity: 0.55; }
+.pair-opt.win { opacity: 1; box-shadow: 0 0 0 2px var(--color-brand), var(--shadow-card); }
+.pair-tag { display: inline-flex; align-items: center; gap: var(--space-2xs); padding: var(--space-3xs) var(--space-sm); border-radius: var(--radius-pill); background: var(--color-mint); color: var(--color-ok); font-size: var(--text-sm); font-weight: 600; }
+.pair-tag svg { width: 14px; height: 14px; }
+.pair-x { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: oklch(93% 0.04 28); color: var(--color-loss); font-weight: 600; }
+.why { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-xl); max-width: 1100px; margin: 0 auto; }
+.why li { display: grid; grid-template-columns: 52px 1fr; gap: var(--space-md); align-items: start; }
+.why-ic { width: 52px; height: 52px; border-radius: var(--radius-sm); background: var(--color-sand); display: grid; place-items: center; }
+.why-ic svg { width: 24px; height: 24px; }
+.why h3 { margin-bottom: var(--space-xs); }
+.why p { color: var(--color-muted); }
+
 /* real product screens */
 .photo.screen { display: grid; place-items: center; padding: var(--space-xl); background: var(--grad-brand); }
 .photo.screen img { position: static; width: auto; height: auto; max-width: 100%; max-height: 520px; border-radius: 28px; box-shadow: var(--shadow-float); }
@@ -237,7 +284,8 @@ input[type=range]:focus-visible { outline: 2px solid var(--color-focus-on-dark);
 .seg button[aria-selected=true] { color: var(--color-ink); border-bottom-color: var(--color-ink); }
 .switch:not(.ready) .seg { display: none; }
 .switch.ready .panel:not(.on) { display: none; }
-.switch.ready .panel-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.panel-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.switch:not(.ready) .panel-title { position: static; width: auto; height: auto; clip-path: none; font-size: var(--text-sm); color: var(--color-muted); }
 .panel { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-2xl); align-items: center; padding: var(--space-2xl); border-radius: var(--radius-sheet); background: var(--color-paper); min-height: 520px; }
 .panel + .panel { margin-top: var(--gap-columns); }
 .switch.ready .panel + .panel { margin-top: 0; }
@@ -356,6 +404,26 @@ details p { padding-bottom: var(--space-lg); color: var(--color-muted); max-widt
 .foot-bottom { margin-top: var(--space-xl); padding-top: var(--space-lg); border-top: 1px solid var(--color-rule); display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-sm) var(--space-lg); font-size: var(--text-sm); }
 .foot-bottom a { color: var(--color-ink); }
 
+/* site menu (phones and tablets) */
+.menu-btn { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--color-sand); color: var(--color-ink); display: none; place-items: center; cursor: pointer; }
+.menu-btn svg { width: 22px; height: 22px; }
+.menu-btn .m-close, .menu-btn[aria-expanded=true] .m-open { display: none; }
+.menu-btn[aria-expanded=true] .m-close { display: inline; }
+@media (max-width: 64rem) { .menu-btn:not([hidden]) { display: grid; } }
+.site-menu { position: fixed; inset: var(--nav-h) 0 0; z-index: var(--z-sticky-nav); overflow-y: auto; background: var(--color-paper); border-top: 1px solid var(--color-rule); }
+.site-menu-inner { display: grid; gap: var(--space-xl); padding-block: var(--space-xl) var(--space-3xl); }
+.site-menu .link-col a { font-family: var(--font-display); font-weight: 600; font-size: var(--text-xl); letter-spacing: -0.03em; }
+.link-col { display: grid; gap: var(--space-sm); align-content: start; }
+.link-col-h { font-size: var(--text-sm); color: var(--color-muted); margin-bottom: var(--space-2xs); }
+.link-col a { text-decoration: none; color: var(--color-ink); }
+.link-col a:hover { text-decoration: underline; }
+body.menu-open { overflow: hidden; }
+.foot-cols { margin-top: var(--space-xl); padding-top: var(--space-xl); border-top: 1px solid var(--color-rule); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-xl); }
+.foot-cols .link-col a { font-weight: 500; }
+@media (max-width: 80rem) { .foot-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 60rem) { .foot-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 40rem) { .foot-cols { grid-template-columns: minmax(0, 1fr); } }
+
 /* sticky mobile bar */
 .mobile-cta { display: none; }
 @media (max-width: 54rem) {
@@ -422,7 +490,9 @@ body.lang-ml .nav-cta .btn { font-size: var(--text-sm); }
   .photo { min-height: 320px; }
   .place-copy, .panel { padding: var(--space-xl) var(--space-lg); }
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .steps, .tiers, .samples { grid-template-columns: minmax(0, 1fr); }
+  .steps, .tiers, .samples, .why { grid-template-columns: minmax(0, 1fr); }
+  .pairing { padding: var(--space-xl) var(--space-md); }
+  .pair-row { gap: var(--space-xs); }
   .steps li { min-height: 0; }
   .faq-head { position: static; }
   .close .ticket { justify-self: center; }
@@ -439,6 +509,11 @@ body.lang-ml .nav-cta .btn { font-size: var(--text-sm); }
   .compare td { border-bottom: 0; padding-block: var(--space-xs); }
   .compare .col-lbl { display: block; font-size: var(--text-sm); color: var(--color-muted); font-weight: 400; }
   .facts dt { font-size: var(--text-3xl); }
+  .pair-lines { display: none; }
+  .pair-src { margin-bottom: var(--space-md); }
+  .pair-row { grid-template-columns: minmax(0, 1fr); }
+  .pair-opt { grid-template-columns: auto 1fr; justify-items: start; align-items: center; text-align: start; padding: var(--space-sm) var(--space-md); }
+  .pair-opt.win { grid-template-columns: 1fr; }
   .receipt, .sheet, .tier, details { padding-inline: var(--space-lg); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
@@ -464,9 +539,49 @@ const landingMarkup = String.raw`<header class="site-head">
       </div>
       <a class="btn" href="/r/chaixpress">Live demo</a>
       <a class="btn btn--primary" href="/try?src=home">Start free trial</a>
+      <button type="button" class="menu-btn" aria-expanded="false" aria-controls="siteMenu" hidden><span class="visually-hidden">Menu</span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path class="m-open" d="M4 8h16M4 16h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="m-close" d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     </div>
   </div>
 </header>
+<nav class="site-menu" id="siteMenu" aria-label="Menu" hidden>
+  <div class="container site-menu-inner">
+    <div class="link-col">
+      <p class="link-col-h">Get more orders</p>
+      <a href="#features" data-tab="tab-orders">Direct WhatsApp orders</a>
+      <a href="#upsell">Checkout upsell</a>
+      <a href="#features" data-tab="tab-upsize">Group orders and offers</a>
+      <a href="/r/chaixpress">Live demo</a>
+    </div>
+    <div class="link-col">
+      <p class="link-col-h">Bring customers back</p>
+      <a href="#features" data-tab="tab-back">Stamp-card loyalty</a>
+      <a href="#features" data-tab="tab-back">Feedback after every order</a>
+      <a href="#features" data-tab="tab-back">WhatsApp posters</a>
+    </div>
+    <div class="link-col">
+      <p class="link-col-h">Run your cafe</p>
+      <a href="#features" data-tab="tab-orders">Order board and kitchen tickets</a>
+      <a href="#features" data-tab="tab-close">Shift cash-up</a>
+      <a href="#math">Commission calculator</a>
+    </div>
+    <div class="link-col">
+      <p class="link-col-h">Company</p>
+      <a href="#pricing">Pricing</a>
+      <a href="#faq">FAQ</a>
+      <a href="/jobs">Restaurant jobs</a>
+      <a href="/jobs/post">Post a job</a>
+      <a href="/privacy">Privacy</a>
+    </div>
+    <div class="link-col">
+      <p class="link-col-h">Support</p>
+      <a href="https://wa.me/971551150068?text=Hi%20WhatsOrder%2C%20I%20would%20like%20to%20start%20a%20free%20trial%20for%20my%20restaurant." target="_blank" rel="noopener">WhatsApp us</a>
+      <a href="mailto:whatsorder.ae@gmail.com" data-no-i18n>whatsorder.ae@gmail.com</a>
+    </div>
+    <div class="site-menu-cta">
+      <a class="btn btn--primary btn--lg" href="/try?src=home">Start 14-day free trial</a>
+    </div>
+  </div>
+</nav>
 
 <main id="top">
 
@@ -635,24 +750,25 @@ const landingMarkup = String.raw`<header class="site-head">
 <section class="sheet-sec sand" id="features">
   <div class="container">
     <div class="sec-head center">
-      <h2>Everything a small cafe runs on, in one app.</h2>
+      <h2>With WhatsOrder you get more direct orders, more regulars and an easier close.</h2>
       <p class="lead">Ordering is the front door. Behind it is what you need to bring customers back and close the day without a notebook.</p>
     </div>
 
     <div class="switch" id="featSwitch">
       <div class="seg" role="tablist" aria-label="Features">
-        <button type="button" role="tab" id="tab-orders" aria-controls="panel-orders" aria-selected="true">Take orders</button>
-        <button type="button" role="tab" id="tab-back" aria-controls="panel-back" aria-selected="false" tabindex="-1">Bring customers back</button>
-        <button type="button" role="tab" id="tab-close" aria-controls="panel-close" aria-selected="false" tabindex="-1">Close the day</button>
+        <button type="button" role="tab" id="tab-orders" aria-controls="panel-orders" aria-selected="true">More direct orders</button>
+        <button type="button" role="tab" id="tab-upsize" aria-controls="panel-upsize" aria-selected="false" tabindex="-1">Bigger orders</button>
+        <button type="button" role="tab" id="tab-back" aria-controls="panel-back" aria-selected="false" tabindex="-1">More regulars</button>
+        <button type="button" role="tab" id="tab-close" aria-controls="panel-close" aria-selected="false" tabindex="-1">An easier close</button>
       </div>
 
       <div class="panel on" id="panel-orders" role="tabpanel" aria-labelledby="tab-orders">
         <div class="panel-list">
-          <h3 class="panel-title">Take orders</h3>
+          <h3 class="panel-title">More direct orders</h3>
+          <p class="card-title">Your own menu link sends orders straight to WhatsApp.</p>
           <ul class="ticks">
             <li>Menu link and QR code</li>
             <li>Delivery, pickup, car pickup and dine-in</li>
-            <li>Sizes, add-ons and offers</li>
             <li>Menu in English and Arabic</li>
             <li>Live order board with sound alerts</li>
             <li>Kitchen ticket printing</li>
@@ -671,9 +787,32 @@ const landingMarkup = String.raw`<header class="site-head">
         </div>
       </div>
 
+      <div class="panel" id="panel-upsize" role="tabpanel" aria-labelledby="tab-upsize">
+        <div class="panel-list">
+          <h3 class="panel-title">Bigger orders</h3>
+          <p class="card-title">Every checkout suggests the add-on your customers usually pick.</p>
+          <ul class="ticks">
+            <li>Goes well with your order, at checkout</li>
+            <li>Sizes and add-ons</li>
+            <li>Offers and combo deals</li>
+            <li>Group orders for offices</li>
+            <li>Promo codes (Growth)</li>
+          </ul>
+          <a class="text-link" href="#upsell">How the suggestion works</a>
+        </div>
+        <div class="panel-visual one">
+          <div class="shot-ui upsize-ui" aria-hidden="true" data-no-i18n>
+            <div class="mini-item added" data-q="1"><span class="mi-name">Zinger Burger</span><span class="num">AED 15</span><span class="chip chip--ok"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Added</span></div>
+            <p class="mi-head" data-q="2">Goes well with your order</p>
+            <div class="mini-item pick" data-q="3"><span class="mi-name">Fresh Lime Juice</span><span class="num">AED 8</span><span class="mi-add">+</span></div>
+          </div>
+        </div>
+      </div>
+
       <div class="panel" id="panel-back" role="tabpanel" aria-labelledby="tab-back">
         <div class="panel-list">
-          <h3 class="panel-title">Bring customers back</h3>
+          <h3 class="panel-title">More regulars</h3>
+          <p class="card-title">Stamp cards, feedback and posters bring customers back.</p>
           <ul class="ticks">
             <li>Customer list built from every order</li>
             <li>New, repeat, VIP and inactive groups</li>
@@ -713,7 +852,8 @@ const landingMarkup = String.raw`<header class="site-head">
 
       <div class="panel" id="panel-close" role="tabpanel" aria-labelledby="tab-close">
         <div class="panel-list">
-          <h3 class="panel-title">Close the day</h3>
+          <h3 class="panel-title">An easier close</h3>
+          <p class="card-title">Close the shift with a drawer that matches.</p>
           <ul class="ticks">
             <li>Shift open and cash-up</li>
             <li>Supplier pay-outs logged against the shift</li>
@@ -742,7 +882,33 @@ const landingMarkup = String.raw`<header class="site-head">
           </figure>
         </div>
       </div>
+      <div class="switch-nav">
+        <button type="button" class="sw-btn" data-step="-1" aria-label="Previous"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 12H5m0 0 6-6m-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button type="button" class="sw-btn" data-step="1" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h15m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
     </div>
+  </div>
+</section>
+
+<section class="sheet-sec" id="upsell">
+  <div class="container">
+    <div class="sec-head center">
+      <h2>Checkout that upsells like your best waiter.</h2>
+    </div>
+    <figure class="pairing" aria-label="Diagram: a Zinger Burger is added, and of three items the one most ordered with it, Fresh Lime Juice, is suggested">
+      <div class="pair-src" data-q="1"><span class="mi-name">Zinger Burger</span><span class="num">AED 15</span><span class="chip chip--ok"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Added</span></div>
+      <svg class="pair-lines" data-q="2" viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true"><path class="win" d="M300 0V60H100V120"/><path d="M300 60H300V120"/><path d="M300 60H500V120"/></svg>
+      <div class="pair-row">
+        <div class="pair-opt win" data-q="3"><span class="pair-tag"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Most ordered with it</span><span class="mi-name">Fresh Lime Juice</span></div>
+        <div class="pair-opt" data-q="3"><span class="pair-x" aria-hidden="true">×</span><span class="mi-name">Karak Tea</span></div>
+        <div class="pair-opt" data-q="3"><span class="pair-x" aria-hidden="true">×</span><span class="mi-name">Samosa</span></div>
+      </div>
+    </figure>
+    <ul class="why">
+      <li><span class="why-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M13 3 5 14h6l-1 7 8-11h-6l1-7Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span><div><h3>One suggestion, never pushy</h3><p>Customers see one add-on that fits what is already in their cart.</p></div></li>
+      <li><span class="why-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 12 16 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><div><h3>Learned from your own orders</h3><p>WhatsOrder counts what your customers order together. No setup and no personal data.</p></div></li>
+      <li><span class="why-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 19V5m0 14h16M8 15l4-4 3 3 5-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><h3>Sharper as you sell</h3><p>Every order you take makes the next suggestion more accurate.</p></div></li>
+    </ul>
   </div>
 </section>
 
@@ -947,17 +1113,41 @@ const landingMarkup = String.raw`<header class="site-head">
 <footer class="site-foot">
   <div class="container">
     <div class="foot-mast"><img src="/icons/whatsorder-mark.png" alt="" width="72" height="72">WhatsOrder</div>
-    <div class="foot-grid">
-      <p class="foot-tag">Commission-free WhatsApp ordering for cafes and small restaurants. Built in Ajman.</p>
-      <nav class="foot-links" aria-label="Footer">
+    <p class="foot-tag">Commission-free WhatsApp ordering for cafes and small restaurants. Built in Ajman.</p>
+    <nav class="foot-cols" aria-label="Footer">
+      <div class="link-col">
+        <p class="link-col-h">Get more orders</p>
+        <a href="#features" data-tab="tab-orders">Direct WhatsApp orders</a>
+        <a href="#upsell">Checkout upsell</a>
+        <a href="#features" data-tab="tab-upsize">Group orders and offers</a>
         <a href="/r/chaixpress">Live demo</a>
+      </div>
+      <div class="link-col">
+        <p class="link-col-h">Bring customers back</p>
+        <a href="#features" data-tab="tab-back">Stamp-card loyalty</a>
+        <a href="#features" data-tab="tab-back">Feedback after every order</a>
+        <a href="#features" data-tab="tab-back">WhatsApp posters</a>
+      </div>
+      <div class="link-col">
+        <p class="link-col-h">Run your cafe</p>
+        <a href="#features" data-tab="tab-orders">Order board and kitchen tickets</a>
+        <a href="#features" data-tab="tab-close">Shift cash-up</a>
+        <a href="#math">Commission calculator</a>
+      </div>
+      <div class="link-col">
+        <p class="link-col-h">Company</p>
         <a href="#pricing">Pricing</a>
         <a href="#faq">FAQ</a>
         <a href="/jobs">Restaurant jobs</a>
         <a href="/jobs/post">Post a job</a>
         <a href="/privacy">Privacy</a>
-      </nav>
-    </div>
+      </div>
+      <div class="link-col">
+        <p class="link-col-h">Support</p>
+        <a href="https://wa.me/971551150068?text=Hi%20WhatsOrder%2C%20I%20would%20like%20to%20start%20a%20free%20trial%20for%20my%20restaurant." target="_blank" rel="noopener">WhatsApp us</a>
+        <a href="mailto:whatsorder.ae@gmail.com" data-no-i18n>whatsorder.ae@gmail.com</a>
+      </div>
+    </nav>
     <div class="foot-bottom" data-no-i18n>
       <span>© <span id="yr"></span> WhatsOrder</span>
       <span>@whatsorder.ae</span>
@@ -1013,6 +1203,42 @@ const landingScript = String.raw`// year
   // ===== i18n (EN / AR / ML) =====
   (function(){
     var AR = {
+      "With WhatsOrder you get more direct orders, more regulars and an easier close.": "مع واتس أوردر تحصل على طلبات مباشرة أكثر، وزبائن دائمين أكثر، وإقفال أسهل لليوم.",
+      "More direct orders": "طلبات مباشرة أكثر",
+      "Bigger orders": "طلبات أكبر",
+      "More regulars": "زبائن دائمون أكثر",
+      "An easier close": "إقفال أسهل",
+      "Your own menu link sends orders straight to WhatsApp.": "رابط قائمتك الخاص يرسل الطلبات مباشرة إلى واتساب.",
+      "Every checkout suggests the add-on your customers usually pick.": "كل عملية دفع تقترح الإضافة التي يختارها زبائنك عادةً.",
+      "Stamp cards, feedback and posters bring customers back.": "بطاقات الأختام والتقييمات والملصقات تعيد زبائنك إليك.",
+      "Close the shift with a drawer that matches.": "أقفل الوردية والدرج مطابق.",
+      "Goes well with your order, at checkout": "«يناسب طلبك» عند الدفع",
+      "Sizes and add-ons": "الأحجام والإضافات",
+      "Offers and combo deals": "العروض والوجبات المجمّعة",
+      "Group orders for offices": "طلبات جماعية للمكاتب",
+      "Promo codes (Growth)": "أكواد الخصم (باقة النمو)",
+      "How the suggestion works": "كيف يعمل الاقتراح",
+      "Checkout that upsells like your best waiter.": "صفحة دفع تبيع الإضافات مثل أفضل نادل لديك.",
+      "Most ordered with it": "الأكثر طلباً معه",
+      "One suggestion, never pushy": "اقتراح واحد، بلا إلحاح",
+      "Customers see one add-on that fits what is already in their cart.": "يرى الزبون إضافة واحدة تناسب ما في سلته.",
+      "Learned from your own orders": "مستفاد من طلباتك أنت",
+      "WhatsOrder counts what your customers order together. No setup and no personal data.": "واتس أوردر يحسب ما يطلبه زبائنك معاً. بلا إعداد وبلا بيانات شخصية.",
+      "Sharper as you sell": "أدق كلما بعت أكثر",
+      "Every order you take makes the next suggestion more accurate.": "كل طلب تستقبله يجعل الاقتراح التالي أدق.",
+      "Get more orders": "احصل على طلبات أكثر",
+      "Direct WhatsApp orders": "طلبات واتساب مباشرة",
+      "Checkout upsell": "اقتراحات عند الدفع",
+      "Group orders and offers": "الطلبات الجماعية والعروض",
+      "WhatsApp posters": "ملصقات واتساب",
+      "Run your cafe": "أدر مقهاك",
+      "Order board and kitchen tickets": "لوحة الطلبات وتذاكر المطبخ",
+      "Shift cash-up": "إقفال صندوق الوردية",
+      "Commission calculator": "حاسبة العمولة",
+      "Company": "الشركة",
+      "Support": "الدعم",
+      "WhatsApp us": "راسلنا على واتساب",
+      "Menu": "القائمة",
       "Pause animation": "إيقاف الحركة مؤقتاً",
       "Play animation": "تشغيل الحركة",
       "What your customer sees": "ما يراه عميلك",
@@ -1209,6 +1435,42 @@ const landingScript = String.raw`// year
       "WhatsApp": "واتساب"
     };
     var ML = {
+      "With WhatsOrder you get more direct orders, more regulars and an easier close.": "WhatsOrder-ൽ കൂടുതൽ നേരിട്ടുള്ള ഓർഡറുകൾ, കൂടുതൽ സ്ഥിരം കസ്റ്റമർമാർ, എളുപ്പമുള്ള ക്ലോസിംഗ്.",
+      "More direct orders": "കൂടുതൽ നേരിട്ടുള്ള ഓർഡറുകൾ",
+      "Bigger orders": "വലിയ ഓർഡറുകൾ",
+      "More regulars": "കൂടുതൽ സ്ഥിരം കസ്റ്റമർമാർ",
+      "An easier close": "എളുപ്പമുള്ള ക്ലോസിംഗ്",
+      "Your own menu link sends orders straight to WhatsApp.": "നിങ്ങളുടെ സ്വന്തം മെനു ലിങ്ക് ഓർഡറുകൾ നേരെ വാട്ട്സ്ആപ്പിലേക്ക് എത്തിക്കുന്നു.",
+      "Every checkout suggests the add-on your customers usually pick.": "ഓരോ ചെക്ക്ഔട്ടിലും നിങ്ങളുടെ കസ്റ്റമർമാർ സാധാരണ എടുക്കുന്ന ആഡ്-ഓൺ നിർദേശിക്കുന്നു.",
+      "Stamp cards, feedback and posters bring customers back.": "സ്റ്റാമ്പ് കാർഡുകളും ഫീഡ്ബാക്കും പോസ്റ്ററുകളും കസ്റ്റമർമാരെ തിരികെ കൊണ്ടുവരുന്നു.",
+      "Close the shift with a drawer that matches.": "ഡ്രോയറിലെ കാശ് കൃത്യമായി ഷിഫ്റ്റ് ക്ലോസ് ചെയ്യൂ.",
+      "Goes well with your order, at checkout": "ചെക്ക്ഔട്ടിൽ 'നിങ്ങളുടെ ഓർഡറിനൊപ്പം നന്നായി ചേരുന്നത്'",
+      "Sizes and add-ons": "സൈസുകളും ആഡ്-ഓണുകളും",
+      "Offers and combo deals": "ഓഫറുകളും കോമ്പോ ഡീലുകളും",
+      "Group orders for offices": "ഓഫീസുകൾക്കായി ഗ്രൂപ്പ് ഓർഡറുകൾ",
+      "Promo codes (Growth)": "പ്രൊമോ കോഡുകൾ (ഗ്രോത്ത്)",
+      "How the suggestion works": "നിർദേശം എങ്ങനെ പ്രവർത്തിക്കുന്നു",
+      "Checkout that upsells like your best waiter.": "നിങ്ങളുടെ മികച്ച വെയിറ്ററെപ്പോലെ അധികം വിൽക്കുന്ന ചെക്ക്ഔട്ട്.",
+      "Most ordered with it": "ഇതിനൊപ്പം ഏറ്റവും കൂടുതൽ ഓർഡർ ചെയ്യുന്നത്",
+      "One suggestion, never pushy": "ഒരു നിർദേശം മാത്രം, നിർബന്ധമില്ല",
+      "Customers see one add-on that fits what is already in their cart.": "കാർട്ടിൽ ഉള്ളതിന് ചേരുന്ന ഒരു ആഡ്-ഓൺ മാത്രം കസ്റ്റമർ കാണുന്നു.",
+      "Learned from your own orders": "നിങ്ങളുടെ സ്വന്തം ഓർഡറുകളിൽ നിന്ന് പഠിച്ചത്",
+      "WhatsOrder counts what your customers order together. No setup and no personal data.": "നിങ്ങളുടെ കസ്റ്റമർമാർ ഒരുമിച്ച് ഓർഡർ ചെയ്യുന്നവ WhatsOrder എണ്ണുന്നു. സെറ്റപ്പ് വേണ്ട, വ്യക്തിഗത വിവരങ്ങളും വേണ്ട.",
+      "Sharper as you sell": "വിൽക്കുന്തോറും കൂടുതൽ കൃത്യം",
+      "Every order you take makes the next suggestion more accurate.": "നിങ്ങൾ എടുക്കുന്ന ഓരോ ഓർഡറും അടുത്ത നിർദേശം കൂടുതൽ കൃത്യമാക്കുന്നു.",
+      "Get more orders": "കൂടുതൽ ഓർഡറുകൾ നേടൂ",
+      "Direct WhatsApp orders": "നേരിട്ടുള്ള വാട്ട്സ്ആപ്പ് ഓർഡറുകൾ",
+      "Checkout upsell": "ചെക്ക്ഔട്ട് അപ്സെൽ",
+      "Group orders and offers": "ഗ്രൂപ്പ് ഓർഡറുകളും ഓഫറുകളും",
+      "WhatsApp posters": "വാട്ട്സ്ആപ്പ് പോസ്റ്ററുകൾ",
+      "Run your cafe": "നിങ്ങളുടെ കഫേ നടത്തൂ",
+      "Order board and kitchen tickets": "ഓർഡർ ബോർഡും കിച്ചൻ ടിക്കറ്റുകളും",
+      "Shift cash-up": "ഷിഫ്റ്റ് ക്യാഷ്-അപ്പ്",
+      "Commission calculator": "കമ്മീഷൻ കാൽക്കുലേറ്റർ",
+      "Company": "കമ്പനി",
+      "Support": "സഹായം",
+      "WhatsApp us": "വാട്ട്സ്ആപ്പിൽ ബന്ധപ്പെടൂ",
+      "Menu": "മെനു",
       "Pause animation": "ആനിമേഷൻ നിർത്തുക",
       "Play animation": "ആനിമേഷൻ പ്ലേ ചെയ്യുക",
       "What your customer sees": "നിങ്ങളുടെ കസ്റ്റമർ കാണുന്നത്",
@@ -1534,6 +1796,15 @@ const landingScript = String.raw`// year
       });
       if(focus) tab.focus();
     }
+    window.__woSelectTab = function(id){ var t = document.getElementById(id); if(t) select(t, false); };
+    sw.querySelectorAll('.sw-btn').forEach(function(b){
+      b.addEventListener('click', function(){
+        var cur = tabs.findIndex(function(t){ return t.getAttribute('aria-selected') === 'true'; });
+        var rtl = document.documentElement.dir === 'rtl';
+        var step = +b.getAttribute('data-step') * (rtl ? -1 : 1);
+        select(tabs[(cur + step + tabs.length) % tabs.length], false);
+      });
+    });
     tabs.forEach(function(t, i){
       t.addEventListener('click', function(){ select(t, false); });
       t.addEventListener('keydown', function(e){
@@ -1557,6 +1828,39 @@ const landingScript = String.raw`// year
       }, { threshold: 0.4 });
       seen.observe(sw);
     }
+  })();
+
+  // links that open a feature tab (menu, footer, cards)
+  document.querySelectorAll('a[data-tab]').forEach(function(a){
+    a.addEventListener('click', function(){ if(window.__woSelectTab) window.__woSelectTab(a.getAttribute('data-tab')); });
+  });
+
+  // upsell diagram: one sequence when it scrolls into view
+  (function(){
+    var pair = document.querySelector('.pairing');
+    if(!pair || !('IntersectionObserver' in window)) return;
+    var io = new IntersectionObserver(function(entries){
+      if(!entries[0].isIntersecting) return;
+      io.disconnect(); playSeq(pair);
+    }, { threshold: 0.5 });
+    io.observe(pair);
+  })();
+
+  // site menu for phones and tablets
+  (function(){
+    var btn = document.querySelector('.menu-btn');
+    var menu = document.getElementById('siteMenu');
+    if(!btn || !menu) return;
+    btn.hidden = false;
+    function set(open){
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      menu.hidden = !open;
+      document.body.classList.toggle('menu-open', open);
+    }
+    btn.addEventListener('click', function(){ set(menu.hidden); });
+    menu.addEventListener('click', function(e){ if(e.target.closest('a')) set(false); });
+    document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !menu.hidden){ set(false); btn.focus(); } });
+    window.addEventListener('resize', function(){ if(window.innerWidth > 1024 && !menu.hidden) set(false); });
   })();
 
   // sticky mobile bar: show once the hero buttons are off screen
