@@ -128,6 +128,8 @@ test("an event queued during a run is delivered without waiting for a timer", as
   const h = harness();
   let release;
   const gate = new Promise((resolve) => { release = resolve; });
+  let sending;
+  const sendingM1 = new Promise((resolve) => { sending = resolve; });
   const delivered = [];
   const outbox = createOutbox({
     dir: h.dir,
@@ -135,15 +137,37 @@ test("an event queued during a run is delivered without waiting for a timer", as
     now: () => 1_700_000_000_000,
     setTimer: () => 0,
     send: async (event) => {
-      if (event.id === "m1") await gate;
+      if (event.id === "m1") {
+        sending();
+        await gate;
+      }
       delivered.push(event.id);
       return "ok";
     }
   });
   const first = outbox.deliver({ id: "m1" });
-  await new Promise((resolve) => setImmediate(resolve));
+  // Queue m2 only once m1 is actually being sent, so this really tests an
+  // event arriving mid-run rather than racing the first write.
+  await sendingM1;
   const second = outbox.deliver({ id: "m2" });
   release();
   await Promise.all([first, second]);
   assert.deepEqual(delivered, ["m1", "m2"]);
+});
+
+test("events delivered at the same moment go out in the order they arrived", async () => {
+  const h = harness();
+  const delivered = [];
+  const outbox = createOutbox({
+    dir: h.dir,
+    logger: quiet,
+    setTimer: () => 0,
+    send: async (event) => {
+      delivered.push(event.id);
+      return "ok";
+    }
+  });
+  const ids = Array.from({ length: 40 }, (_, i) => `m${i}`);
+  await Promise.all(ids.map((id) => outbox.deliver({ id })));
+  assert.deepEqual(delivered, ids);
 });
