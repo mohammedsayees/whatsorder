@@ -166,13 +166,17 @@ export default async function AdminDashboardPage({
         />
       </div>
 
-      <div className="mt-6">
-        <OnboardingProgressCard
-          acceptingOrders={restaurant.accepting_orders !== false}
-          progress={onboarding}
-          restaurantSlug={restaurant.slug}
-        />
-      </div>
+      {/* Right after claiming, the "You're live" card already offers the test
+          order and sharing; the launch checklist takes over on later visits. */}
+      {query.welcome ? null : (
+        <div className="mt-6">
+          <OnboardingProgressCard
+            acceptingOrders={restaurant.accepting_orders !== false}
+            progress={onboarding}
+            restaurantSlug={restaurant.slug}
+          />
+        </div>
+      )}
 
       <div className="mt-6">
         <AnalyticsCards
