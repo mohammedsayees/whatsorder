@@ -20,6 +20,7 @@ import { canViewBilling } from "@/lib/owner-billing";
 import { requireRestaurantAdmin } from "@/lib/super-admin-auth";
 import { getOnboardingProgress } from "@/lib/onboarding-progress";
 import { recordOnboardingEvent } from "@/lib/onboarding-events";
+import { getStoreShareAssets } from "@/lib/store-share-assets";
 
 function parseRange(value: string | undefined): DashboardTrendRange {
   return value === "30d" || value === "mtd" ? value : "7d";
@@ -49,11 +50,13 @@ export default async function AdminDashboardPage({
   const range = parseRange(query.range);
   const metric = parseMetric(query.metric);
 
-  const [{ analytics, trend, dailySummary, commission }, onboarding, integration] = await Promise.all([
+  const [{ analytics, trend, dailySummary, commission }, onboarding, integration, , welcomeShare] = await Promise.all([
     getAdminDashboardSnapshot(restaurant, range),
     getOnboardingProgress(restaurant.id),
     getWhatsAppIntegration(restaurant.id),
-    recordOnboardingEvent(restaurant.id, "dashboard_opened", "admin_dashboard")
+    recordOnboardingEvent(restaurant.id, "dashboard_opened", "admin_dashboard"),
+    // Just claimed: the link, QR and share buttons all on the welcome card.
+    query.welcome ? getStoreShareAssets(restaurant.slug) : null
   ]);
 
   return (
@@ -83,16 +86,32 @@ export default async function AdminDashboardPage({
       {query.signed_in === "whatsapp" ? <AddToHomeScreenTip /> : null}
       {query.welcome ? (
         <section className="mt-5 rounded-lg border border-emerald-200 bg-emerald-50 px-5 py-4 text-emerald-900">
-          <h2 className="text-lg font-black">You&apos;re live. Welcome to WhatsOrder.</h2>
-          <p className="mt-1 text-sm">
-            Your menu is ready at{" "}
-            <Link className="font-bold underline" href={`/r/${restaurant.slug}`}>
-              /r/{restaurant.slug}
-            </Link>
-            . Start with one test order; delivery, detailed hours and the rest can wait.
-          </p>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h2 className="text-lg font-black">You&apos;re live. Welcome to WhatsOrder.</h2>
+              <p className="mt-1 text-sm">
+                Your menu is ready at{" "}
+                <Link className="font-bold underline" href={`/r/${restaurant.slug}`}>
+                  /r/{restaurant.slug}
+                </Link>
+                . Place one test order, then share it with customers. Delivery and detailed hours
+                can wait.
+              </p>
+            </div>
+            {welcomeShare ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                alt={`QR code for ${restaurant.name}'s menu`}
+                className="h-28 w-28 shrink-0 rounded-lg border border-emerald-200 bg-white p-1.5"
+                height={112}
+                src={welcomeShare.qrDataUrl}
+                width={112}
+              />
+            ) : null}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
           <Link
-            className="mt-3 inline-flex items-center gap-2 rounded-full bg-leaf px-4 py-2 text-sm font-bold text-white"
+            className="inline-flex items-center gap-2 rounded-full bg-leaf px-4 py-2 text-sm font-bold text-white"
             href={`/r/${restaurant.slug}?onboarding=test-order`}
             rel="noopener"
             target="_blank"
@@ -100,6 +119,25 @@ export default async function AdminDashboardPage({
             Place my test order
             <ArrowRight size={16} />
           </Link>
+          {welcomeShare ? (
+            <a
+              className="inline-flex items-center gap-2 rounded-full border border-emerald-300 bg-white px-4 py-2 text-sm font-bold text-emerald-900"
+              href={`https://wa.me/?text=${encodeURIComponent(
+                `Order from ${restaurant.name} on WhatsApp: ${welcomeShare.whatsappShareUrl}`
+              )}`}
+              rel="noopener"
+              target="_blank"
+            >
+              Share on WhatsApp
+            </a>
+          ) : null}
+          <Link
+            className="inline-flex items-center gap-2 rounded-full border border-emerald-300 bg-white px-4 py-2 text-sm font-bold text-emerald-900"
+            href="/admin/share"
+          >
+            Download QR and posters
+          </Link>
+          </div>
           {query.settings === "0" ? (
             <p className="mt-3 text-sm text-amber-900">
               Your initial order settings didn&apos;t save. Review them in{" "}

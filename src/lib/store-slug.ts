@@ -77,3 +77,12 @@ export function suggestStoreSlug(restaurantName: string, currentSlug = ""): stri
 
   return "";
 }
+
+// Alternatives offered when a store link is taken: "<slug>-2" … "<slug>-9",
+// trimmed so each stays within the length limit and valid.
+export function storeSlugAlternatives(slug: string): string[] {
+  const stem = slug.slice(0, STORE_SLUG_MAX_LENGTH - 3).replace(/-+$/, "");
+  return Array.from({ length: 8 }, (_, i) => `${stem}-${i + 2}`).filter(
+    (candidate) => !storeSlugError(candidate)
+  );
+}

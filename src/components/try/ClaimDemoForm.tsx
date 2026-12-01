@@ -1,9 +1,13 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 
-import { claimDemoRestaurantAction, type ClaimFormState } from "@/app/try/claim/actions";
+import {
+  checkClaimSlugAction,
+  claimDemoRestaurantAction,
+  type ClaimFormState
+} from "@/app/try/claim/actions";
 import { normalizeStoreSlug, storeSlugError } from "@/lib/store-slug";
 
 const inputClass =
@@ -24,12 +28,15 @@ const nextSteps = [
 
 export default function ClaimDemoForm({
   suggestedSlug,
+  ownerPhone = "",
   countryName,
   currencyCode,
   phonePlaceholder,
   origin
 }: {
   suggestedSlug: string;
+  /** WhatsApp number given while building the demo; prefilled so it isn't typed twice. */
+  ownerPhone?: string;
   countryName: string;
   currencyCode: string;
   phonePlaceholder: string;
@@ -37,12 +44,40 @@ export default function ClaimDemoForm({
 }) {
   const [state, formAction, pending] = useActionState<ClaimFormState, FormData>(
     claimDemoRestaurantAction,
-    { error: null, values: { ...initialValues, slug: suggestedSlug } }
+    { error: null, values: { ...initialValues, whatsapp_number: ownerPhone, slug: suggestedSlug } }
   );
   const values = state.values;
   const [slug, setSlug] = useState(values.slug ?? suggestedSlug);
   const normalizedSlug = normalizeStoreSlug(slug);
   const slugHint = storeSlugError(normalizedSlug);
+  // Live "is this link free?" check, so a taken link is caught while typing
+  // with a one-tap alternative, not after submitting the whole form.
+  const [taken, setTaken] = useState<{ slug: string; suggestion: string | null } | null>(null);
+  const [checkedSlug, setCheckedSlug] = useState<string | null>(null);
+  useEffect(() => {
+    if (slugHint) {
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await checkClaimSlugAction(normalizedSlug);
+        if (cancelled || !result) {
+          return;
+        }
+        setCheckedSlug(normalizedSlug);
+        setTaken(result.status === "taken" ? { slug: result.slug, suggestion: result.suggestion } : null);
+      } catch {
+        // The claim action re-checks on submit; a failed live check just stays quiet.
+      }
+    }, 400);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [normalizedSlug, slugHint]);
+  const slugTaken = !slugHint && taken?.slug === normalizedSlug;
+  const slugAvailable = !slugHint && !slugTaken && checkedSlug === normalizedSlug;
 
   return (
     <form action={formAction} className="mt-7 space-y-5">
@@ -115,9 +150,31 @@ export default function ClaimDemoForm({
             className="min-w-0 flex-1 px-3 py-3 outline-none"
           />
         </div>
-        <p className={`mt-2 text-xs ${slugHint ? "text-rose-600" : "text-slate-500"}`}>
-          {slugHint ?? `${origin}/r/${normalizedSlug}`}
-        </p>
+        {slugTaken ? (
+          <p className="mt-2 text-xs text-rose-600" role="status">
+            That link is taken.{" "}
+            {taken?.suggestion ? (
+              <button
+                className="font-bold text-emerald-800 underline"
+                onClick={() => setSlug(taken.suggestion ?? normalizedSlug)}
+                type="button"
+              >
+                Use /r/{taken.suggestion}
+              </button>
+            ) : (
+              "Try adding your area, like -deira."
+            )}
+          </p>
+        ) : (
+          <p className={`mt-2 text-xs ${slugHint ? "text-rose-600" : "text-slate-500"}`} role="status">
+            {slugHint ?? (
+              <>
+                {origin}/r/{normalizedSlug}
+                {slugAvailable ? <span className="ml-1 font-bold text-emerald-700">✓ Available</span> : null}
+              </>
+            )}
+          </p>
+        )}
 
         <label className="mt-5 flex items-start gap-3 rounded-xl border border-slate-200 p-4 text-sm text-slate-700">
           <input
@@ -144,7 +201,7 @@ export default function ClaimDemoForm({
 
         <button
           type="submit"
-          disabled={pending || Boolean(slugHint)}
+          disabled={pending || Boolean(slugHint) || slugTaken}
           className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-emerald-600 px-6 py-3.5 font-semibold text-white shadow hover:bg-emerald-500 disabled:opacity-60"
         >
           {pending ? <Loader2 className="animate-spin" size={18} /> : null}

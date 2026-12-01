@@ -3,7 +3,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 
 import ClaimDemoForm from "@/components/try/ClaimDemoForm";
-import { getClaimableDemo } from "@/app/try/claim/claimable-demo";
+import { checkStoreSlug, getClaimableDemo } from "@/app/try/claim/claimable-demo";
 import { getCountryProfile } from "@/lib/localization";
 import { suggestStoreSlug } from "@/lib/store-slug";
 import { recordOnboardingEvent } from "@/lib/onboarding-events";
@@ -75,8 +75,16 @@ export default async function ClaimDemoRestaurantPage({
   }
 
   const demo = await getClaimableDemo();
+  // Start from a link that is actually free, so most owners never touch it.
+  let suggestedSlug = "";
   if (demo) {
-    await recordOnboardingEvent(demo.id, "claim_viewed", "claim_page");
+    const base = suggestStoreSlug(demo.name, demo.slug);
+    const [check] = await Promise.all([
+      base ? checkStoreSlug(base, demo.id) : null,
+      recordOnboardingEvent(demo.id, "claim_viewed", "claim_page")
+    ]);
+    suggestedSlug =
+      check?.status === "available" ? check.slug : check?.status === "taken" ? check.suggestion ?? base : base;
   }
 
   return (
@@ -96,7 +104,8 @@ export default async function ClaimDemoRestaurantPage({
               straight away. Takes about two minutes, no card needed.
             </p>
             <ClaimDemoForm
-              suggestedSlug={suggestStoreSlug(demo.name, demo.slug)}
+              suggestedSlug={suggestedSlug}
+              ownerPhone={demo.ownerPhone ?? ""}
               countryName={getCountryProfile(demo.countryCode).countryName}
               currencyCode={getCountryProfile(demo.countryCode).currencyCode}
               phonePlaceholder={demo.countryCode === "IN" ? "91 98765 43210" : "971 55 123 4567"}

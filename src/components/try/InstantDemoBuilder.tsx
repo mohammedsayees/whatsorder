@@ -303,8 +303,9 @@ export default function InstantDemoBuilder({
           Your demo store is live with {result.itemCount} items
         </h2>
         <p className="mt-2 text-sm text-emerald-900/80">
-          Open it on your phone and place a test order. This demo stays live for 7 days. Claim
-          it to keep your menu and start your 14-day free trial.
+          Open it and place a test order. This demo stays live for 7 days. Claim it to keep your
+          menu and start your 14-day free trial. Claim from this phone or computer: it&apos;s where
+          your demo is saved.
         </p>
         <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-center">
           <a
