@@ -30,7 +30,11 @@ export const CUSTOMER_BUDGETS_KB = {
   "/r/[restaurantSlug]/checkout/page": 136,
   "/r/[restaurantSlug]/account/page": 133,
   "/r/[restaurantSlug]/thank-you/page": 122,
-  "/r/[restaurantSlug]/stamp/page": 117
+  "/r/[restaurantSlug]/stamp/page": 117,
+  // WhatsOrder Eats area directory (Dec 2026), measured 108.5 / 113.2: list
+  // pages, never heavier than the lightest storefront page (stamp, 117).
+  "/eats/page": 111,
+  "/eats/[area]/page": 116
 };
 
 /** Layout entries that wrap an app-router page entry, outermost first. */
