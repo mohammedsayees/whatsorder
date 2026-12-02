@@ -13,7 +13,7 @@ export function isEatsListingStatus(value: unknown): value is EatsListingStatus 
 // ── eligibility ───────────────────────────────────────────────────────────────
 
 export const EATS_MIN_MENU_ITEMS = 8;
-export const EATS_MIN_PHOTO_SHARE = 0.5;
+export const EATS_MIN_PHOTO_SHARE = 0.25;
 export const EATS_MIN_RADIUS_KM = 1;
 export const EATS_MAX_RADIUS_KM = 15;
 
@@ -133,7 +133,7 @@ export function evaluateEatsEligibility(input: EatsEligibilityInput): EatsCheck[
       id: "menu",
       passed:
         input.availableMenuItems >= EATS_MIN_MENU_ITEMS && photoShare >= EATS_MIN_PHOTO_SHARE,
-      label: `At least ${EATS_MIN_MENU_ITEMS} items, half with photos`,
+      label: `At least ${EATS_MIN_MENU_ITEMS} items, ${Math.round(EATS_MIN_PHOTO_SHARE * 100)}% with photos`,
       fix: `You have ${input.availableMenuItems} available items, ${input.availableMenuItemsWithPhoto} with photos.`,
       href: "/admin/menu"
     },

@@ -61,13 +61,18 @@ describe("evaluateEatsEligibility", () => {
     [{ deliveryRadiusKm: 20 }, "radius"],
     [{ openingHoursEnabled: false }, "hours"],
     [{ availableMenuItems: 7, availableMenuItemsWithPhoto: 7 }, "menu"],
-    [{ availableMenuItems: 10, availableMenuItemsWithPhoto: 4 }, "menu"],
+    [{ availableMenuItems: 10, availableMenuItemsWithPhoto: 2 }, "menu"],
     [{ coverImageUrl: " " }, "branding"],
     [{ activeRiders: 0 }, "riders"],
     [{ areaDistanceKm: null }, "area"],
     [{ areaDistanceKm: 5.1 }, "area"]
   ] as const)("fails %o on %s", (input, id) => {
     expect(failedIds(input)).toContain(id);
+  });
+
+  it("passes a menu with a quarter of its items photographed", () => {
+    expect(failedIds({ availableMenuItems: 193, availableMenuItemsWithPhoto: 49 })).not.toContain("menu");
+    expect(failedIds({ availableMenuItems: 193, availableMenuItemsWithPhoto: 48 })).toContain("menu");
   });
 
   it("names how many items and photos the menu has", () => {
