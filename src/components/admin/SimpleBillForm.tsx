@@ -242,7 +242,7 @@ export function SimpleBillForm({
         {sameAmountAtTill ? (
           <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
             <p className="font-bold">Cash of this amount was already taken from the till without a bill. Is this the same payment?</p>
-            <p className="mt-1">If yes, choose a different option here and match the bill on the “Till payments” page.</p>
+            <p className="mt-1">If yes, choose a different option here and match the bill on the “Paid-outs” page.</p>
             <label className="mt-2 flex items-start gap-2 font-bold">
               <input className="mt-0.5 h-5 w-5" name="confirm_new_paid_out" required type="checkbox" />
               No – this is a separate payment

@@ -19,7 +19,7 @@ import {
   getFinanceSetupStatus
 } from "@/lib/finance-data";
 import { getFinanceDocuments } from "@/lib/finance-document-data";
-import { getUnbilledPaidOuts, paidOutLinkingAvailable } from "@/lib/finance-paid-out-data";
+import { countUnbilledPaidOuts, paidOutLinkingAvailable } from "@/lib/finance-paid-out-data";
 import { requireRestaurantAdmin } from "@/lib/super-admin-auth";
 import { SimpleFinanceHome } from "@/components/admin/SimpleFinanceHome";
 import { setFinanceModeAction } from "@/app/admin/finance/mode/actions";
@@ -70,8 +70,7 @@ export default async function AdminFinancePage({
       access.view ? getFinanceExpenses(session.restaurantId) : Promise.resolve([]),
       access.approve
         ? paidOutLinkingAvailable(session)
-          .then((available) => available ? getUnbilledPaidOuts(session.restaurantId, 500) : null)
-          .then((rows) => rows?.length ?? null)
+          .then((available) => available ? countUnbilledPaidOuts(session.restaurantId) : null)
           .catch(() => null)
         : Promise.resolve(null),
       access.manage_recurring || access.manage_costing
@@ -112,8 +111,7 @@ export default async function AdminFinancePage({
     getFinanceDocuments(session.restaurantId),
     access.approve
       ? paidOutLinkingAvailable(session)
-        .then((available) => available ? getUnbilledPaidOuts(session.restaurantId, 500) : null)
-        .then((rows) => rows?.length ?? null)
+        .then((available) => available ? countUnbilledPaidOuts(session.restaurantId) : null)
         .catch(() => null)
       : Promise.resolve(null)
   ]);
@@ -147,7 +145,7 @@ export default async function AdminFinancePage({
           {access.manage_costing ? <Link className="focus-ring inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-3 text-sm font-black" href="/admin/finance/ingredients"><Wheat size={17} /> Ingredients</Link> : null}
           {access.manage_costing ? <Link className="focus-ring inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-3 text-sm font-black" href="/admin/finance/recipes"><CookingPot size={17} /> Recipes</Link> : null}
           {access.view_reports ? <Link className="focus-ring inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-3 text-sm font-black" href="/admin/finance/overview"><ChartNoAxesCombined size={17} /> Insights</Link> : null}
-          {unbilledPaidOutCount !== null ? <Link className="focus-ring inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-3 text-sm font-black" href="/admin/finance/paid-outs"><Banknote size={17} /> Cash paid-outs{unbilledPaidOutCount > 0 ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-black text-amber-800">{unbilledPaidOutCount >= 500 ? "500+" : unbilledPaidOutCount} without a bill</span> : null}</Link> : null}
+          {unbilledPaidOutCount !== null ? <Link className="focus-ring inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-3 text-sm font-black" href="/admin/finance/paid-outs"><Banknote size={17} /> Paid-outs{unbilledPaidOutCount > 0 ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-black text-amber-800">{unbilledPaidOutCount >= 500 ? "500+" : unbilledPaidOutCount} without a bill</span> : null}</Link> : null}
           {access.create ? <Link className="focus-ring inline-flex items-center gap-2 rounded-lg bg-leaf px-4 py-3 text-sm font-black text-white" href="/admin/finance/new"><Plus size={17} /> Add expense</Link> : null}
         </div>
       </div>

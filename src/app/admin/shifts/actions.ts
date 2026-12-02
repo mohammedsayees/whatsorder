@@ -400,6 +400,7 @@ export async function voidShiftCardPaidOutAction(
   });
   if (error) return { error: friendlyShiftError(error.message) };
   refreshShiftViews();
+  revalidatePath("/admin/finance/paid-outs");
   return { success: "Card paid-out voided. Its audit record was retained." };
 }
 

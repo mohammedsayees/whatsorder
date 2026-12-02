@@ -109,6 +109,13 @@ export default async function AdminShiftsPage({
       currentShift.paidOuts.filter((paidOut) => !paidOut.voided_at).map((paidOut) => paidOut.id)
     ).catch(() => null)
     : null;
+  const cardPaidOutBillStatuses = currentShift
+    ? await getPaidOutBillStatuses(
+      session,
+      currentShift.cardPaidOuts.filter((paidOut) => !paidOut.voided_at).map((paidOut) => paidOut.id),
+      "card"
+    ).catch(() => null)
+    : null;
 
   const previousShifts = previousPage.shifts;
   const filtered = Boolean(previousPage.from || previousPage.to);
@@ -506,9 +513,16 @@ export default async function AdminShiftsPage({
                             <p className="mt-1 text-xs font-bold text-stone-600">
                               Voided{paidOut.void_reason ? `: ${paidOut.void_reason}` : ""}
                             </p>
-                          ) : currentShift.canManage ? (
-                            <VoidPaidOutForm kind="card" paidOutId={paidOut.id} shiftId={currentShift.shift.id} />
-                          ) : null}
+                          ) : (
+                            <>
+                              {cardPaidOutBillStatuses ? (
+                                <PaidOutBillBadge status={cardPaidOutBillStatuses.get(paidOut.id) ?? "none"} />
+                              ) : null}
+                              {currentShift.canManage ? (
+                                <VoidPaidOutForm kind="card" paidOutId={paidOut.id} shiftId={currentShift.shift.id} />
+                              ) : null}
+                            </>
+                          )}
                         </div>
                         <p className={`shrink-0 font-black ${voided ? "text-stone-500 line-through" : "text-stone-800"}`}>
                           {money(Number(paidOut.amount))}
