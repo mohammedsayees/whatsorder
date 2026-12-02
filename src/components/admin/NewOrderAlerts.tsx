@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
-import { Bell, BellRing, CarFront, Radio, Volume2, VolumeX } from "lucide-react";
+import { Bell, BellRing, CarFront, Volume2, VolumeX } from "lucide-react";
 import { waitingLabel, type WaitingArrival } from "@/lib/car-arrival";
 import { getRealtimeAccessTokenAction } from "@/app/admin/alerts/actions";
 import type { NewOrderAlertState } from "@/lib/data";
@@ -699,7 +699,7 @@ export function NewOrderAlertsProvider({
     setSoundEnabled(true);
     setStorageBoolean(soundStorageKey, true);
     const played = await playAlertSound();
-    showToast(played ? "Sound alerts enabled" : "Click Sound Alerts again to allow audio");
+    showToast(played ? "Sound alerts enabled" : "Tap the speaker again to allow audio");
   };
 
   const disableSound = () => {
@@ -725,46 +725,74 @@ export function NewOrderAlertsProvider({
 
   return (
     <NewOrderAlertsContext.Provider value={contextValue}>
-      <div className={`sticky top-0 z-20 border-b border-stone-200 bg-white/95 px-3 backdrop-blur print:hidden ${compact ? "py-2" : "py-3 sm:px-6 lg:px-8"}`}>
-        <div className={`mx-auto flex flex-wrap items-center gap-2 sm:gap-3 ${compact ? "max-w-none" : "max-w-7xl"}`}>
-          <span className="inline-flex items-center gap-2 rounded-full bg-mint px-3 py-2 text-sm font-black text-leaf">
+      <div className={`sticky top-0 z-20 border-b border-stone-200 bg-white/95 px-3 py-2 backdrop-blur print:hidden ${compact ? "" : "sm:px-6 lg:px-8"}`}>
+        <div className={`mx-auto flex flex-wrap items-center gap-2 ${compact ? "max-w-none" : "max-w-7xl"}`}>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-black ${
+              newOrderCount > 0 ? "bg-leaf text-white" : "bg-mint text-leaf"
+            }`}
+            title="New orders waiting to be accepted"
+          >
             <BellRing size={16} />
-            New Orders: {newOrderCount}
+            <span className="sr-only sm:not-sr-only">New orders:</span>
+            {newOrderCount}
           </span>
           <button
+            aria-label={soundEnabled && !soundBlocked ? "Sound alerts on — turn off" : "Turn on sound alerts"}
             aria-pressed={soundEnabled && !soundBlocked}
-            className={`focus-ring inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-black transition ${
+            className={`focus-ring inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-black transition ${
               soundEnabled && !soundBlocked
                 ? "bg-leaf text-white"
-                : "border border-stone-300 bg-white text-stone-700 hover:border-leaf hover:text-leaf"
+                : soundBlocked
+                  ? "border border-amber-300 bg-amber-50 text-amber-800"
+                  : "border border-stone-200 bg-white text-stone-600 hover:border-leaf hover:text-leaf"
             }`}
             onClick={soundEnabled && !soundBlocked ? disableSound : enableSound}
+            title={soundEnabled && !soundBlocked ? "Sound alerts are on" : "Sound alerts are off"}
             type="button"
           >
             {soundEnabled && !soundBlocked ? <Volume2 size={16} /> : <VolumeX size={16} />}
-            {soundEnabled && !soundBlocked ? "Sound Alerts: ON" : "Enable Sound Alerts"}
+            <span className="hidden sm:inline">
+              {soundEnabled && !soundBlocked ? "Sound on" : "Sound off"}
+            </span>
           </button>
-          <label className={`${compact ? "hidden xl:inline-flex" : "inline-flex"} cursor-pointer items-center gap-2 rounded-full border border-stone-200 px-3 py-2 text-xs font-bold text-stone-600`}>
-            <input
-              checked={repeatEnabled}
-              className="accent-leaf"
-              disabled={!soundEnabled}
-              onChange={(event) => changeRepeatSetting(event.target.checked)}
-              type="checkbox"
-            />
-            Repeat until accepted
-          </label>
+          {/* Only meaningful once sound is on, so it stays out of the way until then. */}
+          {soundEnabled && !soundBlocked ? (
+            <label
+              className={`${compact ? "hidden xl:inline-flex" : "inline-flex"} cursor-pointer items-center gap-1.5 rounded-full border border-stone-200 px-3 py-1.5 text-xs font-bold text-stone-600`}
+              title="Keep ringing until every new order is accepted"
+            >
+              <input
+                checked={repeatEnabled}
+                className="accent-leaf"
+                onChange={(event) => changeRepeatSetting(event.target.checked)}
+                type="checkbox"
+              />
+              <span className="sm:hidden">Repeat</span>
+              <span className="hidden sm:inline">Repeat until accepted</span>
+            </label>
+          ) : null}
           <span
             className={`ml-auto inline-flex items-center gap-1.5 text-xs font-bold ${
               connectionState === "live" ? "text-leaf" : "text-stone-500"
             }`}
-            title={`Order alerts are ${connectionState}`}
+            title={`Order alerts are ${connectionState}${
+              lastSyncedAt ? ` · last checked ${lastSyncedAt.toLocaleTimeString()}` : ""
+            }`}
           >
-            <Radio size={14} />
+            <span
+              className={`h-2 w-2 rounded-full ${
+                connectionState === "live"
+                  ? "bg-leaf"
+                  : connectionState === "offline"
+                    ? "bg-amber-500"
+                    : "bg-stone-400"
+              }`}
+            />
             {connectionState === "live" ? "Live" : connectionState === "offline" ? "Offline" : "Connecting"}
           </span>
           <span
-            className={`${compact ? "hidden 2xl:inline" : ""} text-xs font-semibold text-stone-500`}
+            className={`${compact ? "hidden 2xl:inline" : "hidden lg:inline"} text-xs font-semibold text-stone-500`}
             title="The dashboard periodically checks Supabase for orders missed by Realtime."
           >
             {lastSyncedAt
@@ -802,12 +830,12 @@ export function NewOrderAlertsProvider({
           ) : null}
           {connectionState === "offline" ? (
             <p className="w-full text-xs font-bold text-amber-700">
-              Live connection is unavailable. Orders are still checked every 15 seconds.
+              Live updates offline — still checking for orders every 15 seconds.
             </p>
           ) : null}
           {soundBlocked ? (
             <p className="w-full text-xs font-bold text-amber-700">
-              Your browser blocked audio. Click “Enable Sound Alerts” to allow it.
+              Your browser blocked audio. Tap the speaker button to allow it.
             </p>
           ) : null}
         </div>

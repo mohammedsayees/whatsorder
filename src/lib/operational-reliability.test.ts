@@ -273,7 +273,8 @@ describe("restaurant operational reliability boundaries", () => {
 
     expect(page).toContain('placeholder="Order #, customer or phone"');
     expect(page).toContain('{ label: "Preparing", value: "preparing" }');
-    expect(page).toContain("ordersPage.statusCounts[tab.value]");
+    // Only the live queue shows a count; lifetime completed/cancelled totals are noise.
+    expect(page).toContain("ordersPage.statusCounts.active");
     expect(page).toContain('{ label: "Active", value: "active" }');
     expect(page).toContain('name="fulfilment"');
     expect(page).toContain('name="sort"');

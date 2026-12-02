@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { AlertTriangle, WalletCards } from "lucide-react";
+import { AlertTriangle, ChevronRight, WalletCards } from "lucide-react";
 import { formatCurrency } from "@/lib/currency";
 import type { CurrentShiftView } from "@/lib/shift-data";
 import type { Restaurant } from "@/lib/types";
 
+// One tappable strip: the whole row opens the shifts page.
 export function CurrentShiftBanner({
   currentShift,
   restaurant
@@ -13,51 +14,44 @@ export function CurrentShiftBanner({
 }) {
   if (!currentShift) {
     return (
-      <div className="mt-5 flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-900 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
-          <AlertTriangle className="mt-0.5 shrink-0" size={20} />
-          <div>
-            <p className="font-black">No shift is open</p>
-            <p className="text-sm">
-              Completed orders will remain unassigned until a shift is opened.
-            </p>
-          </div>
-        </div>
-        <Link
-          className="focus-ring rounded-lg bg-amber-900 px-4 py-2 text-center text-sm font-black text-white"
-          href="/admin/shifts"
-        >
-          Open shift
-        </Link>
-      </div>
+      <Link
+        className="focus-ring mt-3 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 hover:bg-amber-100"
+        href="/admin/shifts"
+        title="Completed orders stay unassigned until a shift is opened."
+      >
+        <AlertTriangle className="shrink-0" size={18} />
+        <span className="min-w-0 flex-1 truncate">
+          <span className="font-black">No shift open</span>
+          <span className="hidden sm:inline"> · completed orders stay unassigned</span>
+        </span>
+        <span className="shrink-0 font-black">Open shift</span>
+        <ChevronRight className="shrink-0" size={18} />
+      </Link>
     );
   }
 
   return (
-    <div className="mt-5 flex flex-col gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-emerald-950 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-start gap-3">
-        <WalletCards className="mt-0.5 shrink-0" size={20} />
-        <div>
-          <p className="font-black">Current shift: {currentShift.shift.shift_name}</p>
-          <p className="text-sm">
-            {currentShift.summary.completed_order_count} completed
-            {currentShift.cashBlind ? null : (
-              <>
-                {" "}· Expected cash{" "}
-                <span className="font-black">
-                  {formatCurrency(currentShift.summary.expected_cash_amount, restaurant)}
-                </span>
-              </>
-            )}
-          </p>
-        </div>
-      </div>
-      <Link
-        className="focus-ring rounded-lg border border-emerald-700 px-4 py-2 text-center text-sm font-black text-emerald-800"
-        href="/admin/shifts"
-      >
-        View shift
-      </Link>
-    </div>
+    <Link
+      aria-label={`Current shift: ${currentShift.shift.shift_name}. View shift`}
+      className="focus-ring mt-3 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-950 hover:bg-emerald-100"
+      href="/admin/shifts"
+    >
+      <WalletCards className="shrink-0 text-emerald-700" size={18} />
+      <span className="min-w-0 flex-1 truncate">
+        <span className="font-black">{currentShift.shift.shift_name}</span>
+        {" · "}
+        {currentShift.summary.completed_order_count} done
+        {currentShift.cashBlind ? null : (
+          <>
+            {" · "}
+            <span className="font-black">
+              {formatCurrency(currentShift.summary.expected_cash_amount, restaurant)}
+            </span>
+            <span className="hidden sm:inline"> expected cash</span>
+          </>
+        )}
+      </span>
+      <ChevronRight className="shrink-0 text-emerald-700" size={18} />
+    </Link>
   );
 }
