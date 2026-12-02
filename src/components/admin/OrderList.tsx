@@ -154,7 +154,7 @@ export function OrderList({
                       ? `Table ${order.table_number}`
                       : order.delivery_area || order.customer_phone}
                   </span>
-                  <span className="text-xs font-semibold text-stone-400">
+                  <span className="text-xs font-semibold text-stone-500">
                     {formatRestaurantShortDateTime(order.created_at, restaurant)}
                   </span>
                 </div>
@@ -166,10 +166,10 @@ export function OrderList({
                     </span>
                   ))}
                   {order.items.length > 3 ? (
-                    <span className="text-stone-400">+{order.items.length - 3} more</span>
+                    <span className="text-stone-500">+{order.items.length - 3} more</span>
                   ) : null}
                 </div>
-                <p className="mt-1 text-xs font-semibold text-stone-400">
+                <p className="mt-1 text-xs font-semibold text-stone-500">
                   {itemCount} item{itemCount === 1 ? "" : "s"}
                   {isRepeatCustomer ? " · Repeat customer" : " · New customer"}
                 </p>
@@ -245,7 +245,7 @@ export function OrderList({
               </summary>
               <div className="grid gap-4 border-t border-stone-100 bg-white p-4 lg:grid-cols-3">
                 <div>
-                  <p className="text-xs font-black uppercase tracking-wide text-stone-400">Items</p>
+                  <p className="text-xs font-black uppercase tracking-wide text-stone-500">Items</p>
                   <div className="mt-2 space-y-1 text-sm">
                     {order.items.map((item, index) => (
                       <div key={`${order.id}-${index}-${item.item_id}`}>
@@ -260,7 +260,7 @@ export function OrderList({
                 </div>
 
                 <div className="text-sm text-stone-600">
-                  <p className="text-xs font-black uppercase tracking-wide text-stone-400">Customer</p>
+                  <p className="text-xs font-black uppercase tracking-wide text-stone-500">Customer</p>
                   <p className="mt-2"><strong className="text-stone-800">Phone:</strong> {order.customer_phone}</p>
                   {fulfilmentType === "delivery" ? (
                     <div className="mt-2 rounded-lg border border-stone-200 bg-stone-50 p-3">
@@ -291,7 +291,7 @@ export function OrderList({
                   ) : null}
                 </div>
                 <div>
-                  <p className="text-xs font-black uppercase tracking-wide text-stone-400">Actions</p>
+                  <p className="text-xs font-black uppercase tracking-wide text-stone-500">Actions</p>
                   {canAddItems ? (
                     <Link
                       className="focus-ring mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-leaf px-4 py-2 text-sm font-black text-leaf hover:bg-mint"

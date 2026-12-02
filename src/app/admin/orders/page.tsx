@@ -247,7 +247,7 @@ export default async function AdminOrdersPage({
               <span className="sr-only">Search orders</span>
               <Search
                 aria-hidden="true"
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-500"
                 size={17}
               />
               <input

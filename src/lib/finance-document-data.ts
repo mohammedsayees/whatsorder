@@ -18,17 +18,33 @@ export type FinanceDocumentReview = FinanceDocument & {
 const STALE_LEASE_MS = 10 * 60 * 1000;
 const UNCLAIMED_GRACE_MS = 2 * 60 * 1000;
 
+// Bills that still need someone (reading, to check, or unreadable) are never
+// pushed out by newer reviewed ones; reviewed history is kept short.
+export const FINANCE_PENDING_DOCUMENT_LIMIT = 200;
+export const FINANCE_REVIEWED_DOCUMENT_LIMIT = 20;
+const financeDocumentColumns =
+  "id,restaurant_id,storage_path,original_name,mime_type,byte_size,page_count,file_hash,status,duplicate_of_document_id,confidence,extracted_json,extraction_warnings,error_code,retention_until,created_at";
+
 export async function getFinanceDocuments(restaurantId: string) {
   const admin = getSupabaseAdmin();
   if (!admin) return [];
-  const { data } = await admin
-    .from("finance_documents")
-    .select("id,restaurant_id,storage_path,original_name,mime_type,byte_size,page_count,file_hash,status,duplicate_of_document_id,confidence,extracted_json,extraction_warnings,error_code,retention_until,created_at")
-    .eq("restaurant_id", restaurantId)
-    .neq("status", "deleted")
-    .order("created_at", { ascending: false })
-    .limit(100);
-  return (data ?? []) as unknown as FinanceDocument[];
+  const [{ data: pending }, { data: reviewed }] = await Promise.all([
+    admin
+      .from("finance_documents")
+      .select(financeDocumentColumns)
+      .eq("restaurant_id", restaurantId)
+      .in("status", ["queued", "processing", "extracted", "failed"])
+      .order("created_at", { ascending: false })
+      .limit(FINANCE_PENDING_DOCUMENT_LIMIT),
+    admin
+      .from("finance_documents")
+      .select(financeDocumentColumns)
+      .eq("restaurant_id", restaurantId)
+      .eq("status", "reviewed")
+      .order("created_at", { ascending: false })
+      .limit(FINANCE_REVIEWED_DOCUMENT_LIMIT)
+  ]);
+  return [...(pending ?? []), ...(reviewed ?? [])] as unknown as FinanceDocument[];
 }
 
 export async function getFinanceDocumentReview(

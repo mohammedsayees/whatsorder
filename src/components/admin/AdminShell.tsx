@@ -1,22 +1,7 @@
 import Link from "next/link";
-import {
-  BarChart3,
-  Bike,
-  BriefcaseBusiness,
-  ClipboardList,
-  CreditCard,
-  LogOut,
-  Landmark,
-  Megaphone,
-  MenuSquare,
-  MessagesSquare,
-  MessageSquareText,
-  PieChart,
-  Settings,
-  Users,
-  WalletCards
-} from "lucide-react";
+import { LogOut } from "lucide-react";
 import { logoutRestaurantAdminAction } from "@/app/admin-login/actions";
+import { AdminNav, type AdminNavIcon } from "@/components/admin/AdminNav";
 import { AdminShellFrame } from "@/components/admin/AdminShellFrame";
 import { ChatUnreadNavBadge } from "@/components/admin/ChatUnreadNavBadge";
 import { WhatsOrderBrand } from "@/components/shared/WhatsOrderBrand";
@@ -33,22 +18,29 @@ const setupNavHrefs = new Set([
   "/admin/settings"
 ]);
 
-const navItems = [
-  { href: "/admin", label: "Dashboard", icon: BarChart3, staff: true },
-  { href: "/admin/orders", label: "Orders", icon: ClipboardList, staff: true },
-  { href: "/admin/shifts", label: "Shifts", icon: WalletCards, staff: true },
-  { href: "/admin/riders", label: "Riders", icon: Bike, staff: true },
-  { href: "/admin/menu", label: "Menu", icon: MenuSquare, staff: true },
-  { href: "/admin/customers", label: "Customers", icon: Users, staff: false },
-  { href: "/admin/chats", label: "WhatsApp", icon: MessagesSquare, staff: false },
-  { href: "/admin/jobs", label: "Team · Jobs", icon: BriefcaseBusiness, staff: false },
-  { href: "/admin/marketing", label: "Marketing", icon: Megaphone, staff: false },
-  { href: "/admin/reports", label: "Reports", icon: PieChart, staff: false },
-  { href: "/admin/finance", label: "Finance", icon: Landmark, staff: true, finance: true },
-  { href: "/admin/feedback", label: "Feedback", icon: MessageSquareText, staff: false },
-  { href: "/admin/settings", label: "Settings", icon: Settings, staff: false },
+const navItems: {
+  href: string;
+  label: string;
+  icon: AdminNavIcon;
+  staff: boolean;
+  finance?: boolean;
+  billing?: boolean;
+}[] = [
+  { href: "/admin", label: "Dashboard", icon: "dashboard", staff: true },
+  { href: "/admin/orders", label: "Orders", icon: "orders", staff: true },
+  { href: "/admin/shifts", label: "Shifts", icon: "shifts", staff: true },
+  { href: "/admin/riders", label: "Riders", icon: "riders", staff: true },
+  { href: "/admin/menu", label: "Menu", icon: "menu", staff: true },
+  { href: "/admin/customers", label: "Customers", icon: "customers", staff: false },
+  { href: "/admin/chats", label: "WhatsApp", icon: "chats", staff: false },
+  { href: "/admin/jobs", label: "Team · Jobs", icon: "jobs", staff: false },
+  { href: "/admin/marketing", label: "Marketing", icon: "marketing", staff: false },
+  { href: "/admin/reports", label: "Reports", icon: "reports", staff: false },
+  { href: "/admin/finance", label: "Finance", icon: "finance", staff: true, finance: true },
+  { href: "/admin/feedback", label: "Feedback", icon: "feedback", staff: false },
+  { href: "/admin/settings", label: "Settings", icon: "settings", staff: false },
   // Restaurant admins/owners only (not managers or staff): see canViewBilling.
-  { href: BILLING_PAGE_HREF, label: "Billing", icon: CreditCard, staff: false, billing: true }
+  { href: BILLING_PAGE_HREF, label: "Billing", icon: "billing", staff: false, billing: true }
 ];
 
 export function AdminShell({
@@ -96,34 +88,18 @@ export function AdminShell({
                 : session.role.replace("_", " ")}
           </p>
         </div>
-        <nav
-          aria-label="Admin navigation"
-          className="flex max-w-full snap-x gap-1 overflow-x-auto overscroll-x-contain p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] [scrollbar-width:thin] lg:min-h-0 lg:flex-1 lg:snap-none lg:block lg:space-y-1 lg:overflow-x-hidden lg:overflow-y-auto lg:overscroll-y-contain lg:px-3 lg:pb-4 lg:[scrollbar-gutter:stable]"
-        >
-          {visibleNavItems.map((item) => {
-            const Icon = item.icon;
-
-            return (
-              <Link
-                className="focus-ring relative flex min-w-20 shrink-0 snap-start flex-col items-center gap-1 rounded-lg px-2 py-2 text-xs font-bold text-stone-600 hover:bg-mint hover:text-leaf lg:min-w-0 lg:w-full lg:flex-row lg:px-3 lg:py-3 lg:text-sm"
-                href={item.href}
-                key={item.href}
-              >
-                <Icon size={18} />
-                {item.label}
-                {item.href === "/admin/chats" ? (
-                  <ChatUnreadNavBadge
-                    initialUnreadConversationIds={initialUnreadChatConversationIds}
-                    realtimeAccessToken={realtimeAccessToken}
-                    restaurantId={session.restaurantId}
-                  />
-                ) : null}
-              </Link>
-            );
-          })}
-        </nav>
+        <AdminNav
+          chatBadge={
+            <ChatUnreadNavBadge
+              initialUnreadConversationIds={initialUnreadChatConversationIds}
+              realtimeAccessToken={realtimeAccessToken}
+              restaurantId={session.restaurantId}
+            />
+          }
+          items={visibleNavItems.map(({ href, icon, label }) => ({ href, icon, label }))}
+        />
         <form action={logoutRestaurantAdminAction} className="hidden shrink-0 border-t border-stone-100 bg-white px-3 py-4 lg:block">
-          <p className="mb-3 truncate px-3 text-xs font-semibold text-stone-400">{session.email}</p>
+          <p className="mb-3 truncate px-3 text-xs font-semibold text-stone-500">{session.email}</p>
           <button className="focus-ring flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-bold text-stone-500 hover:bg-stone-100" type="submit">
             <LogOut size={17} />
             Sign out

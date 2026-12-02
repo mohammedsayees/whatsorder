@@ -3,6 +3,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 type PaginationNavProps = {
   basePath: string;
+  /** Optional in-page anchor (without "#") to land on after paging. */
+  hash?: string;
   page: number;
   pageSize: number;
   query?: Record<string, string | undefined>;
@@ -13,7 +15,8 @@ type PaginationNavProps = {
 function paginationHref(
   basePath: string,
   page: number,
-  query: Record<string, string | undefined>
+  query: Record<string, string | undefined>,
+  hash?: string
 ) {
   const search = new URLSearchParams();
 
@@ -24,11 +27,12 @@ function paginationHref(
   });
   search.set("page", String(page));
 
-  return `${basePath}?${search.toString()}`;
+  return `${basePath}?${search.toString()}${hash ? `#${hash}` : ""}`;
 }
 
 export function PaginationNav({
   basePath,
+  hash,
   page,
   pageSize,
   query = {},
@@ -54,7 +58,7 @@ export function PaginationNav({
         {page > 1 ? (
           <Link
             className="focus-ring inline-flex items-center gap-1 rounded-lg border border-stone-200 px-3 py-2 text-sm font-black text-stone-700 hover:bg-stone-50"
-            href={paginationHref(basePath, page - 1, query)}
+            href={paginationHref(basePath, page - 1, query, hash)}
           >
             <ChevronLeft size={16} />
             Previous
@@ -71,7 +75,7 @@ export function PaginationNav({
         {page < totalPages ? (
           <Link
             className="focus-ring inline-flex items-center gap-1 rounded-lg border border-stone-200 px-3 py-2 text-sm font-black text-stone-700 hover:bg-stone-50"
-            href={paginationHref(basePath, page + 1, query)}
+            href={paginationHref(basePath, page + 1, query, hash)}
           >
             Next
             <ChevronRight size={16} />

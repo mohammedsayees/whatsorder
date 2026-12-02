@@ -54,7 +54,7 @@ export function DailySummaryCard({
         </div>
         <div className="min-w-0">
           <p className="text-sm font-semibold text-stone-500">Daily recap</p>
-          <p className="text-xs font-semibold text-stone-400">{formatDay(summary.summary_date)}</p>
+          <p className="text-xs font-semibold text-stone-500">{formatDay(summary.summary_date)}</p>
           <p className="mt-3 whitespace-pre-line text-sm font-medium leading-relaxed text-ink">
             {summary.message_text?.trim() || "No recap available for this day yet."}
           </p>

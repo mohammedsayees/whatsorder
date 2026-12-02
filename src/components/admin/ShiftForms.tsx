@@ -234,7 +234,7 @@ export function OpenShiftForm({
         </div>
       ) : null}
       <label className="block text-sm font-bold text-stone-700">
-        Opening note <span className="font-normal text-stone-400">(optional)</span>
+        Opening note <span className="font-normal text-stone-500">(optional)</span>
         <textarea
           className="focus-ring mt-1 block min-h-24 w-full rounded-lg border border-stone-200 px-3 py-3"
           maxLength={500}
@@ -470,7 +470,7 @@ export function OtherIncomeForm({
           <input className="focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2.5" min="0.01" name="amount" required step="0.01" type="number" />
         </label>
         <label className="min-w-[160px] flex-1 text-sm font-bold text-stone-700">
-          Reference <span className="font-normal text-stone-400">(optional)</span>
+          Reference <span className="font-normal text-stone-500">(optional)</span>
           <input className="focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2.5" maxLength={120} name="reference" placeholder="Receipt or buyer reference" />
         </label>
       </div>
@@ -569,7 +569,7 @@ function MarketplaceReconciliationField({
       {status === "entered" ? (
         <div className="mt-3 grid grid-cols-2 gap-3">
           <label className="text-xs font-bold text-stone-600">
-            Orders <span className="font-normal text-stone-400">(optional)</span>
+            Orders <span className="font-normal text-stone-500">(optional)</span>
             <input
               className="focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2.5 text-sm"
               defaultValue={initialSale?.order_count ?? ""}
@@ -606,7 +606,7 @@ function MarketplaceReconciliationField({
       ) : null}
       {status ? (
         <label className="mt-3 block text-xs font-bold text-stone-600">
-          Note <span className="font-normal text-stone-400">(optional)</span>
+          Note <span className="font-normal text-stone-500">(optional)</span>
           <input
             className="focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2.5 text-sm"
             defaultValue={initialSale?.note ?? ""}
@@ -737,7 +737,7 @@ function CashCountInput({
               >
                 <span className="font-black">
                   {formatCurrency(row.minor / 100, restaurant)}
-                  <span className="ml-1 text-xs font-semibold text-stone-400">{row.kind}</span>
+                  <span className="ml-1 text-xs font-semibold text-stone-500">{row.kind}</span>
                 </span>
                 <input
                   aria-invalid={row.invalid}
@@ -906,7 +906,7 @@ export function CloseShiftForm({
             <CashCountInput onChange={setCashCounted} restaurant={restaurant} value={cashCounted} />
           ) : (
             <div className="text-sm font-bold text-stone-700">
-              Cash counted <span className="font-normal text-stone-400">(locked)</span>
+              Cash counted <span className="font-normal text-stone-500">(locked)</span>
               <input name="cash_counted_amount" type="hidden" value={String(declaredCash)} />
               <p className="mt-1 rounded-lg border border-stone-200 bg-stone-50 px-3 py-3 font-black">
                 {formatCurrency(declaredCash, restaurant)}
@@ -972,7 +972,7 @@ export function CloseShiftForm({
       ) : null}
       <label className="block text-sm font-bold text-stone-700">
         Closing note{" "}
-        <span className="font-normal text-stone-400">
+        <span className="font-normal text-stone-500">
           {noteRequired ? "(required)" : "(optional)"}
         </span>
         <textarea

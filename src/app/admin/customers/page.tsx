@@ -55,6 +55,9 @@ function publicAppUrl() {
   return vercelUrl ? `https://${vercelUrl}` : "http://localhost:3000";
 }
 
+// Each customer card lists only the newest orders; the rest are a link away.
+const HISTORY_PREVIEW_COUNT = 5;
+
 export default async function AdminCustomersPage({
   searchParams
 }: {
@@ -206,7 +209,7 @@ export default async function AdminCustomersPage({
           ) : (
             <span
               aria-disabled="true"
-              className="inline-flex cursor-not-allowed items-center justify-center gap-2 rounded-lg bg-stone-100 px-4 py-3 text-sm font-black text-stone-400"
+              className="inline-flex cursor-not-allowed items-center justify-center gap-2 rounded-lg bg-stone-100 px-4 py-3 text-sm font-black text-stone-500"
               title="No customers in this segment can be contacted on WhatsApp yet."
             >
               <Megaphone size={17} />
@@ -273,7 +276,7 @@ export default async function AdminCustomersPage({
                       <p className="text-xl font-black text-leaf">
                         {customer.loyalty_points_balance}
                         {loyaltyEnabled ? (
-                          <span className="text-sm font-bold text-stone-400"> / {stampsRequired}</span>
+                          <span className="text-sm font-bold text-stone-500"> / {stampsRequired}</span>
                         ) : null}
                       </p>
                     </div>
@@ -440,10 +443,17 @@ export default async function AdminCustomersPage({
                     restaurant={restaurant}
                     summary={credit.byCustomerId[customer.id]}
                   />
-                  <h3 className="mt-4 font-black">Order history</h3>
+                  <h3 className="mt-4 font-black">
+                    Order history
+                    {history.length > HISTORY_PREVIEW_COUNT ? (
+                      <span className="ml-2 text-sm font-semibold text-stone-500">
+                        latest {HISTORY_PREVIEW_COUNT} of {history.length}
+                      </span>
+                    ) : null}
+                  </h3>
                   <div className="mt-3 space-y-3">
                     {history.length > 0 ? (
-                      history.map((order) => (
+                      history.slice(0, HISTORY_PREVIEW_COUNT).map((order) => (
                         <div className="rounded-lg border border-stone-200 p-3 text-sm" key={order.id}>
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <StatusBadge status={order.status} />
@@ -463,6 +473,14 @@ export default async function AdminCustomersPage({
                     ) : (
                       <p className="rounded-lg bg-stone-50 p-3 text-sm text-stone-500">No orders found.</p>
                     )}
+                    {history.length > HISTORY_PREVIEW_COUNT ? (
+                      <Link
+                        className="focus-ring inline-flex rounded-lg border border-stone-200 px-3 py-2 text-sm font-black text-stone-700 hover:bg-stone-50"
+                        href={`/admin/orders?status=completed&q=${encodeURIComponent(customer.phone)}`}
+                      >
+                        View all orders
+                      </Link>
+                    ) : null}
                   </div>
                 </div>
               </div>

@@ -647,7 +647,7 @@ export default async function AdminReportsPage({
                             </p>
                           </td>
                           <td className="px-4 py-3 font-black">{money(row.balance)}</td>
-                          <td className={`px-4 py-3 font-black ${row.overdue > 0 ? "text-red-700" : "text-stone-400"}`}>
+                          <td className={`px-4 py-3 font-black ${row.overdue > 0 ? "text-red-700" : "text-stone-500"}`}>
                             {money(row.overdue)}
                           </td>
                           {creditAgingBuckets.map((key) => (

@@ -764,7 +764,7 @@ export function NewOrderAlertsProvider({
             {connectionState === "live" ? "Live" : connectionState === "offline" ? "Offline" : "Connecting"}
           </span>
           <span
-            className={`${compact ? "hidden 2xl:inline" : ""} text-xs font-semibold text-stone-400`}
+            className={`${compact ? "hidden 2xl:inline" : ""} text-xs font-semibold text-stone-500`}
             title="The dashboard periodically checks Supabase for orders missed by Realtime."
           >
             {lastSyncedAt

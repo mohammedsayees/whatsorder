@@ -1,7 +1,8 @@
 import { AlertTriangle, Banknote, CalendarCheck, CircleDollarSign, CreditCard, QrCode, ReceiptText, WalletCards } from "lucide-react";
 import Link from "next/link";
 import { LateShiftReceipts } from "@/components/admin/LateShiftReceipts";
-import { getLateShiftReceipts } from "@/lib/shift-data";
+import { getLateShiftReceipts, previousShiftsPageSize } from "@/lib/shift-data";
+import { PaginationNav } from "@/components/admin/PaginationNav";
 import {
   AssignUnassignedOrdersForm,
   CloseShiftForm,
@@ -71,15 +72,6 @@ function differenceTone(value: number | null) {
 
 // Attaching a receipt reads it with Gemini in after(), within this budget.
 export const maxDuration = 60;
-
-function previousShiftsHref(params: { from: string | null; to: string | null; page: number }) {
-  const query = new URLSearchParams();
-  if (params.from) query.set("from", params.from);
-  if (params.to) query.set("to", params.to);
-  if (params.page > 1) query.set("page", String(params.page));
-  const text = query.toString();
-  return `/admin/shifts${text ? `?${text}` : ""}#previous-shifts`;
-}
 
 export default async function AdminShiftsPage({
   searchParams
@@ -712,7 +704,7 @@ export default async function AdminShiftsPage({
                             : ""}
                         </p>
                         {shift.closed_at ? (
-                          <p className="whitespace-nowrap text-xs font-semibold text-stone-400">
+                          <p className="whitespace-nowrap text-xs font-semibold text-stone-500">
                             {formatShiftDuration(shift.opened_at, shift.closed_at)} shift
                           </p>
                         ) : null}
@@ -773,7 +765,7 @@ export default async function AdminShiftsPage({
                           ) : null}
                           </>
                         ) : (
-                          <span className="text-xs font-semibold text-stone-400">
+                          <span className="text-xs font-semibold text-stone-500">
                             Legacy shift
                           </span>
                         )}
@@ -789,29 +781,15 @@ export default async function AdminShiftsPage({
             </p>
           )}
         </div>
-        {previousPage.pageCount > 1 ? (
-          <nav aria-label="Previous shifts pages" className="mt-3 flex items-center justify-between gap-3 text-sm">
-            {previousPage.page > 1 ? (
-              <Link
-                className="focus-ring rounded-lg border border-stone-200 bg-white px-3 py-2 font-black"
-                href={previousShiftsHref({ ...previousPage, page: previousPage.page - 1 })}
-              >
-                ← Newer
-              </Link>
-            ) : <span />}
-            <span className="font-bold text-stone-500">
-              Page {previousPage.page} of {previousPage.pageCount}
-            </span>
-            {previousPage.page < previousPage.pageCount ? (
-              <Link
-                className="focus-ring rounded-lg border border-stone-200 bg-white px-3 py-2 font-black"
-                href={previousShiftsHref({ ...previousPage, page: previousPage.page + 1 })}
-              >
-                Older →
-              </Link>
-            ) : <span />}
-          </nav>
-        ) : null}
+        <PaginationNav
+          basePath="/admin/shifts"
+          hash="previous-shifts"
+          page={previousPage.page}
+          pageSize={previousShiftsPageSize}
+          query={{ from: previousPage.from ?? undefined, to: previousPage.to ?? undefined }}
+          total={previousPage.total}
+          totalPages={previousPage.pageCount}
+        />
       </section>
 
       {session.role !== "staff" ? (

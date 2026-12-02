@@ -79,12 +79,12 @@ export function PromoCodesManager({
         </div>
         {discountType === "percent" ? (
           <label className="block">
-            <span className="text-sm font-bold">Maximum discount <span className="font-normal text-stone-400">(optional)</span></span>
+            <span className="text-sm font-bold">Maximum discount <span className="font-normal text-stone-500">(optional)</span></span>
             <input className={inputClass} inputMode="decimal" min="0.01" name="max_discount" step="0.01" type="number" />
           </label>
         ) : null}
         <label className="block">
-          <span className="text-sm font-bold">Minimum order <span className="font-normal text-stone-400">(items subtotal)</span></span>
+          <span className="text-sm font-bold">Minimum order <span className="font-normal text-stone-500">(items subtotal)</span></span>
           <input className={inputClass} defaultValue="0" inputMode="decimal" min="0" name="min_subtotal" step="0.01" type="number" />
         </label>
         <div className="grid grid-cols-2 gap-2">
@@ -150,7 +150,7 @@ export function PromoCodesManager({
           </p>
         )}
         <label className="block">
-          <span className="text-sm font-bold">Note <span className="font-normal text-stone-400">(only you see this)</span></span>
+          <span className="text-sm font-bold">Note <span className="font-normal text-stone-500">(only you see this)</span></span>
           <input className={inputClass} maxLength={200} name="description" placeholder="e.g. Instagram launch" />
         </label>
         {state.error ? <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm font-bold text-rose-700" role="alert">{state.error}</p> : null}
