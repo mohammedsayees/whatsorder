@@ -1,6 +1,14 @@
 import "server-only";
 
-import { getTenantAccess } from "@/lib/billing-data";
+import {
+  billingDateString,
+  firstOfMonth,
+  isUsageBilledPlan,
+  lastOfMonth,
+  usageFreeUntil,
+  type Plan
+} from "@/lib/billing";
+import { countEatsBillableOrders, getTenantAccess } from "@/lib/billing-data";
 import { normalizeCuisineTags, type EatsArea, type EatsCuisineTag } from "@/lib/eats";
 import {
   EATS_ACCEPT_MINUTES,
@@ -475,5 +483,61 @@ export async function getEatsGateMetrics(areaSlug: string, from: Date, to: Date)
     reordering_customers: n("reordering_customers"),
     timed_orders: n("timed_orders"),
     accepted_in_time: n("accepted_in_time")
+  };
+}
+
+export type EatsListingUsage = {
+  planName: string;
+  price: number;
+  currency: string;
+  minimumOrders: number;
+  introFreeMonths: number;
+  ordersThisMonth: number;
+  monthStart: string;
+  /** First UAE date a month can be billed; null until the listing first goes live. */
+  freeUntil: string | null;
+};
+
+/**
+ * This month's billable Eats orders for a restaurant on a usage plan (the
+ * Eats Listing plan). Null on any other plan. Scoped to one restaurant.
+ */
+export async function getEatsListingUsage(restaurantId: string): Promise<EatsListingUsage | null> {
+  const admin = getSupabaseAdmin();
+  if (!admin) {
+    return null;
+  }
+  const { data: subscription, error } = await admin
+    .from("subscriptions")
+    .select("plan_id,status,plans(name,monthly_price,currency,usage_min_orders,intro_free_months)")
+    .eq("restaurant_id", restaurantId)
+    .neq("status", "cancelled")
+    .maybeSingle();
+  if (error || !subscription) {
+    return null;
+  }
+  const plan = (subscription as unknown as {
+    plans: Pick<Plan, "name" | "monthly_price" | "currency" | "usage_min_orders" | "intro_free_months"> | null;
+  }).plans;
+  if (!plan || !isUsageBilledPlan(plan)) {
+    return null;
+  }
+  const todayStr = billingDateString();
+  const monthStart = firstOfMonth(todayStr);
+  const [orders, restaurant] = await Promise.all([
+    countEatsBillableOrders(restaurantId, monthStart, lastOfMonth(todayStr), admin),
+    admin.from("restaurants").select("marketplace_live_since").eq("id", restaurantId).maybeSingle()
+  ]);
+  const liveSince =
+    (restaurant.data as { marketplace_live_since: string | null } | null)?.marketplace_live_since ?? null;
+  return {
+    planName: plan.name,
+    price: Number(plan.monthly_price),
+    currency: plan.currency,
+    minimumOrders: Number(plan.usage_min_orders),
+    introFreeMonths: Number(plan.intro_free_months ?? 0),
+    ordersThisMonth: orders,
+    monthStart,
+    freeUntil: usageFreeUntil(liveSince, Number(plan.intro_free_months ?? 0))
   };
 }

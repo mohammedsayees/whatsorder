@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { BillingSoftBlock } from "@/components/admin/BillingSoftBlock";
-import { isManagementBlocked } from "@/lib/billing";
 import { getTenantAccess } from "@/lib/billing-data";
 import { EATS_CUISINE_LABELS, EATS_CUISINE_TAGS, EATS_MAX_CUISINE_TAGS, eatsAttributionSource } from "@/lib/eats";
-import { getEatsListingView } from "@/lib/eats-admin-data";
+import { getEatsListingUsage, getEatsListingView } from "@/lib/eats-admin-data";
+import { isManagementBlocked, usageFirstBillableMonth } from "@/lib/billing";
+import { formatBillingAmount, formatBillingMonth } from "@/lib/owner-billing";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { saveEatsListingAction } from "./actions";
 
@@ -39,7 +40,10 @@ export default async function EatsSettingsPage({
     return <BillingSoftBlock surface="WhatsOrder Eats" />;
   }
 
-  const view = await getEatsListingView(session.restaurantId);
+  const [view, usage] = await Promise.all([
+    getEatsListingView(session.restaurantId),
+    getEatsListingUsage(session.restaurantId)
+  ]);
   const status = STATUS_COPY[view.status];
   const listed = view.status === "pending" || view.status === "live";
   const area = view.areas.find((entry) => entry.slug === view.areaSlug) ?? null;
@@ -89,6 +93,8 @@ export default async function EatsSettingsPage({
           </p>
         ) : null}
       </section>
+
+      {usage ? <ListingPlanUsage usage={usage} /> : null}
 
       <form action={saveEatsListingAction} className="mt-6 rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
         <h2 className="text-lg font-black">Listing</h2>
@@ -183,5 +189,47 @@ export default async function EatsSettingsPage({
         sources report.
       </p>
     </main>
+  );
+}
+
+function ListingPlanUsage({ usage }: { usage: NonNullable<Awaited<ReturnType<typeof getEatsListingUsage>>> }) {
+  const reached = usage.ordersThisMonth >= usage.minimumOrders;
+  const free = usage.freeUntil === null || usage.monthStart < usage.freeUntil;
+  const progress = Math.min(100, Math.round((usage.ordersThisMonth / usage.minimumOrders) * 100));
+  const price = formatBillingAmount(usage.price, usage.currency);
+  return (
+    <section className="mt-6 rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
+      <h2 className="text-lg font-black">{usage.planName} plan</h2>
+      <p className="mt-1 text-sm text-stone-600">
+        {price} a month, charged only for months with {usage.minimumOrders} or more completed Eats orders.
+      </p>
+      <p className="mt-4 text-2xl font-black">
+        {usage.ordersThisMonth} of {usage.minimumOrders}
+        <span className="ml-2 text-sm font-semibold text-stone-500">
+          Eats orders in {formatBillingMonth(usage.monthStart)}
+        </span>
+      </p>
+      <div
+        aria-label={`${usage.ordersThisMonth} of ${usage.minimumOrders} orders`}
+        aria-valuemax={usage.minimumOrders}
+        aria-valuemin={0}
+        aria-valuenow={Math.min(usage.ordersThisMonth, usage.minimumOrders)}
+        className="mt-2 h-2 overflow-hidden rounded-full bg-stone-100"
+        role="progressbar"
+      >
+        <div className={`h-full ${reached ? "bg-leaf" : "bg-amber-400"}`} style={{ width: `${progress}%` }} />
+      </div>
+      <p className="mt-3 text-sm text-stone-600">
+        {usage.freeUntil === null
+          ? `Your ${usage.introFreeMonths} free months start the day your listing first goes live.`
+          : free
+            ? `This month is free. The first month that can be billed is ${formatBillingMonth(
+                usageFirstBillableMonth(usage.freeUntil)
+              )}.`
+            : reached
+              ? `This month will be billed ${price} at month end.`
+              : "No charge this month unless you reach the minimum."}
+      </p>
+    </section>
   );
 }
