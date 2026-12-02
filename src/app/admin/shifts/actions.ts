@@ -413,6 +413,7 @@ export async function attachPaidOutReceiptAction(
   const session = await requireRestaurantAdmin();
   const supabase = getSupabaseAdmin();
   const paidOutId = formString(formData, "paid_out_id", 80);
+  const card = formData.get("kind") === "card";
   const file = formData.get("receipt");
   if (!supabase) return { error: "Shift service is unavailable." };
   if (!/^[0-9a-f-]{36}$/i.test(paidOutId)) return { error: "Choose a paid-out." };
@@ -440,9 +441,8 @@ export async function attachPaidOutReceiptAction(
     .upload(storagePath, inspected.bytes, { contentType: inspected.contentType, upsert: false });
   if (uploadError) return { error: "The receipt upload failed. Try again." };
 
-  const { error } = await supabase.rpc("create_paid_out_receipt_job", {
+  const job = {
     target_restaurant_id: session.restaurantId,
-    target_paid_out_id: paidOutId,
     requested_document_id: documentId,
     requested_storage_path: storagePath,
     requested_original_name: inspected.originalName,
@@ -451,7 +451,10 @@ export async function attachPaidOutReceiptAction(
     requested_page_count: inspected.pageCount,
     requested_file_hash: inspected.originalHash,
     event_actor_user_id: session.userId
-  });
+  };
+  const { error } = card
+    ? await supabase.rpc("create_card_paid_out_receipt_job", { ...job, target_card_paid_out_id: paidOutId })
+    : await supabase.rpc("create_paid_out_receipt_job", { ...job, target_paid_out_id: paidOutId });
   if (error) {
     await supabase.storage.from(FINANCE_DOCUMENT_BUCKET).remove([storagePath]);
     return { error: receiptAttachError(error.message) };

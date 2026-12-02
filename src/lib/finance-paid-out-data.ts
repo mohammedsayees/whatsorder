@@ -205,12 +205,11 @@ export async function getPaidOutBillStatuses(
       statuses.set(String(row[column]), row.status === "dismissed" ? "dismissed" : "linked");
     }
   }
-  // Receipts are attached to cash paid-outs only.
-  if (kind === "card") return statuses;
   // A receipt attached at the till and still waiting for Finance review.
   const pending = await getPendingPaidOutReceipts(
     session.restaurantId,
-    paidOutIds.filter((id) => statuses.get(id) === "none")
+    paidOutIds.filter((id) => statuses.get(id) === "none"),
+    kind
   ).catch(() => new Map<string, string>());
   for (const id of pending.keys()) statuses.set(id, "receipt");
   return statuses;
@@ -253,22 +252,30 @@ export async function getOpenShiftTill(
 }
 
 /** Receipts attached at the till and not yet posted, by paid-out id → document id. */
-export async function getPendingPaidOutReceipts(restaurantId: string, paidOutIds: string[]) {
+export async function getPendingPaidOutReceipts(
+  restaurantId: string,
+  paidOutIds: string[],
+  kind: PaidOutKind = "cash"
+) {
   const pending = new Map<string, string>();
   const admin = getSupabaseAdmin();
   if (!admin || paidOutIds.length === 0) return pending;
+  const column = kind === "card" ? "shift_card_paid_out_id" : "shift_paid_out_id";
   for (let index = 0; index < paidOutIds.length; index += 200) {
-    const { data, error } = await admin.from("finance_documents").select("id,shift_paid_out_id")
+    const { data, error } = await admin.from("finance_documents").select(`id,${column}`)
       .eq("restaurant_id", restaurantId)
-      .in("shift_paid_out_id", paidOutIds.slice(index, index + 200))
+      .in(column, paidOutIds.slice(index, index + 200))
       .not("status", "in", "(deleted,reviewed)");
     if (error) throw new Error("Paid-out receipts could not be loaded.");
-    for (const row of data ?? []) pending.set(String(row.shift_paid_out_id), String(row.id));
+    for (const row of (data ?? []) as Array<Record<string, unknown>>) {
+      pending.set(String(row[column]), String(row.id));
+    }
   }
   return pending;
 }
 
 export type PaidOutReceiptContext = {
+  kind: PaidOutKind;
   paidOutId: string;
   amountFils: number;
   reason: string;
@@ -276,15 +283,20 @@ export type PaidOutReceiptContext = {
   voided: boolean;
 };
 
-/** The till paid-out a receipt document was attached to, for the review screen. */
-export async function getPaidOutForReceipt(restaurantId: string, paidOutId: string): Promise<PaidOutReceiptContext | null> {
+/** The till or card paid-out a receipt document was attached to, for the review screen. */
+export async function getPaidOutForReceipt(
+  restaurantId: string,
+  paidOutId: string,
+  kind: PaidOutKind = "cash"
+): Promise<PaidOutReceiptContext | null> {
   const admin = getSupabaseAdmin();
   if (!admin) return null;
-  const { data } = await admin.from("shift_cash_paid_outs")
+  const { data } = await admin.from(kind === "card" ? "shift_card_paid_outs" : "shift_cash_paid_outs")
     .select("id,amount,reason,recorded_at,voided_at")
     .eq("restaurant_id", restaurantId).eq("id", paidOutId).maybeSingle();
   if (!data) return null;
   return {
+    kind,
     paidOutId: String(data.id),
     amountFils: paidOutAmountToFils(data.amount) ?? 0,
     reason: String(data.reason),

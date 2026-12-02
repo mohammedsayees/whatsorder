@@ -49,15 +49,19 @@ export default async function FinancePaidOutsPage({
     getFinanceCategories(session.restaurantId),
     getRecentPaidOutLinks(session.restaurantId)
   ]);
-  const pendingReceipts = await getPendingPaidOutReceipts(
-    session.restaurantId, unbilled.map((paidOut) => paidOut.paidOutId)
-  ).catch(() => new Map<string, string>());
+  const [pendingReceipts, pendingCardReceipts] = await Promise.all([
+    getPendingPaidOutReceipts(session.restaurantId, unbilled.map((paidOut) => paidOut.paidOutId))
+      .catch(() => new Map<string, string>()),
+    getPendingPaidOutReceipts(session.restaurantId, unbilledCard.map((paidOut) => paidOut.paidOutId), "card")
+      .catch(() => new Map<string, string>())
+  ]);
   const dateTime = (value: string) => formatRestaurantShortDateTime(value, session.restaurant);
   const now = Date.now();
 
   const renderPaidOut = (paidOut: UnbilledPaidOut) => {
     const ageDays = Math.floor((now - Date.parse(paidOut.recordedAt)) / 86_400_000);
     const candidates = candidatesForPaidOut(pool, paidOut);
+    const receiptId = (paidOut.kind === "card" ? pendingCardReceipts : pendingReceipts).get(paidOut.paidOutId);
     const method = paidOut.kind === "card" ? "by card" : "in cash";
     return (
       <article className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm" key={`${paidOut.kind}-${paidOut.paidOutId}`}>
@@ -74,10 +78,10 @@ export default async function FinancePaidOutsPage({
           </div>
         </div>
 
-        {paidOut.kind === "cash" && pendingReceipts.has(paidOut.paidOutId) ? (
+        {receiptId ? (
           <Link
             className="focus-ring mt-3 flex items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm font-black text-sky-900"
-            href={`/admin/finance/documents/${pendingReceipts.get(paidOut.paidOutId)}`}
+            href={`/admin/finance/documents/${receiptId}`}
           >
             <span>Receipt attached at the till</span>
             <span>Review and post →</span>

@@ -37,6 +37,8 @@ export type FinanceDocument = {
   duplicate_of_document_id: string | null;
   /** Set when the bill was attached at the till to a shift cash paid-out. */
   shift_paid_out_id?: string | null;
+  /** Set when the bill was attached at the till to a shift card paid-out. */
+  shift_card_paid_out_id?: string | null;
   confidence: "high" | "medium" | "low" | null;
   extracted_json: ReturnType<typeof financeExtractionToStorage> | null;
   extraction_warnings: string[];

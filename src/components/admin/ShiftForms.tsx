@@ -334,7 +334,7 @@ export function PaidOutForm({
   );
 }
 
-export function PaidOutReceiptForm({ paidOutId }: { paidOutId: string }) {
+export function PaidOutReceiptForm({ paidOutId, kind = "cash" }: { paidOutId: string; kind?: "cash" | "card" }) {
   const [state, action, pending] = useActionState(attachPaidOutReceiptAction, initialState);
   if (state.success) {
     return <ActionMessage state={state} />;
@@ -344,6 +344,7 @@ export function PaidOutReceiptForm({ paidOutId }: { paidOutId: string }) {
       <summary className="focus-ring cursor-pointer font-bold text-sky-800">Attach receipt</summary>
       <form action={action} className="mt-2 flex flex-col gap-2 sm:flex-row">
         <input name="paid_out_id" type="hidden" value={paidOutId} />
+        <input name="kind" type="hidden" value={kind} />
         <input
           accept="application/pdf,image/jpeg,image/png,image/webp"
           capture="environment"

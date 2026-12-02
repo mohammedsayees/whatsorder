@@ -518,6 +518,10 @@ export default async function AdminShiftsPage({
                               {cardPaidOutBillStatuses ? (
                                 <PaidOutBillBadge status={cardPaidOutBillStatuses.get(paidOut.id) ?? "none"} />
                               ) : null}
+                              {cardPaidOutBillStatuses && currentShift.canManage &&
+                                (cardPaidOutBillStatuses.get(paidOut.id) ?? "none") === "none" ? (
+                                <PaidOutReceiptForm kind="card" paidOutId={paidOut.id} />
+                              ) : null}
                               {currentShift.canManage ? (
                                 <VoidPaidOutForm kind="card" paidOutId={paidOut.id} shiftId={currentShift.shift.id} />
                               ) : null}
