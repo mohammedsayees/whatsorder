@@ -43,7 +43,7 @@ export function SimpleFinanceHome({ access, canUseAdvanced, documents, expenses,
       todo.push({ href: `/admin/finance/documents/${document.id}`, text: `Check the bill “${document.extracted_json?.supplier_name ?? document.original_name}”` });
     }
     if (drafts.length > 0) todo.push({ href: "#recent", text: `${drafts.length} bill${drafts.length === 1 ? "" : "s"} added by staff to check` });
-    if (unbilledTillCount) todo.push({ href: "/admin/finance/paid-outs", text: `${unbilledTillCount} cash payment${unbilledTillCount === 1 ? "" : "s"} from the till without a bill` });
+    if (unbilledTillCount) todo.push({ href: "/admin/finance/paid-outs", text: `${unbilledTillCount} paid-out${unbilledTillCount === 1 ? "" : "s"} (till cash or business card) without a bill` });
   }
   for (const document of unreadable.slice(0, 3)) {
     todo.push({ href: `/admin/finance/documents/${document.id}`, text: `A bill photo couldn't be read – try again or type it in` });
@@ -78,7 +78,7 @@ export function SimpleFinanceHome({ access, canUseAdvanced, documents, expenses,
       <div className="mt-5 grid gap-3">
         {access.create ? <div className="rounded-2xl" data-tour="add-bill"><SimplePhotoUpload /></div> : null}
         {access.create ? <BigLink href="/admin/finance/new" hint="No photo? Type the amount" icon="✍️" title="Type in a bill" tour="type-bill" /> : null}
-        {access.approve && unbilledTillCount !== null ? <BigLink href="/admin/finance/paid-outs" hint="Match cash taken from the till to its bill" icon="💵" title="Till payments" tour="till-payments" /> : null}
+        {access.approve && unbilledTillCount !== null ? <BigLink href="/admin/finance/paid-outs" hint="Match till cash and business-card payments to their bills" icon="💵" title="Paid-outs" tour="till-payments" /> : null}
         {access.view_reports ? <BigLink href="/admin/finance/summary" hint="Sales, costs and profit in plain words" icon="📊" title="How am I doing?" tour="how-am-i-doing" /> : null}
       </div>
 

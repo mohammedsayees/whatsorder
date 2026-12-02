@@ -109,6 +109,13 @@ export default async function AdminShiftsPage({
       currentShift.paidOuts.filter((paidOut) => !paidOut.voided_at).map((paidOut) => paidOut.id)
     ).catch(() => null)
     : null;
+  const cardPaidOutBillStatuses = currentShift
+    ? await getPaidOutBillStatuses(
+      session,
+      currentShift.cardPaidOuts.filter((paidOut) => !paidOut.voided_at).map((paidOut) => paidOut.id),
+      "card"
+    ).catch(() => null)
+    : null;
 
   const previousShifts = previousPage.shifts;
   const filtered = Boolean(previousPage.from || previousPage.to);
@@ -472,6 +479,64 @@ export default async function AdminShiftsPage({
                 ) : (
                   <p className="rounded-lg border border-dashed border-stone-200 p-5 text-center text-sm text-stone-500">
                     No cash paid-outs recorded.
+                  </p>
+                )}
+              </div>
+            </section>
+
+            <section className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
+              <h2 className="text-xl font-black">Card paid-outs</h2>
+              <p className="mt-1 text-sm text-stone-500">
+                Suppliers paid with the business card during this shift. Not taken from
+                the till, so expected cash and the card terminal total don&apos;t change.
+              </p>
+              {currentShift.canManage ? (
+                <div className="mt-4">
+                  <PaidOutForm kind="card" restaurant={session.restaurant} shiftId={currentShift.shift.id} />
+                </div>
+              ) : null}
+              <div className="mt-5 space-y-2">
+                {currentShift.cardPaidOuts.length > 0 ? (
+                  currentShift.cardPaidOuts.map((paidOut) => {
+                    const voided = Boolean(paidOut.voided_at);
+                    return (
+                      <div
+                        className={`flex items-start justify-between gap-3 rounded-lg p-3 ${voided ? "bg-stone-100 opacity-70" : "bg-stone-50"}`}
+                        key={paidOut.id}
+                      >
+                        <div className="min-w-0">
+                          <p className={`break-words font-bold ${voided ? "line-through" : ""}`}>{paidOut.reason}</p>
+                          <p className="text-xs text-stone-500">
+                            {formatDateTime(paidOut.recorded_at)}
+                          </p>
+                          {voided ? (
+                            <p className="mt-1 text-xs font-bold text-stone-600">
+                              Voided{paidOut.void_reason ? `: ${paidOut.void_reason}` : ""}
+                            </p>
+                          ) : (
+                            <>
+                              {cardPaidOutBillStatuses ? (
+                                <PaidOutBillBadge status={cardPaidOutBillStatuses.get(paidOut.id) ?? "none"} />
+                              ) : null}
+                              {cardPaidOutBillStatuses && currentShift.canManage &&
+                                (cardPaidOutBillStatuses.get(paidOut.id) ?? "none") === "none" ? (
+                                <PaidOutReceiptForm kind="card" paidOutId={paidOut.id} />
+                              ) : null}
+                              {currentShift.canManage ? (
+                                <VoidPaidOutForm kind="card" paidOutId={paidOut.id} shiftId={currentShift.shift.id} />
+                              ) : null}
+                            </>
+                          )}
+                        </div>
+                        <p className={`shrink-0 font-black ${voided ? "text-stone-500 line-through" : "text-stone-800"}`}>
+                          {money(Number(paidOut.amount))}
+                        </p>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <p className="rounded-lg border border-dashed border-stone-200 p-5 text-center text-sm text-stone-500">
+                    No card paid-outs recorded.
                   </p>
                 )}
               </div>

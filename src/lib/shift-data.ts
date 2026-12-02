@@ -6,6 +6,7 @@ import type {
 } from "@/lib/super-admin-auth";
 import type {
   RestaurantShift,
+  ShiftCardPaidOut,
   ShiftCashPaidOut,
   ShiftCloseReport,
   ShiftOtherIncomeEntry,
@@ -30,6 +31,7 @@ export type CurrentShiftView = {
   /** Orders completed on customer credit in this shift so far. */
   creditSales: { count: number; total: number };
   paidOuts: ShiftCashPaidOut[];
+  cardPaidOuts: ShiftCardPaidOut[];
   otherIncomeEntries: ShiftOtherIncomeEntry[];
   shift: RestaurantShift;
   summary: ShiftSummary;
@@ -135,7 +137,8 @@ export async function getCurrentShiftView(
     { data: paidOuts, error: paidOutError },
     { count: activeOrderCount, error: activeOrderError },
     { data: otherIncomeEntries, error: otherIncomeError },
-    { data: creditOrders, error: creditError }
+    { data: creditOrders, error: creditError },
+    { data: cardPaidOuts, error: cardPaidOutError }
   ] =
     await Promise.all([
       supabase.rpc("calculate_restaurant_shift_summary", {
@@ -169,10 +172,18 @@ export async function getCurrentShiftView(
         .eq("shift_id", shift.id)
         .eq("status", "Completed")
         .eq("payment_method", "Customer Credit")
-        .limit(1000)
+        .limit(1000),
+      supabase
+        .from("shift_card_paid_outs")
+        .select("*")
+        .eq("restaurant_id", session.restaurantId)
+        .eq("shift_id", shift.id)
+        .order("recorded_at", { ascending: false })
+        .limit(100)
     ]);
 
-  if (summaryError || paidOutError || activeOrderError || otherIncomeError || creditError) {
+  if (summaryError || paidOutError || activeOrderError || otherIncomeError || creditError ||
+      cardPaidOutError) {
     throw new Error("Current shift totals could not be loaded.");
   }
 
@@ -193,6 +204,7 @@ export async function getCurrentShiftView(
       total: Math.round((creditOrders ?? []).reduce((sum, row) => sum + Number(row.total ?? 0), 0) * 100) / 100
     },
     paidOuts: (paidOuts ?? []) as ShiftCashPaidOut[],
+    cardPaidOuts: (cardPaidOuts ?? []) as ShiftCardPaidOut[],
     otherIncomeEntries: (otherIncomeEntries ?? []) as ShiftOtherIncomeEntry[],
     shift: shift as RestaurantShift,
     summary: cashBlind ? blindSummary(fullSummary) : fullSummary

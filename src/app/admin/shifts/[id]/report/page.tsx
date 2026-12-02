@@ -569,7 +569,7 @@ export default async function ShiftCloseReportPage({
           </div>
         </section>
 
-        {report.paid_outs || report.other_income_entries ? (
+        {report.paid_outs || report.other_income_entries || report.card_paid_outs?.length ? (
           <section className="mt-6 grid gap-4 sm:grid-cols-2">
             {report.paid_outs ? (
               <div>
@@ -590,6 +590,26 @@ export default async function ShiftCloseReportPage({
                     ))}
                   </ul>
                 ) : <p className="mt-3 text-sm text-stone-500">No cash paid-outs.</p>}
+              </div>
+            ) : null}
+            {report.card_paid_outs?.length ? (
+              <div>
+                <h2 className="text-lg font-black">Card paid-outs</h2>
+                <p className="mt-1 text-xs text-stone-500">Paid with the business card: not from the till, not in expected cash or card.</p>
+                <ul className="mt-3 space-y-2 text-sm">
+                  {report.card_paid_outs.map((paidOut) => (
+                    <li className={`rounded-lg p-3 ${paidOut.voided_at ? "bg-stone-100 text-stone-500" : "bg-stone-50"}`} key={paidOut.id}>
+                      <div className="flex justify-between gap-3">
+                        <span className={`min-w-0 break-words font-bold ${paidOut.voided_at ? "line-through" : ""}`}>{paidOut.reason}</span>
+                        <span className={`shrink-0 font-black ${paidOut.voided_at ? "line-through" : ""}`}>{money(paidOut.amount)}</span>
+                      </div>
+                      <p className="text-xs text-stone-500">
+                        {dateTime(paidOut.recorded_at)}
+                        {paidOut.voided_at ? ` · Voided${paidOut.void_reason ? `: ${paidOut.void_reason}` : ""}` : ""}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
               </div>
             ) : null}
             {report.other_income_entries ? (

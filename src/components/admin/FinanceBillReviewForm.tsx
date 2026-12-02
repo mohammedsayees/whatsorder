@@ -90,9 +90,9 @@ export function FinanceBillReviewForm({
         {till ? <FinanceTillPaymentFields openedAtLabel={tillOpenedAtLabel} till={till} /> : null}
         {receiptPaidOut ? (
           <fieldset className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm sm:col-span-2">
-            <p className="font-bold text-sky-950">Attached at the till to a cash paid-out</p>
+            <p className="font-bold text-sky-950">Attached at the till to a {receiptPaidOut.kind === "card" ? "card" : "cash"} paid-out</p>
             <p className="mt-1 text-xs text-sky-900">
-              {formatFils(receiptPaidOut.amountFils)} · {receiptPaidOut.reason} · {receiptRecordedAtLabel}. Posting records this bill as paid in cash and links it to that paid-out; payment fields on this form are ignored.
+              {formatFils(receiptPaidOut.amountFils)} · {receiptPaidOut.reason} · {receiptRecordedAtLabel}. Posting records this bill as paid {receiptPaidOut.kind === "card" ? "by card" : "in cash"} and links it to that paid-out; payment fields on this form are ignored.
             </p>
             {receiptPaidOut.voided ? (
               <p className="mt-2 text-xs font-bold text-red-700">That paid-out was voided, so this receipt can&apos;t be posted against it. Delete the receipt or upload the bill again from Finance.</p>
@@ -103,7 +103,7 @@ export function FinanceBillReviewForm({
                   If the bill total differs from the {formatFils(receiptPaidOut.amountFils)} paid out, I confirm this is the right bill
                 </label>
                 <label className="text-xs font-bold">Reason for the difference (required if the amounts differ)
-                  <input className="focus-ring mt-1 block w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm font-normal" maxLength={300} name="mismatch_reason" placeholder="e.g. part paid by card" />
+                  <input className="focus-ring mt-1 block w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm font-normal" maxLength={300} name="mismatch_reason" placeholder={receiptPaidOut.kind === "card" ? "e.g. part paid in cash" : "e.g. part paid by card"} />
                 </label>
               </div>
             )}

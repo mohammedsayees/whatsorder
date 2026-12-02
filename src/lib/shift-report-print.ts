@@ -161,6 +161,10 @@ export function renderShiftCloseThermalReport(
 
   const paidOuts = report.paid_outs?.filter((paidOut) => !paidOut.voided_at) ?? [];
   const voidedPaidOuts = report.paid_outs?.filter((paidOut) => paidOut.voided_at).length ?? 0;
+  const cardPaidOuts = report.card_paid_outs?.filter((paidOut) => !paidOut.voided_at) ?? [];
+  const cardPaidOutTotal = Math.round(
+    cardPaidOuts.reduce((sum, paidOut) => sum + paidOut.amount, 0) * 100
+  ) / 100;
   const unbilledEntries = report.other_income_entries
     ?.filter((entry) => !entry.voided_at && entry.category === UNBILLED_SALE) ?? [];
   const incomeEntries = report.other_income_entries
@@ -324,6 +328,14 @@ export function renderShiftCloseThermalReport(
         </section>
 
         ${creditSection(report, money)}
+
+        ${cardPaidOuts.length ? `
+        <section>
+          <h2>CARD PAID-OUTS</h2>
+          ${moneyRow("Paid by business card", money(cardPaidOutTotal))}
+          ${cardPaidOuts.map((paidOut) => subRow(paidOut.reason, money(paidOut.amount))).join("")}
+          <p class="explanation">Not from the till: not in expected cash or the card terminal.</p>
+        </section>` : ""}
 
         <section>
           ${orderRows}

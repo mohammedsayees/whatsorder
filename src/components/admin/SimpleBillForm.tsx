@@ -42,7 +42,7 @@ export type SimpleBillFormProps = {
   /** Open shift the bill can be paid from, or null when that isn't possible. */
   till?: { shiftId: string; label: string; unbilledAmountsFils: number[] } | null;
   /** The bill was attached at the till to this paid-out. */
-  receiptPaidOut?: { amountFils: number; reason: string; voided: boolean } | null;
+  receiptPaidOut?: { kind?: "cash" | "card"; amountFils: number; reason: string; voided: boolean } | null;
   possibleDuplicate?: boolean;
   /** Last category and payment per supplier (lower-case name), to pre-fill. */
   supplierMemory?: Record<string, { categoryId: string; paymentMethod: string | null }>;
@@ -206,17 +206,26 @@ export function SimpleBillForm({
         <h2 className="text-lg font-black text-ink">4. How did you pay?</h2>
         {receiptPaidOut ? (
           <div className="mt-2 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950">
-            <p className="font-black">💵 Cash from the till – already recorded</p>
-            <p className="mt-1">{formatFils(receiptPaidOut.amountFils)} was taken from the till for “{receiptPaidOut.reason}”.</p>
-            {receiptPaidOut.voided ? <p className="mt-2 font-bold text-red-700">That till payment was cancelled, so this receipt can’t be saved. Ask a manager.</p> : null}
+            {receiptPaidOut.kind === "card" ? (
+              <>
+                <p className="font-black">💳 Business card – already recorded</p>
+                <p className="mt-1">{formatFils(receiptPaidOut.amountFils)} was paid with the business card for “{receiptPaidOut.reason}”.</p>
+              </>
+            ) : (
+              <>
+                <p className="font-black">💵 Cash from the till – already recorded</p>
+                <p className="mt-1">{formatFils(receiptPaidOut.amountFils)} was taken from the till for “{receiptPaidOut.reason}”.</p>
+              </>
+            )}
+            {receiptPaidOut.voided ? <p className="mt-2 font-bold text-red-700">That {receiptPaidOut.kind === "card" ? "card" : "till"} payment was cancelled, so this receipt can’t be saved. Ask a manager.</p> : null}
             {mismatch ? (
               <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950">
-                <p className="font-bold">The bill total is different from the {formatFils(receiptPaidOut.amountFils)} taken from the till.</p>
+                <p className="font-bold">The bill total is different from the {formatFils(receiptPaidOut.amountFils)} {receiptPaidOut.kind === "card" ? "paid by card" : "taken from the till"}.</p>
                 <label className="mt-2 flex items-start gap-2 font-bold">
                   <input className="mt-0.5 h-5 w-5" name="confirm_mismatch" required type="checkbox" />
                   Yes, this is the right bill
                 </label>
-                <input className="focus-ring mt-2 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2" maxLength={300} name="mismatch_reason" placeholder="Why is it different? e.g. part paid by card" required />
+                <input className="focus-ring mt-2 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2" maxLength={300} name="mismatch_reason" placeholder={receiptPaidOut.kind === "card" ? "Why is it different? e.g. part paid in cash" : "Why is it different? e.g. part paid by card"} required />
               </div>
             ) : null}
           </div>
@@ -242,7 +251,7 @@ export function SimpleBillForm({
         {sameAmountAtTill ? (
           <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
             <p className="font-bold">Cash of this amount was already taken from the till without a bill. Is this the same payment?</p>
-            <p className="mt-1">If yes, choose a different option here and match the bill on the “Till payments” page.</p>
+            <p className="mt-1">If yes, choose a different option here and match the bill on the “Paid-outs” page.</p>
             <label className="mt-2 flex items-start gap-2 font-bold">
               <input className="mt-0.5 h-5 w-5" name="confirm_new_paid_out" required type="checkbox" />
               No – this is a separate payment

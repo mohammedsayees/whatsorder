@@ -410,6 +410,7 @@ export function parseShiftCloseReportSnapshot(
     report_generated_at: value.report_generated_at as string,
     correction_reason: nullableString(value.correction_reason),
     paid_outs: parsePaidOuts(value.paid_outs),
+    card_paid_outs: parsePaidOuts(value.card_paid_outs),
     other_income_entries: parseOtherIncomeEntries(value.other_income_entries),
     credit_sales: parseCreditSales(value.credit_sales),
     opening_check: parseOpeningCheck(value.opening_check)

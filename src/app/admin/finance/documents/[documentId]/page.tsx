@@ -40,7 +40,9 @@ export default async function FinanceDocumentReviewPage({
   if (!document) notFound();
   const receiptPaidOut = document.shift_paid_out_id
     ? await getPaidOutForReceipt(session.restaurantId, document.shift_paid_out_id)
-    : null;
+    : document.shift_card_paid_out_id
+      ? await getPaidOutForReceipt(session.restaurantId, document.shift_card_paid_out_id, "card")
+      : null;
   const exactDuplicate = Boolean(document.duplicate_of_document_id);
   const possibleDuplicate = exactDuplicate || document.possibleDuplicateExpenseIds.length > 0;
   // A stalled read has no fresh error code of its own, so only trust it once failed.
@@ -116,7 +118,7 @@ export default async function FinanceDocumentReviewPage({
                 documentId={document.id}
                 kind="document"
                 possibleDuplicate={possibleDuplicate}
-                receiptPaidOut={receiptPaidOut ? { amountFils: receiptPaidOut.amountFils, reason: receiptPaidOut.reason, voided: receiptPaidOut.voided } : null}
+                receiptPaidOut={receiptPaidOut ? { kind: receiptPaidOut.kind, amountFils: receiptPaidOut.amountFils, reason: receiptPaidOut.reason, voided: receiptPaidOut.voided } : null}
                 till={till && !receiptPaidOut ? {
                   shiftId: till.shiftId,
                   label: `${till.shiftName} shift, opened ${formatRestaurantShortDateTime(till.openedAt, session.restaurant)}`,

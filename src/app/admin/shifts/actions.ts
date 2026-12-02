@@ -76,6 +76,7 @@ function friendlyShiftError(message?: string) {
     "Only the shift opener or restaurant management can void a paid-out",
     "Only restaurant management can void a paid-out after shift close",
     "Paid-out not found or already voided",
+    "Card paid-outs can be voided only while the shift is open",
     "This shift belongs to a closed business day and can no longer be corrected",
     "This shift has no close report to update",
     "Choose at least one order to assign",
@@ -332,6 +333,77 @@ export async function voidShiftPaidOutAction(
   };
 }
 
+// A supplier paid with the business card during the shift. Recorded for the
+// shift report only: it never changes expected cash or the card terminal total.
+export async function addShiftCardPaidOutAction(
+  _previousState: ShiftActionState,
+  formData: FormData
+): Promise<ShiftActionState> {
+  const session = await requireRestaurantAdmin();
+  const supabase = getSupabaseAdmin();
+  const shiftId = formString(formData, "shift_id", 80);
+  const reason = formString(formData, "reason", 300);
+  const amount = moneyValue(formData, "amount");
+
+  if (!supabase) return { error: "Shift service is unavailable." };
+  if (!shiftId || amount === null || amount <= 0 || !reason) {
+    return { error: "Enter a paid-out amount and reason." };
+  }
+
+  if (formData.get("confirm_duplicate") !== "on") {
+    const { data: sameAmount } = await supabase
+      .from("shift_card_paid_outs")
+      .select("reason")
+      .eq("restaurant_id", session.restaurantId)
+      .eq("shift_id", shiftId)
+      .eq("amount", amount)
+      .is("voided_at", null)
+      .order("recorded_at", { ascending: false })
+      .limit(1);
+    const existing = sameAmount?.[0];
+    if (existing) {
+      return {
+        duplicateWarning: `A card paid-out of the same amount is already recorded on this shift ("${String(existing.reason).slice(0, 80)}"). Is this a different payment?`
+      };
+    }
+  }
+
+  const { error } = await supabase.rpc("add_shift_card_paid_out", {
+    event_actor_user_id: session.userId,
+    requested_amount: amount,
+    requested_reason: reason,
+    target_restaurant_id: session.restaurantId,
+    target_shift_id: shiftId
+  });
+  if (error) return { error: friendlyShiftError(error.message) };
+
+  refreshShiftViews();
+  return { success: "Card paid-out recorded." };
+}
+
+export async function voidShiftCardPaidOutAction(
+  _previousState: ShiftActionState,
+  formData: FormData
+): Promise<ShiftActionState> {
+  const session = await requireRestaurantAdmin();
+  const supabase = getSupabaseAdmin();
+  const paidOutId = formString(formData, "paid_out_id", 80);
+  const reason = formString(formData, "reason", 300);
+  if (!supabase) return { error: "Shift service is unavailable." };
+  if (!paidOutId || !reason) return { error: "Enter a reason for voiding this paid-out." };
+
+  const { error } = await supabase.rpc("void_shift_card_paid_out", {
+    event_actor_user_id: session.userId,
+    requested_reason: reason,
+    target_paid_out_id: paidOutId,
+    target_restaurant_id: session.restaurantId
+  });
+  if (error) return { error: friendlyShiftError(error.message) };
+  refreshShiftViews();
+  revalidatePath("/admin/finance/paid-outs");
+  return { success: "Card paid-out voided. Its audit record was retained." };
+}
+
 // Attach a receipt photo/PDF to a paid-out on the open shift. The uploader only
 // learns that the receipt was attached; what is read from it is Finance-only.
 export async function attachPaidOutReceiptAction(
@@ -341,6 +413,7 @@ export async function attachPaidOutReceiptAction(
   const session = await requireRestaurantAdmin();
   const supabase = getSupabaseAdmin();
   const paidOutId = formString(formData, "paid_out_id", 80);
+  const card = formData.get("kind") === "card";
   const file = formData.get("receipt");
   if (!supabase) return { error: "Shift service is unavailable." };
   if (!/^[0-9a-f-]{36}$/i.test(paidOutId)) return { error: "Choose a paid-out." };
@@ -368,9 +441,8 @@ export async function attachPaidOutReceiptAction(
     .upload(storagePath, inspected.bytes, { contentType: inspected.contentType, upsert: false });
   if (uploadError) return { error: "The receipt upload failed. Try again." };
 
-  const { error } = await supabase.rpc("create_paid_out_receipt_job", {
+  const job = {
     target_restaurant_id: session.restaurantId,
-    target_paid_out_id: paidOutId,
     requested_document_id: documentId,
     requested_storage_path: storagePath,
     requested_original_name: inspected.originalName,
@@ -379,7 +451,10 @@ export async function attachPaidOutReceiptAction(
     requested_page_count: inspected.pageCount,
     requested_file_hash: inspected.originalHash,
     event_actor_user_id: session.userId
-  });
+  };
+  const { error } = card
+    ? await supabase.rpc("create_card_paid_out_receipt_job", { ...job, target_card_paid_out_id: paidOutId })
+    : await supabase.rpc("create_paid_out_receipt_job", { ...job, target_paid_out_id: paidOutId });
   if (error) {
     await supabase.storage.from(FINANCE_DOCUMENT_BUCKET).remove([storagePath]);
     return { error: receiptAttachError(error.message) };

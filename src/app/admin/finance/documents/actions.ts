@@ -203,7 +203,7 @@ export async function approveFinanceDocumentAction(formData: FormData) {
 
   const [{ data: category }, { data: document }] = await Promise.all([
     admin.from("finance_categories").select("id").eq("id", categoryId).eq("restaurant_id", session.restaurantId).eq("is_active", true).maybeSingle(),
-    admin.from("finance_documents").select("id,status,duplicate_of_document_id,shift_paid_out_id").eq("id", documentId).eq("restaurant_id", session.restaurantId).maybeSingle()
+    admin.from("finance_documents").select("id,status,duplicate_of_document_id,shift_paid_out_id,shift_card_paid_out_id").eq("id", documentId).eq("restaurant_id", session.restaurantId).maybeSingle()
   ]);
   if (!category || !document || document.status !== "extracted") fail(path, "This bill or category is no longer available.");
   if (document.duplicate_of_document_id) {
@@ -230,11 +230,14 @@ export async function approveFinanceDocumentAction(formData: FormData) {
     fail(path, "A similar expense already exists. Review the warning and explicitly confirm if this is a different bill.");
   }
 
-  // A receipt attached at the till: post it and link it to its paid-out.
-  if (document.shift_paid_out_id) {
+  // A receipt attached at the till: post it and link it to its cash or card paid-out.
+  if (document.shift_paid_out_id || document.shift_card_paid_out_id) {
+    const card = Boolean(document.shift_card_paid_out_id);
     const mismatchReason = String(formData.get("mismatch_reason") ?? "").trim();
     if (mismatchReason.length > 300) fail(path, "The mismatch reason can be up to 300 characters.");
-    const { data: receiptExpenseId, error: receiptError } = await admin.rpc("approve_finance_paid_out_receipt_v2", {
+    const { data: receiptExpenseId, error: receiptError } = await admin.rpc(card
+      ? "approve_finance_card_paid_out_receipt"
+      : "approve_finance_paid_out_receipt_v2", {
       ...allocation,
       target_restaurant_id: session.restaurantId,
       target_document_id: documentId,
@@ -256,7 +259,9 @@ export async function approveFinanceDocumentAction(formData: FormData) {
     revalidatePath("/admin/finance");
     revalidatePath("/admin/finance/paid-outs");
     revalidatePath("/admin/shifts");
-    redirect(`/admin/finance?success=${encodeURIComponent("Bill saved and matched to the till payment.")}`);
+    redirect(`/admin/finance?success=${encodeURIComponent(card
+      ? "Bill saved and matched to the card payment."
+      : "Bill saved and matched to the till payment.")}`);
   }
 
   if (formData.get("pay_from_till") === "on") {

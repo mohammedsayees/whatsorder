@@ -54,6 +54,7 @@ const report: ShiftCloseReportSnapshot = {
   report_generated_at: "2026-07-17T15:20:00.000Z",
   correction_reason: null,
   paid_outs: null,
+  card_paid_outs: null,
   other_income_entries: null,
   credit_sales: null,
   opening_check: null
@@ -154,6 +155,21 @@ describe("renderShiftCloseThermalReport", () => {
     expect(html).toContain("1 voided paid-out not counted.");
     expect(html).toContain("Used oil sale: 10 L");
     expect(html).toContain("Total receipts");
+  });
+
+  it("lists card paid-outs on their own, outside the cash drawer", () => {
+    expect(renderShiftCloseThermalReport(report)).not.toContain("CARD PAID-OUTS");
+    const html = renderShiftCloseThermalReport({
+      ...report,
+      card_paid_outs: [
+        { id: "c1", amount: 250.5, reason: "Meat supplier", recorded_at: "2026-07-17T05:00:00Z", voided_at: null, void_reason: null },
+        { id: "c2", amount: 99, reason: "Wrong entry", recorded_at: "2026-07-17T05:01:00Z", voided_at: "2026-07-17T06:00:00Z", void_reason: "Mistake" }
+      ]
+    });
+    expect(html).toContain("CARD PAID-OUTS");
+    expect(html).toContain("Meat supplier");
+    expect(html).not.toContain("Wrong entry");
+    expect(html.indexOf("Meat supplier")).toBeGreaterThan(html.indexOf("Expected cash"));
   });
 
   it("prints sales by payment and a credit block without customer names", () => {

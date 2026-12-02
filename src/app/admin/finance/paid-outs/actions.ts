@@ -26,6 +26,11 @@ function uuidField(formData: FormData, name: string) {
   return UUID.test(value) ? value : null;
 }
 
+// Card paid-outs (business card) use their own RPCs; anything else is cash.
+function cardKind(formData: FormData) {
+  return formData.get("kind") === "card";
+}
+
 // Map database guard messages to staff-friendly text; never echo raw errors.
 function friendlyError(message: string | undefined) {
   const text = message ?? "";
@@ -53,14 +58,16 @@ export async function linkPaidOutToExpenseAction(formData: FormData) {
   if (!paidOutId || !expenseId) fail("Choose the expense to link.");
   const rawReason = String(formData.get("mismatch_reason") ?? "").trim();
   if (rawReason.length > 300) fail("The mismatch reason can be up to 300 characters.");
-  const { error } = await admin.rpc("link_finance_paid_out_to_expense", {
+  const common = {
     target_restaurant_id: session.restaurantId,
-    target_paid_out_id: paidOutId,
     target_expense_id: expenseId,
     confirm_mismatch: formData.get("confirm_mismatch") === "on",
     requested_mismatch_reason: rawReason || null,
     event_actor_user_id: session.userId
-  });
+  };
+  const { error } = cardKind(formData)
+    ? await admin.rpc("link_finance_card_paid_out_to_expense", { ...common, target_card_paid_out_id: paidOutId })
+    : await admin.rpc("link_finance_paid_out_to_expense", { ...common, target_paid_out_id: paidOutId });
   if (error) fail(friendlyError(error.message));
   done("Paid-out linked to the bill.");
 }
@@ -76,16 +83,19 @@ export async function convertPaidOutToExpenseAction(formData: FormData) {
   const supplier = rawSupplier ? requiredText(rawSupplier, 160) : null;
   if (rawDescription && !description) fail("Descriptions can be up to 240 characters.");
   if (rawSupplier && !supplier) fail("Supplier names can be up to 160 characters.");
-  const { error } = await admin.rpc("convert_finance_paid_out_to_expense", {
+  const card = cardKind(formData);
+  const common = {
     target_restaurant_id: session.restaurantId,
-    target_paid_out_id: paidOutId,
     requested_category_id: categoryId,
     requested_description: description,
     requested_supplier_name: supplier,
     event_actor_user_id: session.userId
-  });
+  };
+  const { error } = card
+    ? await admin.rpc("convert_finance_card_paid_out_to_expense", { ...common, target_card_paid_out_id: paidOutId })
+    : await admin.rpc("convert_finance_paid_out_to_expense", { ...common, target_paid_out_id: paidOutId });
   if (error) fail(friendlyError(error.message));
-  done("Paid-out recorded as a cash expense.");
+  done(card ? "Paid-out recorded as a card expense." : "Paid-out recorded as a cash expense.");
 }
 
 export async function dismissPaidOutAction(formData: FormData) {
@@ -93,12 +103,14 @@ export async function dismissPaidOutAction(formData: FormData) {
   const paidOutId = uuidField(formData, "paid_out_id");
   const reason = requiredText(formData.get("reason"), 300);
   if (!paidOutId || !reason) fail("Give a reason (up to 300 characters) for marking this as not an expense.");
-  const { error } = await admin.rpc("dismiss_finance_paid_out", {
+  const common = {
     target_restaurant_id: session.restaurantId,
-    target_paid_out_id: paidOutId,
     requested_reason: reason,
     event_actor_user_id: session.userId
-  });
+  };
+  const { error } = cardKind(formData)
+    ? await admin.rpc("dismiss_finance_card_paid_out", { ...common, target_card_paid_out_id: paidOutId })
+    : await admin.rpc("dismiss_finance_paid_out", { ...common, target_paid_out_id: paidOutId });
   if (error) fail(friendlyError(error.message));
   done("Paid-out marked as not an expense.");
 }
