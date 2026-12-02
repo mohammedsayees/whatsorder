@@ -81,7 +81,12 @@ export default async function EatsSettingsPage({
         </div>
         <p className="mt-2 text-sm text-stone-600">{status.text}</p>
         {view.status === "paused" && view.pauseReason ? (
-          <p className="mt-1 text-sm text-stone-500">Reason: {view.pauseReason}</p>
+          <p className="mt-1 text-sm text-stone-500">Reason: {view.pauseReason}.</p>
+        ) : null}
+        {view.status === "paused" && !view.ownerCanResume ? (
+          <p className="mt-1 text-sm font-semibold text-amber-800">
+            This listing was paused automatically several times in 30 days. Contact WhatsOrder support to resume it.
+          </p>
         ) : null}
       </section>
 

@@ -3,13 +3,20 @@ import "server-only";
 import { getTenantAccess } from "@/lib/billing-data";
 import { normalizeCuisineTags, type EatsArea, type EatsCuisineTag } from "@/lib/eats";
 import {
+  EATS_ACCEPT_MINUTES,
   allChecksPass,
+  autoPauseReason,
   evaluateEatsEligibility,
   isEatsListingStatus,
+  missedOrderWindowStart,
   nextListingStatus,
+  ownerCanResume,
+  shouldAutoPause,
   type EatsCheck,
   type EatsListingStatus
 } from "@/lib/eats-eligibility";
+import { resolveDailySummaryPhones } from "@/lib/daily-summary/recipients";
+import { sendOwnerMessage } from "@/lib/daily-summary/send";
 import { getEatsAreas, revalidateEatsCaches } from "@/lib/eats-data";
 import { haversineKm } from "@/lib/geo";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -23,6 +30,8 @@ export type EatsListingView = {
   liveSince: string | null;
   pausedAt: string | null;
   pauseReason: string | null;
+  /** False after too many automatic pauses: only support can resume. */
+  ownerCanResume: boolean;
   checks: EatsCheck[];
   areas: EatsArea[];
 };
@@ -205,6 +214,7 @@ export async function getEatsListingView(restaurantId: string): Promise<EatsList
     liveSince: restaurant.marketplace_live_since,
     pausedAt: restaurant.marketplace_paused_at,
     pauseReason: restaurant.marketplace_pause_reason,
+    ownerCanResume: ownerCanResume(await countSystemPauses(restaurantId)),
     checks,
     areas
   };
@@ -223,6 +233,13 @@ export async function saveEatsListing(
   const current = isEatsListingStatus(restaurant.marketplace_status) ? restaurant.marketplace_status : "off";
   if (current === "hidden") {
     return { status: current, error: "Your listing was hidden by WhatsOrder support. Contact us to restore it." };
+  }
+
+  if (current === "paused" && input.listed && !ownerCanResume(await countSystemPauses(restaurantId))) {
+    return {
+      status: current,
+      error: "Your listing was paused automatically several times this month. Contact WhatsOrder support to resume it."
+    };
   }
 
   let areaId: string | null = null;
@@ -255,4 +272,208 @@ export async function saveEatsListing(
   const reason =
     current === "paused" ? "owner resumed listing" : current === "off" ? "owner turned listing on" : "owner updated listing";
   return { status: await applyStatus(restaurant, next, "owner", reason, details) };
+}
+
+// ── auto-pause ────────────────────────────────────────────────────────────────
+
+async function countSystemPauses(restaurantId: string): Promise<number> {
+  const { count } = await requireAdmin()
+    .from("eats_listing_events")
+    .select("id", { count: "exact", head: true })
+    .eq("restaurant_id", restaurantId)
+    .eq("to_status", "paused")
+    .eq("actor", "system")
+    .gte("created_at", new Date(Date.now() - 30 * 86_400_000).toISOString());
+  return count ?? 0;
+}
+
+async function lastWentLiveAt(restaurantId: string): Promise<Date | null> {
+  const { data } = await requireAdmin()
+    .from("eats_listing_events")
+    .select("created_at")
+    .eq("restaurant_id", restaurantId)
+    .eq("to_status", "live")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return data ? new Date((data as { created_at: string }).created_at) : null;
+}
+
+async function notifyOwnerOfPause(restaurantId: string, reason: string) {
+  try {
+    const { data } = await requireAdmin()
+      .from("restaurants")
+      .select("name,owner_phone,daily_summary_phone,daily_summary_phones,phone_country_code")
+      .eq("id", restaurantId)
+      .single();
+    if (!data) return;
+    const restaurant = data as {
+      name: string;
+      owner_phone: string | null;
+      daily_summary_phone: string | null;
+      daily_summary_phones: unknown;
+      phone_country_code: string | null;
+    };
+    const [phone] = resolveDailySummaryPhones(restaurant);
+    await sendOwnerMessage(
+      restaurantId,
+      phone ?? null,
+      `WhatsOrder Eats: ${restaurant.name} is paused because ${reason}. ` +
+        "Accept new orders quickly, then resume your listing in Admin > Settings > WhatsOrder Eats.",
+      restaurant.phone_country_code ?? undefined
+    );
+  } catch (error) {
+    // The paused status and reason are shown in admin either way.
+    console.error("WhatsOrder Eats pause alert failed", { restaurantId, error: String(error) });
+  }
+}
+
+/**
+ * Pause a live listing when too many Eats orders went unaccepted. Runs after
+ * every new Eats order and from the daily job. Returns true when it paused.
+ */
+export async function checkEatsAutoPause(restaurantId: string): Promise<boolean> {
+  const restaurant = await loadRestaurant(restaurantId);
+  const status = isEatsListingStatus(restaurant.marketplace_status) ? restaurant.marketplace_status : "off";
+  if (status !== "live") return false;
+
+  const since = missedOrderWindowStart(new Date(), await lastWentLiveAt(restaurantId));
+  const { data, error } = await requireAdmin().rpc("eats_missed_order_count", {
+    target_restaurant_id: restaurantId,
+    not_before: since.toISOString(),
+    accept_minutes: EATS_ACCEPT_MINUTES
+  });
+  if (error) throw new Error(error.message);
+  const missed = Number(data ?? 0);
+  if (!shouldAutoPause(status, missed)) return false;
+
+  const reason = autoPauseReason(missed);
+  await applyStatus(restaurant, "paused", "system", reason, {
+    marketplace_paused_at: new Date().toISOString(),
+    marketplace_pause_reason: reason
+  });
+  await notifyOwnerOfPause(restaurantId, reason.charAt(0).toLowerCase() + reason.slice(1));
+  return true;
+}
+
+/** Daily job: refresh every opted-in listing and apply auto-pause. */
+export async function runEatsDailyMaintenance(): Promise<{ checked: number; changed: number; paused: number }> {
+  const { data, error } = await requireAdmin()
+    .from("restaurants")
+    .select("id,marketplace_status")
+    .in("marketplace_status", ["pending", "live"]);
+  if (error) throw new Error(error.message);
+
+  let changed = 0;
+  let paused = 0;
+  for (const row of (data ?? []) as { id: string; marketplace_status: string }[]) {
+    try {
+      const next = await refreshEatsListing(row.id, "system");
+      if (next !== row.marketplace_status) changed += 1;
+      if (next === "live" && (await checkEatsAutoPause(row.id))) paused += 1;
+    } catch (failure) {
+      console.error("WhatsOrder Eats maintenance failed for a restaurant", {
+        restaurantId: row.id,
+        error: String(failure)
+      });
+    }
+  }
+  return { checked: (data ?? []).length, changed, paused };
+}
+
+// ── super admin ───────────────────────────────────────────────────────────────
+
+export type EatsSuperAdminAction = "hide" | "restore" | "resume";
+
+/** Super-admin controls. Restore and resume go back through the checks. */
+export async function superAdminUpdateListing(restaurantId: string, action: EatsSuperAdminAction) {
+  const restaurant = await loadRestaurant(restaurantId);
+  if (action === "hide") {
+    await applyStatus(restaurant, "hidden", "super_admin", "hidden by WhatsOrder support");
+    return;
+  }
+  const current = isEatsListingStatus(restaurant.marketplace_status) ? restaurant.marketplace_status : "off";
+  if ((action === "restore" && current !== "hidden") || (action === "resume" && current !== "paused")) {
+    return;
+  }
+  await applyStatus(
+    restaurant,
+    "pending",
+    "super_admin",
+    action === "restore" ? "restored by WhatsOrder support" : "resumed by WhatsOrder support"
+  );
+  await refreshEatsListing(restaurantId, "super_admin");
+}
+
+export type EatsSuperAdminRow = {
+  id: string;
+  name: string;
+  slug: string;
+  status: EatsListingStatus;
+  areaSlug: string | null;
+  liveSince: string | null;
+  pauseReason: string | null;
+};
+
+export async function listEatsListingsForSuperAdmin(): Promise<EatsSuperAdminRow[]> {
+  const admin = requireAdmin();
+  const [{ data, error }, areas] = await Promise.all([
+    admin
+      .from("restaurants")
+      .select("id,name,slug,marketplace_status,marketplace_area_id,marketplace_live_since,marketplace_pause_reason")
+      .neq("marketplace_status", "off")
+      .order("name"),
+    admin.from("eats_areas").select("id,slug")
+  ]);
+  if (error) throw new Error(error.message);
+  const areaSlugs = new Map(((areas.data ?? []) as { id: string; slug: string }[]).map((area) => [area.id, area.slug]));
+  return ((data ?? []) as Record<string, string | null>[]).map((row) => ({
+    id: String(row.id),
+    name: String(row.name),
+    slug: String(row.slug),
+    status: isEatsListingStatus(row.marketplace_status) ? row.marketplace_status : "off",
+    areaSlug: row.marketplace_area_id ? areaSlugs.get(row.marketplace_area_id) ?? null : null,
+    liveSince: row.marketplace_live_since,
+    pauseReason: row.marketplace_pause_reason
+  }));
+}
+
+export type EatsGateMetrics = {
+  home_restaurants: number;
+  live_restaurants: number;
+  retention_eligible: number;
+  retention_kept: number;
+  eats_visits: number;
+  eats_orders: number;
+  new_customer_orders: number;
+  eats_customers: number;
+  reordering_customers: number;
+  timed_orders: number;
+  accepted_in_time: number;
+};
+
+export async function getEatsGateMetrics(areaSlug: string, from: Date, to: Date): Promise<EatsGateMetrics> {
+  const { data, error } = await requireAdmin()
+    .rpc("eats_gate_metrics", {
+      target_area_slug: areaSlug,
+      range_start: from.toISOString(),
+      range_end: to.toISOString()
+    })
+    .single();
+  if (error) throw new Error(error.message);
+  const row = (data ?? {}) as Record<string, unknown>;
+  const n = (key: keyof EatsGateMetrics) => Number(row[key] ?? 0) || 0;
+  return {
+    home_restaurants: n("home_restaurants"),
+    live_restaurants: n("live_restaurants"),
+    retention_eligible: n("retention_eligible"),
+    retention_kept: n("retention_kept"),
+    eats_visits: n("eats_visits"),
+    eats_orders: n("eats_orders"),
+    new_customer_orders: n("new_customer_orders"),
+    eats_customers: n("eats_customers"),
+    reordering_customers: n("reordering_customers"),
+    timed_orders: n("timed_orders"),
+    accepted_in_time: n("accepted_in_time")
+  };
 }

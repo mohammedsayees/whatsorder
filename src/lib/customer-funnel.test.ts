@@ -28,6 +28,15 @@ describe("parseFunnelPayload", () => {
     ).toMatchObject({ detail: "out_of_range", fulfilmentType: "delivery", orderId: "49000000-0000-4000-8000-00000000000a" });
   });
 
+  it("accepts the Eats source on a menu view only", () => {
+    expect(parseFunnelPayload({ restaurantId, sessionId, event: "menu_view", detail: "eats" })).toMatchObject({
+      event: "menu_view",
+      detail: "eats"
+    });
+    expect(parseFunnelPayload({ restaurantId, sessionId, event: "checkout_blocked", detail: "eats" })).toBeNull();
+    expect(parseFunnelPayload({ restaurantId, sessionId, event: "menu_view", detail: "closed" })).toBeNull();
+  });
+
   it.each([
     null,
     [],

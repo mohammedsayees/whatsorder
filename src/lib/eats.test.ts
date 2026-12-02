@@ -202,3 +202,31 @@ describe("rankListings", () => {
     expect(isListingOpen(listing({}), now)).toBe(true);
   });
 });
+
+describe("auto-pause rules", () => {
+  it("pauses a live listing at 3 missed orders only", async () => {
+    const { shouldAutoPause } = await import("@/lib/eats-eligibility");
+    expect(shouldAutoPause("live", 2)).toBe(false);
+    expect(shouldAutoPause("live", 3)).toBe(true);
+    expect(shouldAutoPause("pending", 5)).toBe(false);
+    expect(shouldAutoPause("paused", 5)).toBe(false);
+  });
+
+  it("starts the window at the later of 24 hours ago and the last go-live", async () => {
+    const { missedOrderWindowStart } = await import("@/lib/eats-eligibility");
+    const now = new Date("2026-12-02T12:00:00Z");
+    expect(missedOrderWindowStart(now, null).toISOString()).toBe("2026-12-01T12:00:00.000Z");
+    expect(missedOrderWindowStart(now, new Date("2026-11-20T00:00:00Z")).toISOString()).toBe(
+      "2026-12-01T12:00:00.000Z"
+    );
+    expect(missedOrderWindowStart(now, new Date("2026-12-02T09:00:00Z")).toISOString()).toBe(
+      "2026-12-02T09:00:00.000Z"
+    );
+  });
+
+  it("sends the third auto-pause in 30 days to support", async () => {
+    const { ownerCanResume } = await import("@/lib/eats-eligibility");
+    expect(ownerCanResume(2)).toBe(true);
+    expect(ownerCanResume(3)).toBe(false);
+  });
+});

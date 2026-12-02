@@ -182,3 +182,35 @@ export function nextListingStatus(
   }
   return checksPass ? "live" : "pending";
 }
+
+// ── auto-pause ────────────────────────────────────────────────────────────────
+
+/** Eats orders not accepted within this many minutes count as missed. */
+export const EATS_ACCEPT_MINUTES = 10;
+/** Missed orders within the window that pause a live listing. */
+export const EATS_MISSED_ORDERS_TO_PAUSE = 3;
+export const EATS_MISSED_WINDOW_HOURS = 24;
+/** From this many automatic pauses in 30 days, only a super admin can resume. */
+export const EATS_PAUSES_BEFORE_SUPPORT = 3;
+
+/**
+ * Start of the missed-order window: the last 24 hours, but never before the
+ * listing last went live, so a resumed listing starts with a clean slate.
+ */
+export function missedOrderWindowStart(now: Date, lastLiveAt: Date | null): Date {
+  const dayAgo = new Date(now.getTime() - EATS_MISSED_WINDOW_HOURS * 3_600_000);
+  return lastLiveAt && lastLiveAt > dayAgo ? lastLiveAt : dayAgo;
+}
+
+export function shouldAutoPause(status: EatsListingStatus, missedOrders: number): boolean {
+  return status === "live" && missedOrders >= EATS_MISSED_ORDERS_TO_PAUSE;
+}
+
+/** Owner may resume a paused listing unless it was auto-paused too often. */
+export function ownerCanResume(systemPausesLast30Days: number): boolean {
+  return systemPausesLast30Days < EATS_PAUSES_BEFORE_SUPPORT;
+}
+
+export function autoPauseReason(missedOrders: number): string {
+  return `${missedOrders} WhatsOrder Eats orders were not accepted within ${EATS_ACCEPT_MINUTES} minutes`;
+}

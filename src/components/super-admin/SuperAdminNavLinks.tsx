@@ -6,14 +6,16 @@ import {
   Building2,
   ClipboardCheck,
   LayoutDashboard,
-  ReceiptText
+  ReceiptText,
+  Store
 } from "lucide-react";
 
 const navItems = [
   { href: "/super-admin", label: "Overview", icon: LayoutDashboard },
   { href: "/super-admin/restaurants", label: "Restaurants", icon: Building2 },
   { href: "/super-admin/billing", label: "Billing", icon: ReceiptText },
-  { href: "/super-admin/onboarding", label: "Onboarding", icon: ClipboardCheck }
+  { href: "/super-admin/onboarding", label: "Onboarding", icon: ClipboardCheck },
+  { href: "/super-admin/eats", label: "Eats", icon: Store }
 ];
 
 export function SuperAdminNavLinks({ mobile = false }: { mobile?: boolean }) {
