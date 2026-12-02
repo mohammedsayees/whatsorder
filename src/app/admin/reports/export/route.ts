@@ -9,6 +9,11 @@ import {
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { getOtherIncomeForReport } from "@/lib/business-day-data";
 import { otherIncomeCategoryLabels, otherIncomePaymentLabels } from "@/lib/business-day";
+import {
+  customerCreditLocalDateString,
+  getCustomerCreditReportInputs
+} from "@/lib/customer-credit-data";
+import { buildCustomerCreditReport, creditReportToCsv } from "@/lib/customer-credit-report";
 
 const exportableTabs: ReportTab[] = [
   "overview",
@@ -18,7 +23,8 @@ const exportableTabs: ReportTab[] = [
   "products",
   "customers",
   "fulfilment",
-  "sources"
+  "sources",
+  "credit"
 ];
 
 export async function GET(request: Request) {
@@ -39,6 +45,29 @@ export async function GET(request: Request) {
     new Date(),
     restaurant
   );
+  const filename = `whatsorder-${restaurant.slug}-${tab}-${range.startDate}-to-${range.endDate}.csv`;
+  const csvResponse = (csv: string) =>
+    new Response(`\uFEFF${csv}`, {
+      headers: {
+        "Cache-Control": "private, no-store",
+        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Content-Type": "text/csv; charset=utf-8"
+      }
+    });
+
+  if (tab === "credit") {
+    // Scoped to the session's restaurant; does not need the order report.
+    const report = buildCustomerCreditReport(
+      await getCustomerCreditReportInputs(restaurant.id),
+      {
+        today: customerCreditLocalDateString(restaurant.time_zone ?? "Asia/Dubai"),
+        startIso: range.startIso,
+        endExclusiveIso: range.endExclusiveIso
+      }
+    );
+    return csvResponse(creditReportToCsv(report));
+  }
+
   const orders = await getOrdersForReport(
     restaurant.id,
     range.startIso,
@@ -67,13 +96,6 @@ export async function GET(request: Request) {
         ])
       ].map((row) => row.map(csvCell).join(",")).join("\n")
     : reportToCsv(tab, buildRestaurantReport(orders, customers, restaurant));
-  const filename = `whatsorder-${restaurant.slug}-${tab}-${range.startDate}-to-${range.endDate}.csv`;
 
-  return new Response(`\uFEFF${csv}`, {
-    headers: {
-      "Cache-Control": "private, no-store",
-      "Content-Disposition": `attachment; filename="${filename}"`,
-      "Content-Type": "text/csv; charset=utf-8"
-    }
-  });
+  return csvResponse(csv);
 }

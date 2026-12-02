@@ -1,6 +1,7 @@
 import "server-only";
 
 import { calculateCustomerCreditSummary } from "@/lib/customer-credit";
+import type { CreditReportInput } from "@/lib/customer-credit-report";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import type {
   Customer,
@@ -253,6 +254,91 @@ export async function getCustomerCreditPortfolio(restaurantId: string) {
     outstanding: Number(value.outstanding ?? 0),
     overdue: Number(value.overdue ?? 0)
   } satisfies CustomerCreditPortfolio;
+}
+
+const creditReportPageSize = 1000;
+const creditReportMaxEntries = 50_000;
+
+/**
+ * Every credit account of one restaurant with its full ledger, for the
+ * Reports > Credit tab. Scoped by restaurant_id on every query (service-role
+ * client bypasses RLS). Disabled accounts are included so balances left on
+ * them are still reported.
+ */
+export async function getCustomerCreditReportInputs(
+  restaurantId: string
+): Promise<CreditReportInput[]> {
+  const admin = getSupabaseAdmin();
+  if (!admin) return [];
+
+  const accountsResult = await admin
+    .from("customer_credit_accounts")
+    .select("id, customer_id, is_enabled, credit_limit, terms_days")
+    .eq("restaurant_id", restaurantId)
+    .limit(5000);
+  if (accountsResult.error) {
+    throw new Error("Customer credit accounts could not be loaded.");
+  }
+  const accounts = (accountsResult.data ?? []) as Array<
+    Pick<CustomerCreditAccount, "id" | "customer_id" | "is_enabled" | "credit_limit" | "terms_days">
+  >;
+  if (accounts.length === 0) return [];
+
+  const customerIds = accounts.map((account) => account.customer_id);
+  const customers = new Map<string, { name: string; phone: string }>();
+  for (let index = 0; index < customerIds.length; index += 200) {
+    const { data, error } = await admin
+      .from("customers")
+      .select("id, name, phone")
+      .eq("restaurant_id", restaurantId)
+      .in("id", customerIds.slice(index, index + 200));
+    if (error) throw new Error("Credit customers could not be loaded.");
+    for (const row of (data ?? []) as Array<{ id: string; name: string; phone: string }>) {
+      customers.set(row.id, { name: row.name, phone: row.phone });
+    }
+  }
+
+  const entriesByAccount = new Map<string, CreditReportInput["entries"]>();
+  for (let from = 0; ; from += creditReportPageSize) {
+    if (from >= creditReportMaxEntries) {
+      throw new Error("Too many credit entries to report synchronously.");
+    }
+    const { data, error } = await admin
+      .from("customer_credit_entries")
+      .select("id, account_id, entry_type, amount, due_date, created_at")
+      .eq("restaurant_id", restaurantId)
+      // Stable order matching customer_credit_entries_account_created.
+      .order("account_id", { ascending: true })
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + creditReportPageSize - 1);
+    if (error) throw new Error("Customer credit history could not be loaded.");
+    const page = (data ?? []) as Array<
+      Pick<CustomerCreditEntry, "account_id" | "entry_type" | "amount" | "due_date" | "created_at">
+    >;
+    for (const entry of page) {
+      const list = entriesByAccount.get(entry.account_id) ?? [];
+      list.push({
+        amount: Number(entry.amount),
+        created_at: entry.created_at,
+        due_date: entry.due_date,
+        entry_type: entry.entry_type
+      });
+      entriesByAccount.set(entry.account_id, list);
+    }
+    if (page.length < creditReportPageSize) break;
+  }
+
+  return accounts.map((account) => ({
+    account: {
+      customer_id: account.customer_id,
+      is_enabled: account.is_enabled,
+      credit_limit: Number(account.credit_limit),
+      terms_days: Number(account.terms_days)
+    },
+    customer: customers.get(account.customer_id) ?? { name: "Unknown customer", phone: "" },
+    entries: entriesByAccount.get(account.id) ?? []
+  }));
 }
 
 export { localDateString as customerCreditLocalDateString };

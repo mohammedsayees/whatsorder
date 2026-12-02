@@ -27,7 +27,8 @@ export type ReportTab =
   | "products"
   | "customers"
   | "fulfilment"
-  | "sources";
+  | "sources"
+  | "credit";
 
 export type ReportRange = {
   endDate: string;
