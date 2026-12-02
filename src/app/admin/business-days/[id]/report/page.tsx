@@ -4,7 +4,11 @@ import { ArrowLeft } from "lucide-react";
 import { BusinessDayReportActions } from "@/components/admin/BusinessDayReportActions";
 import { otherIncomeCategoryLabels, otherIncomePaymentLabels } from "@/lib/business-day";
 import { breakdownWithoutUnbilled, cashSalesSplit, unbilledFromReport } from "@/lib/unbilled-sales";
-import { getBusinessDayReportView, getUnbilledSalesForShifts } from "@/lib/business-day-data";
+import {
+  getBusinessDayReportView,
+  getCardPaidOutsForShifts,
+  getUnbilledSalesForShifts
+} from "@/lib/business-day-data";
 import { formatCurrency } from "@/lib/currency";
 import { formatRestaurantShortDateTime } from "@/lib/date-time";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
@@ -37,12 +41,15 @@ export default async function BusinessDayReportPage({
   const money = (value: number) => formatCurrency(value, report);
   // Unbilled sales are stored as receipts but reported as sales.
   const unbilledTotal = unbilledFromReport(report).total;
-  const cashSales = cashSalesSplit(
-    report.cash_order_sales,
+  const shiftIds = report.shifts.map((shift) => shift.id);
+  const [unbilledSales, cardPaidOuts] = await Promise.all([
     unbilledTotal > 0
-      ? await getUnbilledSalesForShifts(session, report.shifts.map((shift) => shift.id))
-      : { total: 0, byMethod: {} }
-  );
+      ? getUnbilledSalesForShifts(session, shiftIds)
+      : Promise.resolve({ total: 0, byMethod: {} }),
+    getCardPaidOutsForShifts(session, shiftIds)
+  ]);
+  const cashSales = cashSalesSplit(report.cash_order_sales, unbilledSales);
+  const shiftNames = new Map(report.shifts.map((shift) => [shift.id, shift.name]));
   const cashOtherIncome = Math.round((report.cash_other_income_total - cashSales.unbilled) * 100) / 100;
   const otherIncomeBreakdown = breakdownWithoutUnbilled(report.other_income_breakdown);
   const orderCount = report.completed_order_count;
@@ -146,6 +153,13 @@ export default async function BusinessDayReportPage({
               <Metric label="Cash other income" value={money(cashOtherIncome)} />
               <Metric label="Cash paid-outs" value={money(report.cash_paid_out_total)} />
               <Metric label="Net cash movement" value={money(report.net_cash_movement)} />
+              {cardPaidOuts.entries.length ? (
+                <Metric
+                  detail="Business card, not from the till"
+                  label={`Card paid-outs (${cardPaidOuts.entries.length})`}
+                  value={money(cardPaidOuts.total)}
+                />
+              ) : null}
               <Metric label="Card order sales" value={money(report.card_order_sales)} />
               {report.country_code === "IN" ? <Metric label="UPI order sales" value={money(report.upi_order_sales)} /> : null}
               {report.credit ? <Metric label="Customer credit sales" value={money(report.credit.sold_total)} /> : null}
@@ -173,6 +187,31 @@ export default async function BusinessDayReportPage({
                   <span className="font-bold">{money(Number(amount))}</span>
                 </p>
               ))}
+            </div>
+          </section>
+        ) : null}
+
+        {cardPaidOuts.entries.length ? (
+          <section className="mt-6 print:mt-2">
+            <h2 className="text-lg font-black print:text-sm">Card paid-outs</h2>
+            <p className="mt-1 text-xs text-stone-500">
+              Suppliers paid with the business card. Not from the till, so not in cash paid-outs,
+              net cash movement or the card difference.
+            </p>
+            <div className="mt-3 rounded-lg bg-stone-50 p-3 text-sm print:mt-1 print:p-1.5">
+              {cardPaidOuts.entries.map((entry) => (
+                <p className="flex justify-between gap-3 py-1 print:py-0" key={entry.id}>
+                  <span className="min-w-0 break-words">
+                    {entry.reason}
+                    <span className="text-xs text-stone-500"> · {shiftNames.get(entry.shift_id) ?? "Shift"} · {dateTime(entry.recorded_at)}</span>
+                  </span>
+                  <span className="shrink-0 font-bold">{money(entry.amount)}</span>
+                </p>
+              ))}
+              <p className="mt-1 flex justify-between gap-3 border-t border-stone-200 pt-2 font-black print:pt-0.5">
+                <span>Total</span>
+                <span>{money(cardPaidOuts.total)}</span>
+              </p>
             </div>
           </section>
         ) : null}
