@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { Loader2 } from "lucide-react";
 import {
+  addShiftCardPaidOutAction,
   addShiftPaidOutAction,
   attachPaidOutReceiptAction,
   addOtherIncomeAction,
@@ -12,6 +13,7 @@ import {
   declareCashCountAction,
   openShiftAction,
   voidOtherIncomeAction,
+  voidShiftCardPaidOutAction,
   voidShiftPaidOutAction,
   type ShiftActionState
 } from "@/app/admin/shifts/actions";
@@ -253,9 +255,18 @@ export function OpenShiftForm({
   );
 }
 
-export function PaidOutForm({ restaurant, shiftId }: { restaurant: Restaurant; shiftId: string }) {
+export function PaidOutForm({
+  restaurant,
+  shiftId,
+  kind = "cash"
+}: {
+  restaurant: Restaurant;
+  shiftId: string;
+  /** "card": a supplier paid with the business card; never touches the till. */
+  kind?: "cash" | "card";
+}) {
   const [state, action, pending] = useActionState(
-    addShiftPaidOutAction,
+    kind === "card" ? addShiftCardPaidOutAction : addShiftPaidOutAction,
     initialState
   );
   // Controlled so the values survive a duplicate warning round-trip (React
@@ -295,7 +306,7 @@ export function PaidOutForm({ restaurant, shiftId }: { restaurant: Restaurant; s
           maxLength={300}
           name="reason"
           onChange={(event) => setReason(event.target.value)}
-          placeholder="e.g. emergency milk purchase"
+          placeholder={kind === "card" ? "e.g. meat supplier invoice 1043" : "e.g. emergency milk purchase"}
           required
           value={reason}
         />
@@ -314,7 +325,7 @@ export function PaidOutForm({ restaurant, shiftId }: { restaurant: Restaurant; s
         disabled={pending}
         type="submit"
       >
-        {pending ? "Saving…" : "Record paid-out"}
+        {pending ? "Saving…" : kind === "card" ? "Record card paid-out" : "Record paid-out"}
       </button>
       <div className="w-full">
         <ActionMessage state={state} />
@@ -352,13 +363,18 @@ export function PaidOutReceiptForm({ paidOutId }: { paidOutId: string }) {
 export function VoidPaidOutForm({
   paidOutId,
   shiftId,
-  closedShift = false
+  closedShift = false,
+  kind = "cash"
 }: {
   paidOutId: string;
   shiftId: string;
   closedShift?: boolean;
+  kind?: "cash" | "card";
 }) {
-  const [state, action, pending] = useActionState(voidShiftPaidOutAction, initialState);
+  const [state, action, pending] = useActionState(
+    kind === "card" ? voidShiftCardPaidOutAction : voidShiftPaidOutAction,
+    initialState
+  );
   return (
     <details className="mt-2 text-xs">
       <summary className="focus-ring cursor-pointer font-bold text-rose-700">Void incorrect paid-out</summary>

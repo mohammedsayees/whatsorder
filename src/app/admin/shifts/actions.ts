@@ -76,6 +76,7 @@ function friendlyShiftError(message?: string) {
     "Only the shift opener or restaurant management can void a paid-out",
     "Only restaurant management can void a paid-out after shift close",
     "Paid-out not found or already voided",
+    "Card paid-outs can be voided only while the shift is open",
     "This shift belongs to a closed business day and can no longer be corrected",
     "This shift has no close report to update",
     "Choose at least one order to assign",
@@ -330,6 +331,76 @@ export async function voidShiftPaidOutAction(
       ? `Paid-out voided. Shift report updated to version ${reportVersion}.`
       : "Paid-out voided. Expected cash has been updated."
   };
+}
+
+// A supplier paid with the business card during the shift. Recorded for the
+// shift report only: it never changes expected cash or the card terminal total.
+export async function addShiftCardPaidOutAction(
+  _previousState: ShiftActionState,
+  formData: FormData
+): Promise<ShiftActionState> {
+  const session = await requireRestaurantAdmin();
+  const supabase = getSupabaseAdmin();
+  const shiftId = formString(formData, "shift_id", 80);
+  const reason = formString(formData, "reason", 300);
+  const amount = moneyValue(formData, "amount");
+
+  if (!supabase) return { error: "Shift service is unavailable." };
+  if (!shiftId || amount === null || amount <= 0 || !reason) {
+    return { error: "Enter a paid-out amount and reason." };
+  }
+
+  if (formData.get("confirm_duplicate") !== "on") {
+    const { data: sameAmount } = await supabase
+      .from("shift_card_paid_outs")
+      .select("reason")
+      .eq("restaurant_id", session.restaurantId)
+      .eq("shift_id", shiftId)
+      .eq("amount", amount)
+      .is("voided_at", null)
+      .order("recorded_at", { ascending: false })
+      .limit(1);
+    const existing = sameAmount?.[0];
+    if (existing) {
+      return {
+        duplicateWarning: `A card paid-out of the same amount is already recorded on this shift ("${String(existing.reason).slice(0, 80)}"). Is this a different payment?`
+      };
+    }
+  }
+
+  const { error } = await supabase.rpc("add_shift_card_paid_out", {
+    event_actor_user_id: session.userId,
+    requested_amount: amount,
+    requested_reason: reason,
+    target_restaurant_id: session.restaurantId,
+    target_shift_id: shiftId
+  });
+  if (error) return { error: friendlyShiftError(error.message) };
+
+  refreshShiftViews();
+  return { success: "Card paid-out recorded." };
+}
+
+export async function voidShiftCardPaidOutAction(
+  _previousState: ShiftActionState,
+  formData: FormData
+): Promise<ShiftActionState> {
+  const session = await requireRestaurantAdmin();
+  const supabase = getSupabaseAdmin();
+  const paidOutId = formString(formData, "paid_out_id", 80);
+  const reason = formString(formData, "reason", 300);
+  if (!supabase) return { error: "Shift service is unavailable." };
+  if (!paidOutId || !reason) return { error: "Enter a reason for voiding this paid-out." };
+
+  const { error } = await supabase.rpc("void_shift_card_paid_out", {
+    event_actor_user_id: session.userId,
+    requested_reason: reason,
+    target_paid_out_id: paidOutId,
+    target_restaurant_id: session.restaurantId
+  });
+  if (error) return { error: friendlyShiftError(error.message) };
+  refreshShiftViews();
+  return { success: "Card paid-out voided. Its audit record was retained." };
 }
 
 // Attach a receipt photo/PDF to a paid-out on the open shift. The uploader only
