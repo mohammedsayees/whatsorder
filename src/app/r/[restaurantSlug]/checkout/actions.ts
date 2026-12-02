@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { ONBOARDING_TEST_SOURCE, sanitizeAttributionSource } from "@/lib/attribution";
+import { isEatsAttributionSource } from "@/lib/eats";
+import { checkEatsAutoPause } from "@/lib/eats-admin-data";
 import {
   getMenu,
   getMenuOffers,
@@ -541,6 +543,16 @@ export async function createOrderAction(
     // order RPC: it runs after the response, is first-touch only (never
     // overwrites), and can never fail or slow the order.
     after(() => recordOrderAttribution(restaurant.id, orderId, attributionSource));
+    if (isEatsAttributionSource(attributionSource)) {
+      // WhatsOrder Eats auto-pause: earlier Eats orders left unaccepted for
+      // 10+ minutes are counted now. After the response; never blocks or
+      // fails the order.
+      after(() =>
+        checkEatsAutoPause(restaurant.id).catch((error) =>
+          console.error("WhatsOrder Eats auto-pause check failed", { restaurantId: restaurant.id, error: String(error) })
+        )
+      );
+    }
   }
   const confirmationAuthorized = await setOrderPushAuthorization({
     orderId,

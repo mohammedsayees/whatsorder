@@ -100,6 +100,12 @@ export type Plan = {
   // AI images (menu editor + poster art) per UAE calendar month; null = no
   // monthly cap (per-day caps still apply).
   monthly_ai_image_limit?: number | null;
+  // Usage-billed plans (WhatsOrder Eats Listing): billed monthly in arrears,
+  // only for months with at least this many completed Eats orders. null = a
+  // flat plan billed in advance.
+  usage_min_orders?: number | null;
+  // Usage plans: months after first going live on Eats that are never billed.
+  intro_free_months?: number | null;
   features: Record<string, unknown> | null;
   is_active: boolean;
   created_at: string;
@@ -557,6 +563,60 @@ export function priceForSubscription(
   return overrideIsActive
     ? Number(subscription.price_override)
     : priceForBillingInterval(plan, subscription.billing_interval);
+}
+
+// ---------------------------------------------------------------------------
+// Usage-billed plans (WhatsOrder Eats Listing).
+// ---------------------------------------------------------------------------
+export function isUsageBilledPlan(plan: Pick<Plan, "usage_min_orders">): boolean {
+  return typeof plan.usage_min_orders === "number" && plan.usage_min_orders > 0;
+}
+
+/** First day (YYYY-MM-DD, UAE date) on which a usage plan can bill. */
+export function usageFreeUntil(liveSinceIso: string | null, introFreeMonths: number): string | null {
+  if (!liveSinceIso) {
+    return null;
+  }
+  const live = parseDate(billingDateString(new Date(liveSinceIso)));
+  const months = Math.max(0, Math.floor(introFreeMonths));
+  const target = new Date(Date.UTC(live.getUTCFullYear(), live.getUTCMonth() + months, 1));
+  // Clamp the day so 31 Jan + 1 month is 28/29 Feb, not 3 Mar.
+  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(live.getUTCDate(), lastDay));
+  return toDateString(target);
+}
+
+/** First calendar month (YYYY-MM-01) a usage plan can bill. */
+export function usageFirstBillableMonth(freeUntil: string): string {
+  return freeUntil.endsWith("-01") ? freeUntil : firstOfNextMonth(freeUntil);
+}
+
+export type UsageChargeDecision =
+  | { charge: true; orders: number }
+  | { charge: false; orders: number; reason: "never_live" | "intro_free" | "below_minimum" };
+
+/**
+ * Whether a finished usage-plan month is billed. A month that starts inside
+ * the free months is never billed, even if the free months end mid-month.
+ */
+export function usageChargeDecision(input: {
+  plan: Pick<Plan, "usage_min_orders" | "intro_free_months">;
+  periodStart: string;
+  liveSinceIso: string | null;
+  orders: number;
+}): UsageChargeDecision {
+  const orders = Math.max(0, Math.floor(input.orders));
+  const freeUntil = usageFreeUntil(input.liveSinceIso, Number(input.plan.intro_free_months ?? 0));
+  if (!freeUntil) {
+    return { charge: false, orders, reason: "never_live" };
+  }
+  if (input.periodStart < freeUntil) {
+    return { charge: false, orders, reason: "intro_free" };
+  }
+  if (orders < Number(input.plan.usage_min_orders ?? 0)) {
+    return { charge: false, orders, reason: "below_minimum" };
+  }
+  return { charge: true, orders };
 }
 
 export function firstOfMonth(value: string): string {

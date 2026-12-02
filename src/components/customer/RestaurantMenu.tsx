@@ -328,7 +328,12 @@ export function RestaurantMenu({
     setOnboardingTest(currentQuery.get("onboarding") === "test-order");
     const queryGroup = currentQuery.get("group");
     setGroupToken(queryGroup && GROUP_TOKEN.test(queryGroup) ? queryGroup : null);
-    trackFunnel(restaurant.id, "menu_view");
+    // Visits from a WhatsOrder Eats card count toward the Eats gate metrics.
+    trackFunnel(
+      restaurant.id,
+      "menu_view",
+      currentQuery.get("src")?.startsWith("eats-") ? { detail: "eats" } : {}
+    );
 
     try {
       // Count one visit per browser session, per store.
