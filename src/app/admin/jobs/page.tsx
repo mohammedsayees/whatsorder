@@ -4,6 +4,7 @@ import { CopyJobLinkButton } from "@/components/admin/CopyJobLinkButton";
 import { deleteDraftJobAction, transitionJobAction } from "@/app/admin/jobs/actions";
 import { formatJobSalary, type JobStatus } from "@/lib/jobs";
 import { getRestaurantJobs } from "@/lib/jobs-data";
+import { PaginationNav } from "@/components/admin/PaginationNav";
 import { publicAppUrl } from "@/lib/public-app-url";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 
@@ -24,10 +25,12 @@ function statusClass(status: JobStatus) {
   return "bg-blue-100 text-blue-700";
 }
 
+const JOBS_PAGE_SIZE = 12;
+
 export default async function AdminJobsPage({
   searchParams
 }: {
-  searchParams: Promise<{ tab?: string; error?: string; success?: string }>;
+  searchParams: Promise<{ tab?: string; page?: string; error?: string; success?: string }>;
 }) {
   const [session, query] = await Promise.all([
     requireRestaurantRole(["restaurant_admin", "owner", "manager"], {
@@ -38,10 +41,15 @@ export default async function AdminJobsPage({
   const jobs = await getRestaurantJobs(session.restaurantId);
   const appUrl = publicAppUrl();
   const tab = tabs.some((item) => item.key === query.tab) ? query.tab! : "active";
-  const visibleJobs = jobs.filter((job) => {
+  const tabJobs = jobs.filter((job) => {
     if (tab === "active") return ["published", "unpublished"].includes(job.status);
     return job.status === tab;
   });
+  // Status is computed per job (expiry), so the tab filter and paging run here.
+  const totalPages = Math.ceil(tabJobs.length / JOBS_PAGE_SIZE);
+  const requestedPage = Math.max(1, Math.floor(Number(query.page) || 1));
+  const page = totalPages > 0 ? Math.min(requestedPage, totalPages) : 1;
+  const visibleJobs = tabJobs.slice((page - 1) * JOBS_PAGE_SIZE, page * JOBS_PAGE_SIZE);
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6 lg:px-8">
@@ -63,7 +71,7 @@ export default async function AdminJobsPage({
         {tabs.map((item) => {
           const count = jobs.filter((job) => item.key === "active" ? ["published", "unpublished"].includes(job.status) : job.status === item.key).length;
           return (
-            <Link className={`focus-ring shrink-0 rounded-full px-4 py-2 text-sm font-black ${tab === item.key ? "bg-ink text-white" : "bg-white text-stone-600"}`} href={`/admin/jobs?tab=${item.key}`} key={item.key}>
+            <Link aria-current={tab === item.key ? "page" : undefined} className={`focus-ring shrink-0 rounded-full px-4 py-2 text-sm font-black ${tab === item.key ? "bg-ink text-white" : "bg-white text-stone-600"}`} href={`/admin/jobs?tab=${item.key}`} key={item.key}>
               {item.label} <span className="opacity-70">{count}</span>
             </Link>
           );
@@ -72,7 +80,7 @@ export default async function AdminJobsPage({
 
       {visibleJobs.length === 0 ? (
         <div className="mt-8 rounded-2xl border border-dashed border-stone-300 bg-white px-6 py-12 text-center">
-          <BriefcaseBusiness className="mx-auto text-stone-400" size={36} />
+          <BriefcaseBusiness className="mx-auto text-stone-500" size={36} />
           <h2 className="mt-3 text-lg font-black">No {tab} jobs</h2>
           <p className="mt-1 text-sm text-stone-500">Create a focused listing in a few minutes.</p>
         </div>
@@ -113,6 +121,15 @@ export default async function AdminJobsPage({
           ))}
         </div>
       )}
+
+      <PaginationNav
+        basePath="/admin/jobs"
+        page={page}
+        pageSize={JOBS_PAGE_SIZE}
+        query={{ tab }}
+        total={tabJobs.length}
+        totalPages={totalPages}
+      />
     </main>
   );
 }

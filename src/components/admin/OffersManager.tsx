@@ -183,7 +183,7 @@ export function OffersManager({
                   </p>
                 ) : null}
                 {offer.starts_at || offer.ends_at ? (
-                  <p className="mt-1 text-xs font-semibold text-stone-400">
+                  <p className="mt-1 text-xs font-semibold text-stone-500">
                     {offer.starts_at ? formatRestaurantDate(offer.starts_at, restaurant) : "Now"} –{" "}
                     {offer.ends_at ? formatRestaurantDate(offer.ends_at, restaurant) : "No expiry"}
                   </p>

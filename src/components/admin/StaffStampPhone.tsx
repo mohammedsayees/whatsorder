@@ -174,7 +174,7 @@ export function StaffStampPhone({
           {message?.tone === "ready" ? <Gift aria-hidden size={16} /> : <Phone aria-hidden size={15} />}
           <span className="tabular-nums">{maskedPhone(value)}</span>
           {checking ? (
-            <Loader2 aria-label="Checking stamps" className="animate-spin text-stone-400" size={13} />
+            <Loader2 aria-label="Checking stamps" className="animate-spin text-stone-500" size={13} />
           ) : summary ? (
             <span className="min-w-0 truncate font-bold">· {summary}</span>
           ) : null}

@@ -145,10 +145,15 @@ function ChatMessageContent({
   );
 }
 
+const CHAT_LIST_STEP = 50;
+const CHAT_LIST_MAX = 500;
+// getChatMessages' default: the newest 200 messages of a thread.
+const CHAT_THREAD_LIMIT = 200;
+
 export default async function AdminChatsPage({
   searchParams
 }: {
-  searchParams: Promise<{ c?: string; filter?: string; q?: string }>;
+  searchParams: Promise<{ c?: string; filter?: string; q?: string; show?: string }>;
 }) {
   const [session, cookieStore, params] = await Promise.all([
     requireRestaurantRole(["restaurant_admin", "owner", "manager"]),
@@ -169,18 +174,27 @@ export default async function AdminChatsPage({
 
   const searchTerm = params.q?.trim() || undefined;
   const selectedId = params.c;
+  // Conversation list grows in steps of 50 via "Show older conversations".
+  const requestedShow = Number(params.show);
+  const listLimit = Number.isInteger(requestedShow)
+    ? Math.min(CHAT_LIST_MAX, Math.max(CHAT_LIST_STEP, requestedShow))
+    : CHAT_LIST_STEP;
   const [conversations, selected, whatsappIntegration, assignees, metrics] =
     await Promise.all([
     getChatConversations(
       restaurant.id,
       filter === "all" ? undefined : filter,
-      searchTerm
+      searchTerm,
+      // One extra row tells us whether older conversations exist.
+      listLimit + 1
     ),
     selectedId ? getChatConversation(restaurant.id, selectedId) : null,
     getWhatsAppIntegration(restaurant.id),
     getChatAssignees(restaurant.id),
     getChatMetrics(restaurant.id)
   ]);
+  const hasOlderConversations = conversations.length > listLimit;
+  const visibleConversations = conversations.slice(0, listLimit);
   const [messages, customerSnapshot] = selected
     ? await Promise.all([
         getChatMessages(restaurant.id, selected.id),
@@ -226,13 +240,16 @@ export default async function AdminChatsPage({
   const canManageAutomation =
     session.role === "owner" || session.role === "restaurant_admin";
 
-  const listHref = (nextFilter: string, conversationId?: string) => {
+  const listHref = (nextFilter: string, conversationId?: string, show?: number) => {
     const query = new URLSearchParams();
     if (nextFilter !== "open") {
       query.set("filter", nextFilter);
     }
     if (searchTerm) {
       query.set("q", searchTerm);
+    }
+    if (show && show > CHAT_LIST_STEP) {
+      query.set("show", String(show));
     }
     if (conversationId) {
       query.set("c", conversationId);
@@ -277,7 +294,7 @@ export default async function AdminChatsPage({
             className="rounded-2xl border border-stone-200 bg-white px-4 py-3"
             key={String(label)}
           >
-            <p className="text-xs font-black uppercase tracking-wide text-stone-400">
+            <p className="text-xs font-black uppercase tracking-wide text-stone-500">
               {label}
             </p>
             <p className="mt-1 text-2xl font-black text-ink">{value}</p>
@@ -317,26 +334,26 @@ export default async function AdminChatsPage({
       <div className="grid gap-4 lg:grid-cols-[320px,1fr]">
         {/* Conversation list */}
         <div className="min-w-0 rounded-3xl border border-stone-200 bg-white">
-          {conversations.length === 0 ? (
+          {visibleConversations.length === 0 ? (
             <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
               <MessageCircle className="h-8 w-8 text-stone-300" />
               <p className="text-sm font-bold text-stone-500">
                 No conversations yet
               </p>
-              <p className="text-xs font-semibold text-stone-400">
+              <p className="text-xs font-semibold text-stone-500">
                 Messages customers send to your WhatsApp number will appear
                 here.
               </p>
             </div>
           ) : (
             <ul className="divide-y divide-stone-100">
-              {conversations.map((conversation) => (
+              {visibleConversations.map((conversation) => (
                 <li key={conversation.id}>
                   <Link
                     className={`block px-4 py-3 hover:bg-stone-50 ${
                       selected?.id === conversation.id ? "bg-stone-50" : ""
                     }`}
-                    href={listHref(filter, conversation.id)}
+                    href={listHref(filter, conversation.id, listLimit)}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate text-sm font-black text-ink">
@@ -372,7 +389,7 @@ export default async function AdminChatsPage({
                       ) : null}
                     </div>
                     {conversation.last_message_at ? (
-                      <p className="mt-0.5 text-[11px] font-semibold text-stone-400">
+                      <p className="mt-0.5 text-[11px] font-semibold text-stone-500">
                         {formatDateTime(conversation.last_message_at)}
                       </p>
                     ) : null}
@@ -381,6 +398,22 @@ export default async function AdminChatsPage({
               ))}
             </ul>
           )}
+          {hasOlderConversations ? (
+            <div className="border-t border-stone-100 px-4 py-3 text-center">
+              {listLimit < CHAT_LIST_MAX ? (
+                <Link
+                  className="focus-ring inline-flex rounded-full border border-stone-200 px-4 py-2 text-xs font-black text-stone-700 hover:bg-stone-50"
+                  href={listHref(filter, selected?.id, listLimit + CHAT_LIST_STEP)}
+                >
+                  Show older conversations
+                </Link>
+              ) : (
+                <p className="text-xs font-semibold text-stone-500">
+                  Showing the latest {CHAT_LIST_MAX}. Search by name or phone to find older chats.
+                </p>
+              )}
+            </div>
+          ) : null}
         </div>
 
         {/* Thread */}
@@ -525,14 +558,19 @@ export default async function AdminChatsPage({
                   </Link>
                 </div>
               ) : (
-                <div className="border-b border-stone-100 bg-stone-50/60 px-5 py-2 text-xs font-semibold text-stone-400">
+                <div className="border-b border-stone-100 bg-stone-50/60 px-5 py-2 text-xs font-semibold text-stone-500">
                   No orders yet from this number.
                 </div>
               )}
 
               <div className="max-h-[60vh] flex-1 space-y-2 overflow-y-auto px-5 py-4">
+                {messages.length >= CHAT_THREAD_LIMIT ? (
+                  <p className="text-center text-xs font-semibold text-stone-500">
+                    Showing the latest {CHAT_THREAD_LIMIT} messages.
+                  </p>
+                ) : null}
                 {messages.length === 0 ? (
-                  <p className="text-center text-xs font-semibold text-stone-400">
+                  <p className="text-center text-xs font-semibold text-stone-500">
                     No messages stored yet.
                   </p>
                 ) : (
@@ -565,7 +603,7 @@ export default async function AdminChatsPage({
                           mediaUrl={mediaUrls.get(message.id)}
                           message={message}
                         />
-                        <p className="mt-1 text-right text-[10px] font-semibold text-stone-400">
+                        <p className="mt-1 text-right text-[10px] font-semibold text-stone-500">
                           {formatDateTime(message.created_at)}
                           {message.direction === "outbound" && message.status ? (
                             <span

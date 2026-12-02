@@ -134,7 +134,7 @@ export function OrderPrintActions({
         Print Both
       </button>
       {!kotAllowed && order.status === "New" ? (
-        <p className="mt-2 text-center text-xs font-semibold text-stone-400">
+        <p className="mt-2 text-center text-xs font-semibold text-stone-500">
           Accept the order to print the kitchen copy.
         </p>
       ) : null}

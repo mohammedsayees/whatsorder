@@ -452,7 +452,7 @@ export function MenuImport({
                     className="w-full rounded-lg border border-stone-100"
                     src={page.dataUrl}
                   />
-                  <p className="mt-1 text-center text-xs font-bold text-stone-400">
+                  <p className="mt-1 text-center text-xs font-bold text-stone-500">
                     Page {page.index + 1}
                   </p>
                 </div>
@@ -520,7 +520,7 @@ export function MenuImport({
                         </div>
                         <button
                           aria-label={`Remove ${row.name}`}
-                          className="focus-ring grid h-8 w-8 shrink-0 place-items-center rounded-lg text-stone-400 hover:bg-rose-50 hover:text-rose-600"
+                          className="focus-ring grid h-8 w-8 shrink-0 place-items-center rounded-lg text-stone-500 hover:bg-rose-50 hover:text-rose-600"
                           onClick={() => removeRow(row.id)}
                           type="button"
                         >
@@ -571,7 +571,7 @@ export function MenuImport({
                         />
                       </div>
 
-                      <p className="mt-1 text-right text-xs text-stone-400">
+                      <p className="mt-1 text-right text-xs text-stone-500">
                         {formatCurrency(Number.isFinite(row.price) ? row.price : 0, restaurant)}
                       </p>
                     </div>

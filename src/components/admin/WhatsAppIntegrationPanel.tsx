@@ -87,7 +87,7 @@ export function WhatsAppIntegrationPanel({
               The phone must remain signed in and periodically connected to the internet.
             </p>
             {integration?.last_seen_at ? (
-              <p className="mt-1 text-xs font-bold text-stone-400">
+              <p className="mt-1 text-xs font-bold text-stone-500">
                 Last connection activity{" "}
                 <span suppressHydrationWarning>
                   {new Date(integration.last_seen_at).toLocaleString()}
@@ -133,7 +133,7 @@ export function WhatsAppIntegrationPanel({
                 <li>Choose Link a device.</li>
                 <li>Scan this QR code within one minute.</li>
               </ol>
-              <p className="mt-3 text-xs font-semibold text-stone-400">
+              <p className="mt-3 text-xs font-semibold text-stone-500">
                 This page refreshes automatically while connecting.
               </p>
             </div>
@@ -160,7 +160,7 @@ export function WhatsAppIntegrationPanel({
           )}
         </div>
 
-        <p className="mt-5 text-xs leading-5 text-stone-400">
+        <p className="mt-5 text-xs leading-5 text-stone-500">
           Quick Connect uses a linked WhatsApp Web session rather than Meta&apos;s official
           Cloud API. WhatsApp may require re-linking or restrict unsupported automation.
         </p>
@@ -246,7 +246,7 @@ export function WhatsAppIntegrationPanel({
               placeholder="Leave blank to generate a welcome with the live menu link."
               rows={3}
             />
-            <span className="mt-1 block text-xs font-semibold text-stone-400">
+            <span className="mt-1 block text-xs font-semibold text-stone-500">
               Sent once when a conversation starts, not after every customer message.
             </span>
           </label>

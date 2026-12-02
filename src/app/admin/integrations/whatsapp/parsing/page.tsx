@@ -69,7 +69,7 @@ export default async function WhatsAppParseReviewPage({
               <p className="text-xs font-bold text-stone-500">{item.label}</p>
               <p className="mt-1 text-2xl font-black">{item.value}</p>
               {totalParses > 0 ? (
-                <p className="text-xs font-semibold text-stone-400">{Math.round((item.value / totalParses) * 100)}%</p>
+                <p className="text-xs font-semibold text-stone-500">{Math.round((item.value / totalParses) * 100)}%</p>
               ) : null}
             </div>
           ))}
@@ -108,7 +108,7 @@ export default async function WhatsAppParseReviewPage({
                 <div className="flex flex-wrap items-center gap-2 text-xs font-black">
                   <span className={`rounded-full px-2.5 py-1 ${toneClass[outcome.tone]}`}>{outcome.label}</span>
                   <span className="rounded-full bg-stone-100 px-2.5 py-1 text-stone-600">{parserLabel(row.parser)}</span>
-                  <span className="font-semibold text-stone-400">{formatRestaurantShortDateTime(row.created_at, restaurant)}</span>
+                  <span className="font-semibold text-stone-500">{formatRestaurantShortDateTime(row.created_at, restaurant)}</span>
                   <Link
                     className="focus-ring ml-auto inline-flex items-center gap-1 text-leaf hover:underline"
                     href={`/admin/chats?filter=all&c=${encodeURIComponent(row.conversation_id)}`}
@@ -123,7 +123,7 @@ export default async function WhatsAppParseReviewPage({
                   {describeParse(row.parsed, review.names)}
                 </p>
                 {row.reason && outcome.problem ? (
-                  <p className="mt-1 text-xs font-semibold text-stone-400">Reason: {row.reason}</p>
+                  <p className="mt-1 text-xs font-semibold text-stone-500">Reason: {row.reason}</p>
                 ) : null}
               </article>
             );
