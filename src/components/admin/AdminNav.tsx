@@ -58,11 +58,14 @@ const linkActive = "bg-mint text-leaf lg:font-black";
 
 export function AdminNav({
   chatBadge,
-  items
+  items,
+  moreFooter
 }: {
   /** Rendered once, next to the WhatsApp item, wherever it sits. */
   chatBadge?: React.ReactNode;
   items: AdminNavItem[];
+  /** Phones only: shown at the bottom of the More sheet (sign out). */
+  moreFooter?: React.ReactNode;
 }) {
   const pathname = usePathname() ?? "";
   const [moreOpen, setMoreOpen] = useState(false);
@@ -119,7 +122,7 @@ export function AdminNav({
             </Link>
           );
         })}
-        {secondary.length > 0 ? (
+        {secondary.length > 0 || moreFooter ? (
           <button
             aria-controls="admin-more-nav"
             aria-expanded={moreOpen}
@@ -183,6 +186,7 @@ export function AdminNav({
                 );
               })}
             </div>
+            {moreFooter ? <div className="mt-4 border-t border-stone-100 pt-3">{moreFooter}</div> : null}
           </div>
         </div>
       ) : null}

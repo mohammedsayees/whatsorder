@@ -113,6 +113,18 @@ export function AdminShell({
               restaurantId={session.restaurantId}
             />
           }
+          moreFooter={
+            <form action={logoutRestaurantAdminAction}>
+              <p className="mb-2 truncate px-1 text-xs font-semibold text-stone-500">{session.email}</p>
+              <button
+                className="focus-ring flex w-full items-center justify-center gap-2 rounded-xl border border-stone-200 px-3 py-3 text-sm font-bold text-stone-700 hover:bg-stone-50"
+                type="submit"
+              >
+                <LogOut size={17} />
+                Sign out
+              </button>
+            </form>
+          }
           items={visibleNavItems.map(({ href, icon, label, lockedHref }) => ({
             href,
             icon,
