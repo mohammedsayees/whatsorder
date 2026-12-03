@@ -25,8 +25,11 @@ import { fileURLToPath } from "node:url";
 // Leaflet, and every new lazy chunk adds its hash to the webpack runtime
 // chunk that all pages load (+~0.5 kB). No map/admin code is in the customer
 // chunks themselves.
+// 2026-12-03: menu page 136 -> 137. Next 15.5.19 -> 15.5.29 (security patch
+// for a critical Server Actions DoS advisory) grew the shared framework
+// runtime by ~0.3 kB on every page (menu 135.8 -> 136.1). No app code changed.
 export const CUSTOMER_BUDGETS_KB = {
-  "/r/[restaurantSlug]/page": 136,
+  "/r/[restaurantSlug]/page": 137,
   "/r/[restaurantSlug]/checkout/page": 136,
   "/r/[restaurantSlug]/account/page": 133,
   "/r/[restaurantSlug]/thank-you/page": 122,
