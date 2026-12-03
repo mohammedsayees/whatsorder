@@ -58,6 +58,10 @@ export type PlanFeatures = {
   chat_inbox: boolean;
   // Finance, costing and the bill scanner (pricing v2, Growth and up).
   finance: boolean;
+  // The in-store POS: counter order entry, shifts and cash drawer, customers
+  // and Team · Jobs. Core on every plan except Eats Listing, so it defaults on
+  // and only a plan that sets it to false loses it.
+  pos: boolean;
 };
 
 export type PlanFeatureFlag = keyof PlanFeatures;
@@ -70,7 +74,8 @@ const DEFAULT_PLAN_FEATURES: PlanFeatures = {
   group_reporting: false,
   shared_menu: false,
   chat_inbox: false,
-  finance: false
+  finance: false,
+  pos: true
 };
 
 // Trialing tenants try the Growth feature set whatever plan they signed up
@@ -349,7 +354,8 @@ export const OVERRIDABLE_FEATURES: Array<{ flag: PlanFeatureFlag; label: string 
   { flag: "chat_inbox", label: "WhatsApp chat inbox & AI replies" },
   { flag: "finance", label: "Finance & costing" },
   { flag: "advanced_analytics", label: "Advanced analytics" },
-  { flag: "scheduled_orders", label: "Scheduled orders" }
+  { flag: "scheduled_orders", label: "Scheduled orders" },
+  { flag: "pos", label: "POS: counter orders, shifts, customers & team" }
 ];
 
 export type FeatureOverrideChoice = "plan" | "on" | "off";

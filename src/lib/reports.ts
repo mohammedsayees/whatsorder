@@ -30,6 +30,14 @@ export type ReportTab =
   | "sources"
   | "credit";
 
+/** Report tabs that belong to the in-store POS (not in the Eats Listing plan). */
+export const POS_REPORT_TABS: readonly ReportTab[] = ["other_income", "customers", "credit"];
+
+/** The tabs a plan can open: without the POS, the sales summary tabs only. */
+export function reportTabsForPlan<T extends ReportTab>(tabs: readonly T[], posPlan: boolean): T[] {
+  return posPlan ? [...tabs] : tabs.filter((tab) => !POS_REPORT_TABS.includes(tab));
+}
+
 export type ReportRange = {
   endDate: string;
   endExclusiveIso: string;

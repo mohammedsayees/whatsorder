@@ -44,18 +44,20 @@ const mobilePrimaryPriority = [
 ];
 export const MOBILE_PRIMARY_LIMIT = 4;
 
-export function splitMobileNav<T extends { href: string }>(items: readonly T[]) {
+export function splitMobileNav<T extends { href: string; locked?: boolean }>(items: readonly T[]) {
   // Five or fewer fit without a More button.
   if (items.length <= MOBILE_PRIMARY_LIMIT + 1) {
     return { primary: [...items], secondary: [] as T[] };
   }
 
+  // Locked items (not in the plan) never take a bottom-bar slot.
+  const open = items.filter((item) => !item.locked);
   const chosen = new Set(
     mobilePrimaryPriority
-      .filter((href) => items.some((item) => item.href === href))
+      .filter((href) => open.some((item) => item.href === href))
       .slice(0, MOBILE_PRIMARY_LIMIT)
   );
-  for (const item of items) {
+  for (const item of open) {
     if (chosen.size >= MOBILE_PRIMARY_LIMIT) break;
     chosen.add(item.href);
   }
@@ -64,4 +66,49 @@ export function splitMobileNav<T extends { href: string }>(items: readonly T[]) 
     primary: items.filter((item) => chosen.has(item.href)),
     secondary: items.filter((item) => !chosen.has(item.href))
   };
+}
+
+// ---------------------------------------------------------------------------
+// Plan locks. Only a plan without the POS (Eats Listing) sees locks; every
+// other plan's menu is unchanged. A locked item stays in the menu with a lock
+// and opens the upgrade page for the plan that includes it.
+// ---------------------------------------------------------------------------
+export type NavLockFlag = "pos" | "chat_inbox" | "campaigns" | "finance";
+
+/** Sections that are part of the in-store POS (Starter and up). */
+export const POS_SECTION_HREFS = [
+  "/admin/orders/new",
+  "/admin/shifts",
+  "/admin/business-days",
+  "/admin/customers",
+  "/admin/jobs"
+] as const;
+
+const GROWTH_SECTION_FLAGS: Record<string, NavLockFlag> = {
+  "/admin/chats": "chat_inbox",
+  "/admin/marketing": "campaigns",
+  "/admin/finance": "finance"
+};
+
+/** Whether a pathname belongs to the POS (a Listing-plan restaurant can't open it). */
+export function isPosSectionPath(pathname: string): boolean {
+  return POS_SECTION_HREFS.some((href) => matchesPrefix(pathname, href));
+}
+
+/**
+ * The flag a nav item is locked behind for this plan, or null when it is open.
+ * `features` null = no plan on record (an un-enrolled pilot): nothing locks.
+ */
+export function navLockFlag(
+  href: string,
+  features: { pos: boolean; chat_inbox: boolean; campaigns: boolean; finance: boolean } | null
+): NavLockFlag | null {
+  if (!features || features.pos) {
+    return null;
+  }
+  if (isPosSectionPath(href)) {
+    return "pos";
+  }
+  const growthFlag = GROWTH_SECTION_FLAGS[href];
+  return growthFlag && !features[growthFlag] ? growthFlag : null;
 }

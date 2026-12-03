@@ -10,6 +10,7 @@ import {
   ClipboardList,
   CreditCard,
   Landmark,
+  Lock,
   Megaphone,
   MenuSquare,
   MessagesSquare,
@@ -42,7 +43,13 @@ const icons = {
 } satisfies Record<string, LucideIcon>;
 
 export type AdminNavIcon = keyof typeof icons;
-export type AdminNavItem = { href: string; label: string; icon: AdminNavIcon };
+export type AdminNavItem = {
+  href: string;
+  label: string;
+  icon: AdminNavIcon;
+  /** Set when the section is outside the plan: the item opens this upgrade page. */
+  lockedHref?: string;
+};
 
 const linkBase =
   "focus-ring relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-lg px-1 py-2 text-[11px] font-bold lg:w-full lg:flex-none lg:flex-row lg:px-3 lg:py-3 lg:text-sm";
@@ -59,8 +66,11 @@ export function AdminNav({
 }) {
   const pathname = usePathname() ?? "";
   const [moreOpen, setMoreOpen] = useState(false);
-  const activeHref = activeAdminNavHref(pathname, items.map((item) => item.href));
-  const { secondary } = splitMobileNav(items);
+  const activeHref = activeAdminNavHref(
+    pathname,
+    items.filter((item) => !item.lockedHref).map((item) => item.href)
+  );
+  const { secondary } = splitMobileNav(items.map((item) => ({ ...item, locked: Boolean(item.lockedHref) })));
   const secondaryHrefs = new Set(secondary.map((item) => item.href));
   const moreActive = activeHref !== null && secondaryHrefs.has(activeHref);
 
@@ -92,13 +102,20 @@ export function AdminNav({
           return (
             <Link
               aria-current={active ? "page" : undefined}
-              className={`${linkBase} ${active ? linkActive : linkIdle} ${phoneHidden}`}
-              href={item.href}
+              aria-label={item.lockedHref ? `${item.label} (upgrade to unlock)` : undefined}
+              className={`${linkBase} ${
+                item.lockedHref ? "text-stone-400 hover:bg-stone-100" : active ? linkActive : linkIdle
+              } ${phoneHidden}`}
+              href={item.lockedHref ?? item.href}
               key={item.href}
             >
               <Icon size={18} />
               <span className="max-w-full truncate">{item.label}</span>
-              {item.icon === "chats" ? chatBadge : null}
+              {item.lockedHref ? (
+                <Lock aria-hidden="true" className="shrink-0 lg:ml-auto" size={14} />
+              ) : item.icon === "chats" ? (
+                chatBadge
+              ) : null}
             </Link>
           );
         })}
@@ -153,11 +170,15 @@ export function AdminNav({
                         ? "border-leaf bg-mint text-leaf"
                         : "border-stone-200 text-stone-700 hover:bg-stone-50"
                     }`}
-                    href={item.href}
+                    aria-label={item.lockedHref ? `${item.label} (upgrade to unlock)` : undefined}
+                    href={item.lockedHref ?? item.href}
                     key={item.href}
                   >
                     <Icon size={20} />
-                    <span className="text-center">{item.label}</span>
+                    <span className="flex items-center gap-1 text-center">
+                      {item.label}
+                      {item.lockedHref ? <Lock aria-hidden="true" size={12} /> : null}
+                    </span>
                   </Link>
                 );
               })}
