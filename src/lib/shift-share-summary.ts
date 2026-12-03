@@ -9,6 +9,7 @@ import {
   otherIncomeExcludingUnbilled,
   unbilledFromReport
 } from "@/lib/unbilled-sales";
+import type { CashDenominationCount } from "@/lib/cash-denominations";
 import type { ShiftCloseReportSnapshot } from "@/lib/types";
 
 const isMaterial = (value: number | null | undefined) =>
@@ -24,7 +25,11 @@ const round = (value: number) => Math.round(value * 100) / 100;
 export function buildShiftShareSummary(
   report: ShiftCloseReportSnapshot,
   /** Optional: shown as "Closed by". Management only; reports store IDs. */
-  options: { closedByName?: string | null } = {}
+  options: {
+    closedByName?: string | null;
+    /** Notes-and-coins count locked at close, listed under the cash drawer. */
+    cashDenominations?: CashDenominationCount[] | null;
+  } = {}
 ) {
   const money = (value: number) => formatCurrency(value, report);
   const dateTime = (value: string) => formatRestaurantShortDateTime(value, report);
@@ -130,6 +135,18 @@ export function buildShiftShareSummary(
   lines.push(`= Expected in drawer: ${money(report.expected_cash_amount)}`);
   lines.push(`Closing cash counted: ${money(report.cash_counted_amount)}`);
   lines.push(`*${status(report.cash_difference_amount, "Difference")}*`);
+
+  const denominations = options.cashDenominations?.filter((row) => row.count > 0) ?? [];
+  if (denominations.length > 0) {
+    lines.push("", "Notes & coins counted:");
+    for (const row of denominations) {
+      lines.push(`  • ${money(row.minor / 100)} × ${row.count} = ${money((row.minor * row.count) / 100)}`);
+    }
+    lines.push(
+      `  Total: ${money(denominations.reduce((sum, row) => sum + row.minor * row.count, 0) / 100)}` +
+        (report.correction_reason ? " (a later correction may have changed the counted total)" : "")
+    );
+  }
 
   const opening = report.opening_check;
   if (

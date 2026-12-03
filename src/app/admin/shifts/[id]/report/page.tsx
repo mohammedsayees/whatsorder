@@ -193,7 +193,7 @@ export default async function ShiftCloseReportPage({
   const shareUrl = ownerPhone
     ? buildWhatsAppUrl(
         ownerPhone,
-        buildShiftShareSummary(report),
+        buildShiftShareSummary(report, { cashDenominations: view.cashDenominations }),
         session.restaurant.phone_country_code
       )
     : null;

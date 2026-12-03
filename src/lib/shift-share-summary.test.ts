@@ -109,6 +109,18 @@ describe("buildShiftShareSummary", () => {
     expect(text).not.toContain("Payment not recorded");
   });
 
+  it("lists the notes and coins counted under the drawer", () => {
+    const text = plain(buildShiftShareSummary(closedShort, {
+      cashDenominations: [{ minor: 20000, count: 2 }, { minor: 25, count: 3 }]
+    }));
+
+    expect(text).toContain("Notes & coins counted:");
+    expect(text).toContain("AED 200 × 2 = AED 400");
+    expect(text).toContain("AED 0.25 × 3 = AED 0.75");
+    expect(text).toContain("Total: AED 400.75");
+    expect(plain(buildShiftShareSummary(closedShort))).not.toContain("Notes & coins");
+  });
+
   it("marks an over difference and skips empty sections", () => {
     const text = plain(buildShiftShareSummary({ ...report, cash_difference_amount: 5 }));
 
