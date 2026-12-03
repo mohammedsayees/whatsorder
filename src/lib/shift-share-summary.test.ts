@@ -103,7 +103,7 @@ describe("buildShiftShareSummary", () => {
     expect(text).toContain("Card: ✅ Matched");
     expect(text).toContain("Unbilled sales (no order): AED 75.50");
     expect(text).toContain("*Total sales: AED 789*");
-    expect(text).toContain("Counted: AED 472");
+    expect(text).toContain("Closing cash counted: AED 472");
     expect(text).toContain("= Expected in drawer: AED 534.50");
     expect(text).toContain("Sold on credit: AED 25.50");
     expect(text).not.toContain("Payment not recorded");

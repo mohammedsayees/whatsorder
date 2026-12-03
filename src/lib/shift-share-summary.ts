@@ -128,7 +128,7 @@ export function buildShiftShareSummary(
   if (otherIncome.cash > 0) lines.push(`+ Other cash income: ${money(otherIncome.cash)}`);
   lines.push(`− Cash paid-outs: ${money(report.cash_paid_out_total)}`);
   lines.push(`= Expected in drawer: ${money(report.expected_cash_amount)}`);
-  lines.push(`Counted: ${money(report.cash_counted_amount)}`);
+  lines.push(`Closing cash counted: ${money(report.cash_counted_amount)}`);
   lines.push(`*${status(report.cash_difference_amount, "Difference")}*`);
 
   const opening = report.opening_check;
