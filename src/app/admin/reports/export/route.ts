@@ -4,8 +4,10 @@ import {
   csvCell,
   reportToCsv,
   resolveReportRange,
+  reportTabsForPlan,
   type ReportTab
 } from "@/lib/reports";
+import { posAllowed } from "@/lib/plan-gates";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { getOtherIncomeForReport } from "@/lib/business-day-data";
 import { otherIncomeCategoryLabels, otherIncomePaymentLabels } from "@/lib/business-day";
@@ -35,7 +37,8 @@ export async function GET(request: Request) {
   ]);
   const url = new URL(request.url);
   const requestedTab = url.searchParams.get("tab");
-  const tab = exportableTabs.includes(requestedTab as ReportTab)
+  const allowedTabs = reportTabsForPlan(exportableTabs, await posAllowed(restaurant.id));
+  const tab = allowedTabs.includes(requestedTab as ReportTab)
     ? (requestedTab as ReportTab)
     : "overview";
   const range = resolveReportRange(

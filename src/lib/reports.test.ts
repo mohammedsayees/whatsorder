@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildRestaurantReport,
   csvCell,
+  reportTabsForPlan,
   reportToCsv,
   resolveReportRange
 } from "./reports";
@@ -128,5 +129,17 @@ describe("order source report", () => {
     expect(reportToCsv("sources", report)).toBe(
       "Order source,Completed orders,Sales,Average order,Sales share %\nWhatsApp chat,1,30.00,30.00,100.00"
     );
+  });
+});
+
+describe("reportTabsForPlan", () => {
+  const tabs = ["overview", "sales", "payments", "other_income", "products", "customers", "fulfilment", "sources", "credit"] as const;
+
+  it("shows only the sales summary tabs without the POS", () => {
+    expect(reportTabsForPlan(tabs, false)).toEqual(["overview", "sales", "payments", "products", "fulfilment", "sources"]);
+  });
+
+  it("shows every tab with the POS", () => {
+    expect(reportTabsForPlan(tabs, true)).toEqual([...tabs]);
   });
 });

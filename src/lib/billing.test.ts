@@ -71,7 +71,7 @@ describe("deriveAccessLevel", () => {
 });
 
 describe("resolvePlanFeatures", () => {
-  it("fills missing flags with safe false defaults", () => {
+  it("fills missing flags with safe false defaults, except the core POS", () => {
     expect(resolvePlanFeatures({ campaigns: true })).toEqual({
       campaigns: true,
       advanced_analytics: false,
@@ -80,8 +80,14 @@ describe("resolvePlanFeatures", () => {
       group_reporting: false,
       shared_menu: false,
       chat_inbox: false,
-      finance: false
+      finance: false,
+      pos: true
     });
+  });
+
+  it("locks the POS only when a plan sets it off (Eats Listing)", () => {
+    expect(resolvePlanFeatures(null).pos).toBe(true);
+    expect(resolvePlanFeatures({ pos: false }).pos).toBe(false);
   });
 
   it("ignores non-boolean and unknown keys", () => {

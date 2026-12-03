@@ -1,5 +1,6 @@
 "use server";
 
+import { POS_UPGRADE_MESSAGE, posAllowed } from "@/lib/plan-gates";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
@@ -132,6 +133,9 @@ export async function openShiftAction(
   formData: FormData
 ): Promise<ShiftActionState> {
   const session = await requireRestaurantAdmin();
+  if (!(await posAllowed(session.restaurantId))) {
+    return { error: POS_UPGRADE_MESSAGE };
+  }
   const supabase = getSupabaseAdmin();
   const shiftName = formString(formData, "shift_name", 80);
   const openingNote = formString(formData, "opening_note", 500);

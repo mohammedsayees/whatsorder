@@ -11,8 +11,10 @@ import {
   getFulfilmentReportLabel,
   resolveReportRange,
   type ReportPreset,
+  reportTabsForPlan,
   type ReportTab
 } from "@/lib/reports";
+import { posAllowed } from "@/lib/plan-gates";
 import { orderSourceLabel } from "@/lib/order-source";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { getCustomerFunnel } from "@/lib/customer-funnel-data";
@@ -103,7 +105,14 @@ export default async function AdminReportsPage({
   const formatDate = (value: string | Date) => formatRestaurantDate(value, restaurant);
   const formatDateTime = (value: string | Date) =>
     formatRestaurantShortDateTime(value, restaurant);
-  const activeTab = reportTabs.some((tab) => tab.value === query.tab)
+  // Without the POS (Eats Listing plan): sales summary tabs only.
+  const posPlan = await posAllowed(restaurant.id);
+  const allowedTabValues = reportTabsForPlan(
+    reportTabs.map((tab) => tab.value),
+    posPlan
+  );
+  const visibleTabs = reportTabs.filter((tab) => allowedTabValues.includes(tab.value));
+  const activeTab = visibleTabs.some((tab) => tab.value === query.tab)
     ? (query.tab as ReportTab)
     : "overview";
   const range = resolveReportRange(
@@ -232,7 +241,7 @@ export default async function AdminReportsPage({
       </section>
 
       <nav className="mt-5 flex gap-2 overflow-x-auto pb-1" aria-label="Report type">
-        {reportTabs.map((tab) => (
+        {visibleTabs.map((tab) => (
           <Link
             aria-current={activeTab === tab.value ? "page" : undefined}
             className={`shrink-0 rounded-lg border px-4 py-2.5 text-sm font-black ${

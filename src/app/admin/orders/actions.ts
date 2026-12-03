@@ -1,5 +1,6 @@
 "use server";
 
+import { POS_UPGRADE_MESSAGE, posAllowed } from "@/lib/plan-gates";
 import { revalidatePath } from "next/cache";
 import { formatOrderItemName } from "@/lib/cart-line";
 import { getMenu, getMenuOffers, getMenuOptionCatalog } from "@/lib/data";
@@ -295,6 +296,9 @@ async function saveStaffOrder(payload: StaffOrderPayload): Promise<StaffOrderSta
 
   if (!supabase) {
     return { retryUnchanged: true, error: "Order service is unavailable." };
+  }
+  if (!(await posAllowed(session.restaurantId))) {
+    return { error: POS_UPGRADE_MESSAGE };
   }
 
   // A queued order from a device whose login has since switched restaurants

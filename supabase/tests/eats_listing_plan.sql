@@ -30,6 +30,12 @@ begin
   if exists (select 1 from jsonb_each(p.features) where value <> 'false'::jsonb) then
     raise exception 'Listing plan must not unlock gated features: %', p.features;
   end if;
+  if p.features -> 'pos' is distinct from 'false'::jsonb then
+    raise exception 'Listing plan must lock the POS: %', p.features;
+  end if;
+  if exists (select 1 from public.plans where code <> 'listing' and features ? 'pos') then
+    raise exception 'Other plans must keep the POS by default';
+  end if;
   if exists (select 1 from public.plans where code <> 'listing' and usage_min_orders is not null) then
     raise exception 'Flat plans became usage-billed';
   end if;

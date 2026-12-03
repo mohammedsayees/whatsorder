@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeAdminNavHref, splitMobileNav } from "@/lib/admin-nav";
+import { activeAdminNavHref, isPosSectionPath, navLockFlag, splitMobileNav } from "@/lib/admin-nav";
 
 const ownerHrefs = [
   "/admin",
@@ -83,5 +83,53 @@ describe("splitMobileNav", () => {
       "/admin/menu"
     ]);
     expect(secondary.map((item) => item.href)).toEqual(["/admin/riders", "/admin/finance"]);
+  });
+});
+
+describe("plan locks (Eats Listing plan)", () => {
+  const listing = { pos: false, chat_inbox: false, campaigns: false, finance: false };
+  const starter = { pos: true, chat_inbox: false, campaigns: false, finance: false };
+
+  it("locks the POS sections behind Starter and paid sections behind their flag", () => {
+    expect(navLockFlag("/admin/shifts", listing)).toBe("pos");
+    expect(navLockFlag("/admin/customers", listing)).toBe("pos");
+    expect(navLockFlag("/admin/jobs", listing)).toBe("pos");
+    expect(navLockFlag("/admin/chats", listing)).toBe("chat_inbox");
+    expect(navLockFlag("/admin/marketing", listing)).toBe("campaigns");
+    expect(navLockFlag("/admin/finance", listing)).toBe("finance");
+  });
+
+  it("keeps the Listing plan's own sections open", () => {
+    for (const href of ["/admin/orders", "/admin/menu", "/admin/riders", "/admin/reports", "/admin/feedback", "/admin/settings", "/admin/billing"]) {
+      expect(navLockFlag(href, listing)).toBeNull();
+    }
+  });
+
+  it("never changes the menu of a plan with the POS, or of a tenant with no plan", () => {
+    expect(navLockFlag("/admin/chats", starter)).toBeNull();
+    expect(navLockFlag("/admin/shifts", starter)).toBeNull();
+    expect(navLockFlag("/admin/shifts", null)).toBeNull();
+  });
+
+  it("treats counter orders and business days as POS paths", () => {
+    expect(isPosSectionPath("/admin/orders/new")).toBe(true);
+    expect(isPosSectionPath("/admin/business-days/abc/report")).toBe(true);
+    expect(isPosSectionPath("/admin/orders")).toBe(false);
+    expect(isPosSectionPath("/admin/orders/abc")).toBe(false);
+  });
+
+  it("keeps locked items out of the phone bottom bar", () => {
+    const items = [
+      { href: "/admin/orders" },
+      { href: "/admin/shifts", locked: true },
+      { href: "/admin/chats", locked: true },
+      { href: "/admin/menu" },
+      { href: "/admin/riders" },
+      { href: "/admin/reports" },
+      { href: "/admin/settings" }
+    ];
+    const { primary } = splitMobileNav(items);
+    expect(primary.map((item) => item.href)).not.toContain("/admin/shifts");
+    expect(primary.map((item) => item.href)).not.toContain("/admin/chats");
   });
 });

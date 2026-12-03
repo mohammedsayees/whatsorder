@@ -1,5 +1,6 @@
 "use server";
 
+import { POS_UPGRADE_MESSAGE, posAllowed } from "@/lib/plan-gates";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -41,6 +42,9 @@ export async function saveJobAction(formData: FormData) {
   const result = validateJobInput(formValues(formData));
 
   if (!admin) unavailable(returnTo);
+  if (session.restaurant.jobs_only !== true && !(await posAllowed(session.restaurantId))) {
+    formError(returnTo, POS_UPGRADE_MESSAGE);
+  }
   if ("error" in result) formError(returnTo, result.error);
   if (requestedStatus !== "draft" && requestedStatus !== "published") {
     formError(returnTo, "Invalid publishing choice.");

@@ -57,6 +57,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   ]);
   const realtimeAccessToken = cookieStore.get(accessTokenCookieName)?.value ?? null;
 
+  // Plan features for the menu locks; null = no plan on record (never gated).
+  const planFeatures = !jobsOnly && "plan_code" in access && access.plan_code ? access.plan_features : null;
+
   return (
     <AdminShell
       autopayFailure={autopayFailure}
@@ -64,6 +67,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       financeVisible={financeAccess.view || financeAccess.create}
       initialNewOrderAlertState={initialNewOrderAlertState}
       initialUnreadChatConversationIds={initialUnreadChatConversationIds}
+      planFeatures={planFeatures}
       realtimeAccessToken={realtimeAccessToken}
       session={session}
     >

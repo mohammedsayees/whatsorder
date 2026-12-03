@@ -5,7 +5,8 @@ import { AdminNav, type AdminNavIcon } from "@/components/admin/AdminNav";
 import { AdminShellFrame } from "@/components/admin/AdminShellFrame";
 import { ChatUnreadNavBadge } from "@/components/admin/ChatUnreadNavBadge";
 import { WhatsOrderBrand } from "@/components/shared/WhatsOrderBrand";
-import type { SubscriptionStatus } from "@/lib/billing";
+import type { PlanFeatures, SubscriptionStatus } from "@/lib/billing";
+import { navLockFlag } from "@/lib/admin-nav";
 import type { NewOrderAlertState } from "@/lib/data";
 import type { RestaurantAdminSession } from "@/lib/super-admin-auth";
 import { isGuidedAdminSetup } from "@/lib/admin-shell";
@@ -50,6 +51,7 @@ export function AdminShell({
   financeVisible,
   initialUnreadChatConversationIds,
   initialNewOrderAlertState,
+  planFeatures = null,
   realtimeAccessToken,
   session
 }: {
@@ -59,24 +61,39 @@ export function AdminShell({
   financeVisible: boolean;
   initialUnreadChatConversationIds: string[];
   initialNewOrderAlertState: NewOrderAlertState;
+  /** Plan features; null = no plan on record, nothing is locked. */
+  planFeatures?: PlanFeatures | null;
   realtimeAccessToken: string | null;
   session: RestaurantAdminSession;
 }) {
   const jobsOnly = session.restaurant.jobs_only === true;
   const guidedSetup = isGuidedAdminSetup(session.restaurant, session.role);
   const billingVisible = canViewBilling(session.role);
-  const visibleNavItems = navItems.filter((item) => {
-    if (jobsOnly) return item.href === "/admin/jobs";
-    if (guidedSetup && !setupNavHrefs.has(item.href)) return false;
-    if (item.finance && !financeVisible) return false;
-    if (item.billing && !billingVisible) return false;
-    return session.role !== "staff" || item.staff;
-  });
+  // A plan without the POS (Eats Listing) opens on Orders, and sections outside
+  // the plan stay in the menu with a lock, after the open ones.
+  const posPlan = !planFeatures || planFeatures.pos;
+  const visibleNavItems = navItems
+    .filter((item) => {
+      if (jobsOnly) return item.href === "/admin/jobs";
+      if (guidedSetup && !setupNavHrefs.has(item.href)) return false;
+      if (!posPlan && item.href === "/admin") return false;
+      if (item.finance && !financeVisible && posPlan) return false;
+      if (item.billing && !billingVisible) return false;
+      return session.role !== "staff" || item.staff;
+    })
+    .map((item) => {
+      const lock = jobsOnly ? null : navLockFlag(item.href, planFeatures);
+      return { ...item, lockedHref: lock ? `/admin/upgrade?feature=${lock}` : undefined };
+    })
+    .sort((a, b) => Number(Boolean(a.lockedHref)) - Number(Boolean(b.lockedHref)));
 
   const sidebar = (
       <aside className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white print:hidden lg:inset-y-0 lg:left-0 lg:right-auto lg:flex lg:h-dvh lg:w-64 lg:flex-col lg:overflow-hidden lg:border-r lg:border-t-0">
         <div className="hidden shrink-0 px-6 py-6 lg:block">
-          <Link className="text-xl font-black text-ink" href={jobsOnly ? "/admin/jobs" : "/admin"}>
+          <Link
+            className="text-xl font-black text-ink"
+            href={jobsOnly ? "/admin/jobs" : posPlan ? "/admin" : "/admin/orders"}
+          >
             <WhatsOrderBrand imageClassName="h-10 w-10" />
           </Link>
           <p className="mt-1 truncate text-sm font-bold text-stone-700">{session.restaurant.name}</p>
@@ -96,7 +113,12 @@ export function AdminShell({
               restaurantId={session.restaurantId}
             />
           }
-          items={visibleNavItems.map(({ href, icon, label }) => ({ href, icon, label }))}
+          items={visibleNavItems.map(({ href, icon, label, lockedHref }) => ({
+            href,
+            icon,
+            label,
+            lockedHref
+          }))}
         />
         <form action={logoutRestaurantAdminAction} className="hidden shrink-0 border-t border-stone-100 bg-white px-3 py-4 lg:block">
           <p className="mb-3 truncate px-3 text-xs font-semibold text-stone-500">{session.email}</p>

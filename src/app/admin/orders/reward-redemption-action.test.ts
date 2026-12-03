@@ -11,6 +11,7 @@ vi.mock("@/lib/data", () => ({ getMenu: vi.fn(), getMenuOffers: vi.fn(), getMenu
 vi.mock("@/lib/notification-jobs", () => ({ scheduleOrderNotifications: vi.fn() }));
 vi.mock("@/lib/web-push", () => ({ sendOrderStatusPushNotification: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
+vi.mock("@/lib/plan-gates", () => ({ posAllowed: vi.fn(async () => true), POS_UPGRADE_MESSAGE: "Starter only" }));
 
 import { submitStaffOrderAction } from "./actions";
 

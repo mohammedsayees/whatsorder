@@ -4,10 +4,19 @@ import { Sparkles } from "lucide-react";
 import { isPlanFeatureFlag } from "@/lib/billing";
 import { getTenantAccess } from "@/lib/billing-data";
 import { BILLING_PAGE_HREF, canViewBilling } from "@/lib/owner-billing";
-import { GATED_FEATURE_LABELS } from "@/lib/plan-gates";
+import { GATED_FEATURE_LABELS, featureUpgradePlanName } from "@/lib/plan-gates";
 import { requireRestaurantAdmin } from "@/lib/super-admin-auth";
 
 export const dynamic = "force-dynamic";
+
+// Starter is the in-store POS; the Eats Listing plan upgrades to it.
+const STARTER_INCLUDES = [
+  "Counter orders and kitchen tickets on the same Orders screen",
+  "Shifts, cash drawer and business-day reports",
+  "Customers list, store credit and loyalty",
+  "Team accounts and Team · Jobs hiring",
+  "Everything you have now: online orders, menu, riders and WhatsOrder Eats"
+];
 
 const GROWTH_INCLUDES = [
   "Marketing posters, AI artwork and customer campaigns",
@@ -26,6 +35,8 @@ export default async function UpgradePage({
   const access = await getTenantAccess(session.restaurantId);
   const feature = query.feature && isPlanFeatureFlag(query.feature) ? query.feature : null;
   const label = feature ? GATED_FEATURE_LABELS[feature] : null;
+  const planName = feature ? featureUpgradePlanName(feature) : "Growth";
+  const starter = planName === "Starter";
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-16 sm:px-6">
@@ -34,17 +45,25 @@ export default async function UpgradePage({
           <Sparkles className="text-leaf" size={22} />
         </div>
         <h1 className="mt-4 text-2xl font-black">
-          {label ? `${label} is part of Growth` : "Upgrade to Growth"}
+          {label ? `${label} ${starter ? "are" : "is"} part of ${planName}` : `Upgrade to ${planName}`}
         </h1>
         <p className="mt-2 text-stone-600">
-          You&apos;re on the {access.plan_name ?? "Starter"} plan. Growth is AED 299 a month, or
-          AED 2,990 a year (2 months free).
+          You&apos;re on the {access.plan_name ?? "Starter"} plan.{" "}
+          {starter
+            ? "Starter is AED 149 a month, or AED 1,490 a year (2 months free)."
+            : "Growth is AED 299 a month, or AED 2,990 a year (2 months free)."}
         </p>
         <ul className="mt-5 space-y-2 text-sm text-stone-700">
-          {GROWTH_INCLUDES.map((item) => (
+          {(starter ? STARTER_INCLUDES : GROWTH_INCLUDES).map((item) => (
             <li key={item}>✓ {item}</li>
           ))}
         </ul>
+        {starter ? (
+          <p className="mt-4 text-sm text-stone-600">
+            Nothing moves or changes: your menu, orders, riders and Eats listing stay exactly as they are, and the
+            locked sections open as soon as you upgrade.
+          </p>
+        ) : null}
         <p className="mt-6 rounded-lg bg-mint px-4 py-3 text-sm font-bold text-leaf">
           {canViewBilling(session.role)
             ? "Message WhatsOrder support from your Billing page to upgrade. Your plan, invoices and payment details are all there. Your customer ordering page is unaffected."
@@ -59,8 +78,8 @@ export default async function UpgradePage({
               Go to Billing
             </Link>
           ) : null}
-          <Link className="inline-block text-sm font-bold text-leaf underline" href="/admin">
-            Back to dashboard
+          <Link className="inline-block text-sm font-bold text-leaf underline" href={starter ? "/admin/orders" : "/admin"}>
+            {starter ? "Back to orders" : "Back to dashboard"}
           </Link>
         </div>
       </div>

@@ -1,3 +1,6 @@
+import { redirect } from "next/navigation";
+import { isGuidedAdminSetup } from "@/lib/admin-shell";
+import { planAllows } from "@/lib/plan-gates";
 import { getWhatsAppIntegration } from "@/lib/whatsapp-integration";
 import { AddToHomeScreenTip } from "@/components/admin/AddToHomeScreenTip";
 import Link from "next/link";
@@ -47,6 +50,11 @@ export default async function AdminDashboardPage({
     searchParams,
     requireRestaurantAdmin()
   ]);
+  // A plan without the POS (Eats Listing) opens on Orders (guided setup keeps
+  // its checklist here).
+  if (!isGuidedAdminSetup(restaurant, role) && !(await planAllows(restaurant.id, "pos"))) {
+    redirect("/admin/orders");
+  }
   const range = parseRange(query.range);
   const metric = parseMetric(query.metric);
 
