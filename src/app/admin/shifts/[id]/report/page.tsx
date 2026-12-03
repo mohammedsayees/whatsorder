@@ -13,6 +13,7 @@ import { formatRestaurantShortDateTime } from "@/lib/date-time";
 import { getShiftCloseReportView } from "@/lib/shift-data";
 import { shiftMarketplaceLabels } from "@/lib/shift-reconciliation";
 import { requireRestaurantAdmin } from "@/lib/super-admin-auth";
+import { buildShiftShareSummary } from "@/lib/shift-share-summary";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import { otherIncomeCategoryLabels, otherIncomePaymentLabels } from "@/lib/business-day";
 import type { ShiftCloseReportSnapshot } from "@/lib/types";
@@ -192,20 +193,7 @@ export default async function ShiftCloseReportPage({
   const shareUrl = ownerPhone
     ? buildWhatsAppUrl(
         ownerPhone,
-        `${report.restaurant_name} — ${report.shift_name} closed\n` +
-          `${dateTime(report.closed_at)}\n` +
-          `WhatsOrder sales: ${money(report.completed_sales)}\n` +
-          `Marketplace sales: ${money(report.marketplace_sales_total)}\n` +
-          (unbilled.total > 0 ? `Unbilled sales: ${money(unbilled.total)}\n` : "") +
-          `Combined operational sales: ${money(report.combined_operational_sales + unbilled.total)}\n` +
-          `Total cash sales: ${money(cashSales.total)}` +
-          (cashSales.unbilled > 0
-            ? ` (billed ${money(cashSales.billed)} + unbilled ${money(cashSales.unbilled)})\n`
-            : "\n") +
-          `Other income: ${money(otherIncome.total)}\n` +
-          `Total operational receipts: ${money(report.combined_operational_receipts)}\n` +
-          `Cash difference: ${money(report.cash_difference_amount)}\n` +
-          `Card difference: ${money(report.card_difference_amount)}`,
+        buildShiftShareSummary(report, { cashDenominations: view.cashDenominations }),
         session.restaurant.phone_country_code
       )
     : null;
