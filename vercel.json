@@ -30,6 +30,10 @@
     {
       "path": "/api/cron/poster-cleanup",
       "schedule": "50 2 * * *"
+    },
+    {
+      "path": "/api/cron/eats",
+      "schedule": "10 2 * * *"
     }
   ]
 }

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { revalidatePublicRestaurantCache } from "@/lib/public-cache";
 import { createEphemeralAuthClient, getSupabaseAdmin } from "@/lib/supabase";
+import { checkPasswordLoginAttempt, requestClientIp } from "@/lib/password-login-limit";
 import { normalizeWhatsAppNumber } from "@/lib/whatsapp";
 import { openingHoursFromFormData } from "@/lib/opening-hours";
 import {
@@ -85,6 +86,11 @@ export async function loginSuperAdminAction(formData: FormData) {
     redirect(
       `/super-admin/login?error=${queryError("Supabase environment variables are not configured.")}`
     );
+  }
+
+  const attempt = await checkPasswordLoginAttempt(admin, { ip: await requestClientIp(), email });
+  if (!attempt.ok) {
+    redirect(`/super-admin/login?error=${queryError(attempt.error)}`);
   }
 
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });

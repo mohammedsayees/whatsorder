@@ -127,6 +127,18 @@ describe("shift reconciliation", () => {
     expect(parsed?.other_income_entries?.[0]).toMatchObject({ id: "o1", amount: 5, reference: null });
 
     // A malformed list doesn't break the report; it is treated as not recorded.
+    expect(parsed?.card_paid_outs).toBeNull();
+    expect(parseShiftCloseReportSnapshot({
+      ...baseSnapshot,
+      card_paid_outs: [{
+        id: "c1", amount: 40, reason: "Veg supplier", recorded_at: "2026-11-10T05:00:00Z",
+        voided_at: null, void_reason: null
+      }]
+    })?.card_paid_outs).toEqual([{
+      id: "c1", amount: 40, reason: "Veg supplier", recorded_at: "2026-11-10T05:00:00Z",
+      voided_at: null, void_reason: null
+    }]);
+
     const malformed = parseShiftCloseReportSnapshot({ ...baseSnapshot, paid_outs: [{ id: 1 }] });
     expect(malformed).not.toBeNull();
     expect(malformed?.paid_outs).toBeNull();

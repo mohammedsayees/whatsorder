@@ -1,5 +1,6 @@
 "use server";
 
+import { POS_UPGRADE_MESSAGE, posAllowed } from "@/lib/plan-gates";
 import { revalidatePath } from "next/cache";
 
 import { getCustomerCreditSummaries } from "@/lib/customer-credit-data";
@@ -29,7 +30,11 @@ function amount(formData: FormData, key: string) {
 }
 
 async function managementSession() {
-  return requireRestaurantRole(["restaurant_admin", "owner", "manager"]);
+  const session = await requireRestaurantRole(["restaurant_admin", "owner", "manager"]);
+  if (!(await posAllowed(session.restaurantId))) {
+    throw new Error(POS_UPGRADE_MESSAGE);
+  }
+  return session;
 }
 
 function refreshCreditViews() {

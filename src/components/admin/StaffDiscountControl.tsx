@@ -98,7 +98,7 @@ export function StaffDiscountControl({
 
       <div>
         <label className="block text-sm font-bold text-stone-700" htmlFor={`${id}-reason`}>
-          Reason <span className="font-normal text-stone-400">(required)</span>
+          Reason <span className="font-normal text-stone-500">(required)</span>
         </label>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           {REASON_PRESETS.map((reason) => (

@@ -4,8 +4,10 @@ import {
   csvCell,
   reportToCsv,
   resolveReportRange,
+  reportTabsForPlan,
   type ReportTab
 } from "@/lib/reports";
+import { posAllowed } from "@/lib/plan-gates";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { getOtherIncomeForReport } from "@/lib/business-day-data";
 import { otherIncomeCategoryLabels, otherIncomePaymentLabels } from "@/lib/business-day";
@@ -16,6 +18,11 @@ import {
   buildOnlinePaymentsReport,
   onlinePaymentsToCsv
 } from "@/lib/online-payments-report";
+import {
+  customerCreditLocalDateString,
+  getCustomerCreditReportInputs
+} from "@/lib/customer-credit-data";
+import { buildCustomerCreditReport, creditReportToCsv } from "@/lib/customer-credit-report";
 
 const exportableTabs: ReportTab[] = [
   "overview",
@@ -26,6 +33,7 @@ const exportableTabs: ReportTab[] = [
   "customers",
   "fulfilment",
   "sources",
+  "credit",
   "online_payments"
 ];
 
@@ -37,7 +45,8 @@ export async function GET(request: Request) {
   ]);
   const url = new URL(request.url);
   const requestedTab = url.searchParams.get("tab");
-  const tab = exportableTabs.includes(requestedTab as ReportTab)
+  const allowedTabs = reportTabsForPlan(exportableTabs, await posAllowed(restaurant.id));
+  const tab = allowedTabs.includes(requestedTab as ReportTab)
     ? (requestedTab as ReportTab)
     : "overview";
   const range = resolveReportRange(
@@ -59,6 +68,22 @@ export async function GET(request: Request) {
     const csv = onlinePaymentsToCsv(report, (value) => formatRestaurantShortDateTime(value, restaurant));
     const suffix = filter === "all" ? "" : `-${filter}`;
     return csvResponse(csv, `whatsorder-${restaurant.slug}-online-payments${suffix}-${range.startDate}-to-${range.endDate}.csv`);
+  }
+
+  if (tab === "credit") {
+    // Scoped to the session's restaurant; does not need the order report.
+    const report = buildCustomerCreditReport(
+      await getCustomerCreditReportInputs(restaurant.id),
+      {
+        today: customerCreditLocalDateString(restaurant.time_zone ?? "Asia/Dubai"),
+        startIso: range.startIso,
+        endExclusiveIso: range.endExclusiveIso
+      }
+    );
+    return csvResponse(
+      creditReportToCsv(report),
+      `whatsorder-${restaurant.slug}-${tab}-${range.startDate}-to-${range.endDate}.csv`
+    );
   }
 
   const orders = await getOrdersForReport(

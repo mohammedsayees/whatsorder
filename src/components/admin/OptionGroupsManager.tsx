@@ -376,7 +376,7 @@ export function OptionGroupsManager({
                           <input name="direction" type="hidden" value="up" />
                           <button
                             aria-label={`Move ${option.name} up`}
-                            className="focus-ring rounded p-1 text-stone-400 disabled:opacity-30"
+                            className="focus-ring rounded p-1 text-stone-500 disabled:opacity-30"
                             disabled={!canWrite || optionIndex === 0}
                             type="submit"
                           >
@@ -391,7 +391,7 @@ export function OptionGroupsManager({
                           <input name="direction" type="hidden" value="down" />
                           <button
                             aria-label={`Move ${option.name} down`}
-                            className="focus-ring rounded p-1 text-stone-400 disabled:opacity-30"
+                            className="focus-ring rounded p-1 text-stone-500 disabled:opacity-30"
                             disabled={!canWrite || optionIndex === options.length - 1}
                             type="submit"
                           >

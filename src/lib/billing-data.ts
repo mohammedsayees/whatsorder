@@ -17,12 +17,14 @@ import {
   computeLineTotal,
   deriveAccessLevel,
   invoiceIdempotencyKey,
+  isUsageBilledPlan,
   priceForBillingInterval,
   priceForSubscription,
   resolveEntitlements,
   buildFeatureOverrides,
   sameFeatureOverrides,
-  toDateString
+  toDateString,
+  usageChargeDecision
 } from "@/lib/billing";
 import type {
   Invoice,
@@ -785,12 +787,19 @@ export async function assignPlan(
     return { ok: false, error: "Plan not found." };
   }
 
+  // Usage plans bill monthly in arrears and carry their own free months, so
+  // they never take a yearly contract or a trial (a trial would also unlock
+  // the Growth feature set).
+  const usagePlan = isUsageBilledPlan(plan);
+  if (usagePlan && (options.billingInterval ?? "monthly") !== "monthly") {
+    return { ok: false, error: `${plan.name} is monthly only.` };
+  }
   const todayStr = today();
   const billingInterval = options.billingInterval ?? "monthly";
   const cycle = billingCycleFor(billingInterval, todayStr);
   const cycleStart = cycle.start;
   const cycleEnd = cycle.end;
-  const startTrial = options.startTrial ?? false;
+  const startTrial = usagePlan ? false : (options.startTrial ?? false);
   const status: SubscriptionStatus = startTrial ? "trialing" : "active";
   const listPrice = priceForBillingInterval(plan, billingInterval);
   const priceOverride = options.priceOverride ?? null;
@@ -909,7 +918,7 @@ export async function assignPlan(
     }
   }
 
-  if (!existing && !startTrial) {
+  if (!existing && !startTrial && !usagePlan) {
     await issueInvoiceForPeriod(admin, {
       subscription,
       plan,
@@ -945,6 +954,13 @@ export async function issueCurrentPeriodInvoice(
   const plan = await fetchPlan(admin, subscription.plan_id);
   if (!plan) {
     return { ok: false, error: "Plan not found." };
+  }
+
+  if (isUsageBilledPlan(plan)) {
+    return {
+      ok: false,
+      error: `${plan.name} is billed automatically after each month that reaches its order minimum.`
+    };
   }
 
   const description = options.description?.trim() || "";
@@ -1152,6 +1168,76 @@ async function issueCycleInvoice(
   return !priorInvoice;
 }
 
+/** Completed Eats orders in a billing period (UAE dates). Service role. */
+export async function countEatsBillableOrders(
+  restaurantId: string,
+  periodStart: string,
+  periodEnd: string,
+  admin: Admin = getAdmin()
+): Promise<number> {
+  const { data, error } = await admin.rpc("eats_billable_order_count", {
+    target_restaurant_id: restaurantId,
+    period_start: periodStart,
+    period_end: periodEnd
+  });
+  if (error) {
+    throw new Error(`Eats order count failed: ${error.message}`);
+  }
+  return Number(data ?? 0);
+}
+
+async function fetchEatsLiveSince(admin: Admin, restaurantId: string): Promise<string | null> {
+  const { data, error } = await admin
+    .from("restaurants")
+    .select("marketplace_live_since")
+    .eq("id", restaurantId)
+    .maybeSingle();
+  if (error) {
+    throw new Error(`Restaurant could not be loaded: ${error.message}`);
+  }
+  return (data as { marketplace_live_since: string | null } | null)?.marketplace_live_since ?? null;
+}
+
+// Bills a finished usage-plan cycle (the subscription's current, ended cycle)
+// when it qualifies. Keyed on that cycle's start, so a retry never re-bills.
+async function issueUsageInvoice(
+  admin: Admin,
+  subscription: Subscription,
+  plan: Plan,
+  issuedDate: string
+): Promise<boolean> {
+  const periodStart = subscription.billing_cycle_start;
+  const periodEnd = subscription.billing_cycle_end;
+  const [orders, liveSince] = await Promise.all([
+    countEatsBillableOrders(subscription.restaurant_id, periodStart, periodEnd, admin),
+    fetchEatsLiveSince(admin, subscription.restaurant_id)
+  ]);
+  const decision = usageChargeDecision({ plan, periodStart, liveSinceIso: liveSince, orders });
+  if (!decision.charge) {
+    return false;
+  }
+  const { data: priorInvoice, error: priorError } = await admin
+    .from("invoices")
+    .select("id")
+    .eq("idempotency_key", invoiceIdempotencyKey(subscription.id, periodStart))
+    .maybeSingle();
+  if (priorError) {
+    throw new Error(`Existing invoice could not be checked: ${priorError.message}`);
+  }
+  const label = periodLabel(periodStart);
+  await issueInvoiceForPeriod(admin, {
+    subscription: { ...subscription, billing_interval: "monthly" },
+    plan,
+    periodStart,
+    periodEnd,
+    issuedDate,
+    unitAmount: priceForSubscription(plan, { ...subscription, billing_interval: "monthly" }, periodEnd),
+    description: `${plan.name} — ${label} (${decision.orders} Eats orders)`,
+    descriptionAr: plan.name_ar ? `${plan.name_ar} — ${label} (${decision.orders})` : null
+  });
+  return !priorInvoice;
+}
+
 export async function runDailyBilling(now: Date = new Date()): Promise<BillingCronSummary> {
   const admin = getAdmin();
   const todayStr = toDateString(now);
@@ -1237,9 +1323,13 @@ export async function runDailyBilling(now: Date = new Date()): Promise<BillingCr
           : todayStr
       );
 
-      if (
-        await issueCycleInvoice(admin, subscription, plan, cycle.start, cycle.end, todayStr)
-      ) {
+      // Usage plans (Eats Listing) bill the month that just ended, in
+      // arrears, and only when it met the order minimum; flat plans bill the
+      // new cycle in advance.
+      const issuedNow = isUsageBilledPlan(plan)
+        ? await issueUsageInvoice(admin, subscription, plan, todayStr)
+        : await issueCycleInvoice(admin, subscription, plan, cycle.start, cycle.end, todayStr);
+      if (issuedNow) {
         summary.invoicesIssued += 1;
       }
 

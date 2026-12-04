@@ -3,7 +3,10 @@ import Image from "next/image";
 import { memo, useState } from "react";
 import { Star, Plus, Minus } from "lucide-react";
 import { formatCurrency } from "@/lib/currency";
-import { customerTranslations, type CustomerLanguage } from "@/lib/customer-i18n";
+import {
+  customerCoreTranslations as customerTranslations,
+  type CustomerLanguage
+} from "@/lib/customer-i18n-core";
 import { cartLineKey } from "@/lib/cart-line";
 import type { CartLine, CustomerMenuItem, CustomerMenuOffer, PublicRestaurant } from "@/lib/types";
 

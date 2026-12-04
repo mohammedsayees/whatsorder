@@ -13,6 +13,7 @@ import { formatRestaurantShortDateTime } from "@/lib/date-time";
 import { getShiftCloseReportView } from "@/lib/shift-data";
 import { shiftMarketplaceLabels } from "@/lib/shift-reconciliation";
 import { requireRestaurantAdmin } from "@/lib/super-admin-auth";
+import { buildShiftShareSummary } from "@/lib/shift-share-summary";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import { otherIncomeCategoryLabels, otherIncomePaymentLabels } from "@/lib/business-day";
 import type { ShiftCloseReportSnapshot } from "@/lib/types";
@@ -192,20 +193,7 @@ export default async function ShiftCloseReportPage({
   const shareUrl = ownerPhone
     ? buildWhatsAppUrl(
         ownerPhone,
-        `${report.restaurant_name} — ${report.shift_name} closed\n` +
-          `${dateTime(report.closed_at)}\n` +
-          `WhatsOrder sales: ${money(report.completed_sales)}\n` +
-          `Marketplace sales: ${money(report.marketplace_sales_total)}\n` +
-          (unbilled.total > 0 ? `Unbilled sales: ${money(unbilled.total)}\n` : "") +
-          `Combined operational sales: ${money(report.combined_operational_sales + unbilled.total)}\n` +
-          `Total cash sales: ${money(cashSales.total)}` +
-          (cashSales.unbilled > 0
-            ? ` (billed ${money(cashSales.billed)} + unbilled ${money(cashSales.unbilled)})\n`
-            : "\n") +
-          `Other income: ${money(otherIncome.total)}\n` +
-          `Total operational receipts: ${money(report.combined_operational_receipts)}\n` +
-          `Cash difference: ${money(report.cash_difference_amount)}\n` +
-          `Card difference: ${money(report.card_difference_amount)}`,
+        buildShiftShareSummary(report, { cashDenominations: view.cashDenominations }),
         session.restaurant.phone_country_code
       )
     : null;
@@ -569,7 +557,7 @@ export default async function ShiftCloseReportPage({
           </div>
         </section>
 
-        {report.paid_outs || report.other_income_entries ? (
+        {report.paid_outs || report.other_income_entries || report.card_paid_outs?.length ? (
           <section className="mt-6 grid gap-4 sm:grid-cols-2">
             {report.paid_outs ? (
               <div>
@@ -590,6 +578,26 @@ export default async function ShiftCloseReportPage({
                     ))}
                   </ul>
                 ) : <p className="mt-3 text-sm text-stone-500">No cash paid-outs.</p>}
+              </div>
+            ) : null}
+            {report.card_paid_outs?.length ? (
+              <div>
+                <h2 className="text-lg font-black">Card paid-outs</h2>
+                <p className="mt-1 text-xs text-stone-500">Paid with the business card: not from the till, not in expected cash or card.</p>
+                <ul className="mt-3 space-y-2 text-sm">
+                  {report.card_paid_outs.map((paidOut) => (
+                    <li className={`rounded-lg p-3 ${paidOut.voided_at ? "bg-stone-100 text-stone-500" : "bg-stone-50"}`} key={paidOut.id}>
+                      <div className="flex justify-between gap-3">
+                        <span className={`min-w-0 break-words font-bold ${paidOut.voided_at ? "line-through" : ""}`}>{paidOut.reason}</span>
+                        <span className={`shrink-0 font-black ${paidOut.voided_at ? "line-through" : ""}`}>{money(paidOut.amount)}</span>
+                      </div>
+                      <p className="text-xs text-stone-500">
+                        {dateTime(paidOut.recorded_at)}
+                        {paidOut.voided_at ? ` · Voided${paidOut.void_reason ? `: ${paidOut.void_reason}` : ""}` : ""}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
               </div>
             ) : null}
             {report.other_income_entries ? (

@@ -1,187 +1,187 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`poster render pipeline > renders AI background full-bleed (no photo) deterministically and inside the PNG contract 1`] = `"af973244a5579f4a50c86c4b321f79c171c271f774970e5ce08edab155e001fe"`;
+exports[`poster render pipeline > renders AI background full-bleed (no photo) deterministically and inside the PNG contract 1`] = `"2fcc9e6d691d8f2c758f50aa72045fffd205b2ce2b5bfcb662a446a070792e02"`;
 
-exports[`poster render pipeline > renders bestseller full-bleed bands (no photo) deterministically and inside the PNG contract 1`] = `"9579ca0239fdb6369372805ce38ca8f43419a8ce902d4e4a97e93e35b1adb0f1"`;
+exports[`poster render pipeline > renders bestseller full-bleed bands (no photo) deterministically and inside the PNG contract 1`] = `"fd530983fa1eb5e8e0b59f7c2dae254d1758b1a989bed2a02fd0df66963878d1"`;
 
-exports[`poster render pipeline > renders bestseller full-bleed deterministically and inside the PNG contract 1`] = `"af973244a5579f4a50c86c4b321f79c171c271f774970e5ce08edab155e001fe"`;
+exports[`poster render pipeline > renders bestseller full-bleed deterministically and inside the PNG contract 1`] = `"2fcc9e6d691d8f2c758f50aa72045fffd205b2ce2b5bfcb662a446a070792e02"`;
 
-exports[`poster render pipeline > renders bestseller photo-hero circle deterministically and inside the PNG contract 1`] = `"7bd08e8ce8e70a10e022df7c480ae71e5dc74a8ffcbe45ab4b311f1b38ccda26"`;
+exports[`poster render pipeline > renders bestseller photo-hero circle deterministically and inside the PNG contract 1`] = `"5ec9ef1a86a1f24f860041ccf9e1834afecd597ba7a4d9175c210097cf13d4f3"`;
 
-exports[`poster render pipeline > renders bestseller photo-hero lettering (no photo, no logo) deterministically and inside the PNG contract 1`] = `"535d19ffc307694d415d81ced31bba6c47053a451ea6143bfcee2f4929c9c73b"`;
+exports[`poster render pipeline > renders bestseller photo-hero lettering (no photo, no logo) deterministically and inside the PNG contract 1`] = `"01732a07984f806dafae1b602c7b8638b53d5655c87b1839591d05d2f10836ef"`;
 
-exports[`poster render pipeline > renders bestseller stat-led cold start (no sold qty) deterministically and inside the PNG contract 1`] = `"eb096ca04f417034fd99a878a6b66f07d6d674ebb6f8a263039b7f0f9bb8eed6"`;
+exports[`poster render pipeline > renders bestseller stat-led cold start (no sold qty) deterministically and inside the PNG contract 1`] = `"937faa7c7e0275eaa0a1f69097a617e62e687d322a0fd084dcf9409bc29fab5f"`;
 
-exports[`poster render pipeline > renders bestseller stat-led deterministically and inside the PNG contract 1`] = `"5e4b36231338a73a853ac0f6a485db04642d6ae2634661f3c2229e71fb1dbc37"`;
+exports[`poster render pipeline > renders bestseller stat-led deterministically and inside the PNG contract 1`] = `"e26a975b44588016b12457940ae57b35feba5fb234fad507c6aa68ab75bda93a"`;
 
-exports[`poster render pipeline > renders bestseller stat-led rings (no photo) deterministically and inside the PNG contract 1`] = `"40196bdfb4cf0cca97452a05d3a6796687c38369b996b531f8b95e914ee47685"`;
+exports[`poster render pipeline > renders bestseller stat-led rings (no photo) deterministically and inside the PNG contract 1`] = `"59719b83f1eb87aa45449759eef0bb8d2f6f40a625be86c5406a9d778290ee86"`;
 
-exports[`poster render pipeline > renders bestseller with Arabic names deterministically and inside the PNG contract 1`] = `"ead19564091f2e0118a5bccd00fdb7bdbc0295626d79d1cdb38e56f324165273"`;
+exports[`poster render pipeline > renders bestseller with Arabic names deterministically and inside the PNG contract 1`] = `"fb6c495249a26a34f8cc377d6507e746dedcaef66e869a7a3da15a0e7ddb6b6a"`;
 
-exports[`poster render pipeline > renders cut-out bold_deal bestseller hero deterministically and inside the PNG contract 1`] = `"ffabf67e22ff5995d329a3fb0668cbfd4fa5436f0ac0ea6bfe3ce17037f96135"`;
+exports[`poster render pipeline > renders cut-out bold_deal bestseller hero deterministically and inside the PNG contract 1`] = `"2620275401f0f74a93f99e388b45aa7f8b12738e8a862595b40ed4f11f87aedc"`;
 
-exports[`poster render pipeline > renders cut-out bold_deal offer arch deterministically and inside the PNG contract 1`] = `"037310c7a4ae7c3dfde1dd835c6f0c8d93d20f8fa6394c6f0932973248613d0d"`;
+exports[`poster render pipeline > renders cut-out bold_deal offer arch deterministically and inside the PNG contract 1`] = `"893aa34770973bddff9be303ee0f22c7e192252e4b488ba3a5c7a14a7a111996"`;
 
-exports[`poster render pipeline > renders cut-out dark_premium bestseller hero deterministically and inside the PNG contract 1`] = `"6e74c8220d97682e035b857688e4c44b8e57c54bfaf9876cfe378eb110611104"`;
+exports[`poster render pipeline > renders cut-out dark_premium bestseller hero deterministically and inside the PNG contract 1`] = `"5f46a12ebb3c27effd5c6f495684a148c09043198972008f14b1032438400bef"`;
 
-exports[`poster render pipeline > renders cut-out dark_premium offer arch deterministically and inside the PNG contract 1`] = `"813470d737f1b31174d86a03ceea68f582e5ba56b059b80ad14e627ead5c0b94"`;
+exports[`poster render pipeline > renders cut-out dark_premium offer arch deterministically and inside the PNG contract 1`] = `"da5560a29746f5288e7c5d4300a8338503335189d6747bc1067c9cc060ecd243"`;
 
-exports[`poster render pipeline > renders cut-out minimal_cafe bestseller hero deterministically and inside the PNG contract 1`] = `"82f6959fafea33290eeae2b20cb18cb5beef35509fa6bbb4733fd6456a6fa977"`;
+exports[`poster render pipeline > renders cut-out minimal_cafe bestseller hero deterministically and inside the PNG contract 1`] = `"57e445f219816ea839d69eae0361138ed9697469c24c90551640f2a648575c74"`;
 
-exports[`poster render pipeline > renders cut-out minimal_cafe offer arch deterministically and inside the PNG contract 1`] = `"0a7299ac103fbfa9000a029513746849574b6623ada12d62d4c423afac4dcf15"`;
+exports[`poster render pipeline > renders cut-out minimal_cafe offer arch deterministically and inside the PNG contract 1`] = `"1882a0baf5a8047a9942e5b13b6591cbe3a03bce200469545872158c384244f0"`;
 
-exports[`poster render pipeline > renders cut-out street_food bestseller hero deterministically and inside the PNG contract 1`] = `"467c6a31cb15e79b6b1aac3509e483a2bce6ade5ef1d9c5e1cb04ff14862200d"`;
+exports[`poster render pipeline > renders cut-out street_food bestseller hero deterministically and inside the PNG contract 1`] = `"1220623e95c00d7c49b1f4c6c234c9073398ee4631b627688790c12f44a1f1b1"`;
 
-exports[`poster render pipeline > renders cut-out street_food offer arch deterministically and inside the PNG contract 1`] = `"d2b8ecc9de3c2f6ddccdd04f042f95930ecb6670d8e9dafb7f89c158f1c31cab"`;
+exports[`poster render pipeline > renders cut-out street_food offer arch deterministically and inside the PNG contract 1`] = `"35aa06f875dd2f9856d4f831b8cf5cd0db71c0b197f1c02dc36de16c4b01691b"`;
 
-exports[`poster render pipeline > renders festival Arabic-led Diwali-free Eid with featured dish deterministically and inside the PNG contract 1`] = `"f560056bbe171e39a72fd22fca7fde4054c77679c7a573163170a6133e822cc6"`;
+exports[`poster render pipeline > renders festival Arabic-led Diwali-free Eid with featured dish deterministically and inside the PNG contract 1`] = `"f5fca770764faa9108476b2e0266dd3902506fdce8def57d04b6b3d7d119ebd7"`;
 
-exports[`poster render pipeline > renders offer arch price fill (no photo) deterministically and inside the PNG contract 1`] = `"af859da8fb84a49b482f6ea2f6d235cdd8324273093c462374c9d7a711bc0ca1"`;
+exports[`poster render pipeline > renders offer arch price fill (no photo) deterministically and inside the PNG contract 1`] = `"eacc9b2caf63c36e766c0b15c4ae3292403bcf9f9b78dd344e60f087f2de9d8c"`;
 
-exports[`poster render pipeline > renders offer arch with saving stamp deterministically and inside the PNG contract 1`] = `"9710c8cb085fbc5108e622568ec6019cc29acbceaf08959c3ac6641ccd8697c5"`;
+exports[`poster render pipeline > renders offer arch with saving stamp deterministically and inside the PNG contract 1`] = `"45e7aaa19ffe773b233cb47586b6ae5fcd25aa80973358a19108d7fcce971a5a"`;
 
-exports[`poster render pipeline > renders offer full-bleed bands (no photo) deterministically and inside the PNG contract 1`] = `"9a57efc768b96e68f69b508616f5ebe25b89f9de06c82338adf1135a66b89b74"`;
+exports[`poster render pipeline > renders offer full-bleed bands (no photo) deterministically and inside the PNG contract 1`] = `"8cd984830475506f89d42f3da1e680cc5c41f416023dd53501a82d128382e000"`;
 
-exports[`poster render pipeline > renders offer full-bleed deterministically and inside the PNG contract 1`] = `"b490e6846ecaddc75fe56e52b179554c904382163cee1103a676fbcada3b0fff"`;
+exports[`poster render pipeline > renders offer full-bleed deterministically and inside the PNG contract 1`] = `"de9cec6fefbee46328a75f4ccd495d7cd67cb6a670cf18889426f2c623897fda"`;
 
-exports[`poster render pipeline > renders offer price-led deterministically and inside the PNG contract 1`] = `"10a8cc9a24bc92a15c5dbca8046e3aa8e0f9156698d1b9256af3dd8c24127407"`;
+exports[`poster render pipeline > renders offer price-led deterministically and inside the PNG contract 1`] = `"5eae1a54b09aaca3d9c736223c07441859c94a0796275471d90987d30e543595"`;
 
-exports[`poster render pipeline > renders offer price-led rings (no photo, no saving, no QR) deterministically and inside the PNG contract 1`] = `"9740726d500d85247e3909a1d1afb42be9fb7abfb397acbe020a74584e04e318"`;
+exports[`poster render pipeline > renders offer price-led rings (no photo, no saving, no QR) deterministically and inside the PNG contract 1`] = `"d93a6b79703f5821c8dbf4776d6837bc2ed17fb023593a2c66ca7c82ef42652f"`;
 
-exports[`poster render pipeline > renders portrait bestseller full_bleed deterministically and inside the PNG contract 1`] = `"78f08fd96433b874e035aaf36f1a2ad1c40673a070a93c57ec2171222873cc1c"`;
+exports[`poster render pipeline > renders portrait bestseller full_bleed deterministically and inside the PNG contract 1`] = `"1542b347b85bf2da58f9b9dc3b11763d16a000a960e7158af593f834accca51d"`;
 
-exports[`poster render pipeline > renders portrait bestseller photo_hero deterministically and inside the PNG contract 1`] = `"ccb8dd62efd8f1c15bf0e2d9da30077d28147e9bc4e474fd6ade77d019fc19aa"`;
+exports[`poster render pipeline > renders portrait bestseller photo_hero deterministically and inside the PNG contract 1`] = `"056dbf73a2a2b6ea3feec1299cd0a69e79419bf94da828ed99456484c3a8c5c4"`;
 
-exports[`poster render pipeline > renders portrait bestseller stat_led deterministically and inside the PNG contract 1`] = `"fb44c900ee6d725feec91ce33bc0b9cdf6d0569dc0966373331f3dfb6925a3d4"`;
+exports[`poster render pipeline > renders portrait bestseller stat_led deterministically and inside the PNG contract 1`] = `"e8b6f352dbe04ed775df32ed7e1cf49a70453a394224be463160f6659ec831a5"`;
 
-exports[`poster render pipeline > renders portrait festival full_bleed deterministically and inside the PNG contract 1`] = `"2321ab5d1291078c59296f9de1f6f9b4a76dbe3461fe4c1878f641b642da6042"`;
+exports[`poster render pipeline > renders portrait festival full_bleed deterministically and inside the PNG contract 1`] = `"2e5dc74b3886ef7d21914d34731f1625dcbddf8634dcf73979414710ae3c2ee1"`;
 
-exports[`poster render pipeline > renders portrait festival photo_hero deterministically and inside the PNG contract 1`] = `"ee0b35d64e3e65e128c74b3e2a46dd5528b4db61598e62d250ee616a87d019eb"`;
+exports[`poster render pipeline > renders portrait festival photo_hero deterministically and inside the PNG contract 1`] = `"c8fbdcc2ecf6113b446d976ed1e79c0e51db8e3db17017fff71548b41548f90e"`;
 
-exports[`poster render pipeline > renders portrait festival stat_led deterministically and inside the PNG contract 1`] = `"e82d7863dd508b0de866adc6883603b6bee4198137e9ae0e28786947d410dc2b"`;
+exports[`poster render pipeline > renders portrait festival stat_led deterministically and inside the PNG contract 1`] = `"d7a8272480c436d72ce0bbeada6a6c6424683761a569d385edbe2fd322f3ab50"`;
 
-exports[`poster render pipeline > renders portrait loyalty full_bleed deterministically and inside the PNG contract 1`] = `"31378bc4b8cd37127f9868be4a54525311e1746c81e948988607ec8e179a1a4b"`;
+exports[`poster render pipeline > renders portrait loyalty full_bleed deterministically and inside the PNG contract 1`] = `"e1d26be5f370d6b93b2342284458070e3eac5a6fdd8ea1929bd751b4057f196f"`;
 
-exports[`poster render pipeline > renders portrait loyalty photo_hero deterministically and inside the PNG contract 1`] = `"d4502d7d42e539fe1f967506a2732a67fde553916e6cb71a0b7be7e6db5dd9bd"`;
+exports[`poster render pipeline > renders portrait loyalty photo_hero deterministically and inside the PNG contract 1`] = `"08336494a67d02df77a7adf0fb5a6d112b48f4dad3695d5a15ba4ed87b5a5083"`;
 
-exports[`poster render pipeline > renders portrait loyalty stat_led deterministically and inside the PNG contract 1`] = `"2dac4ad15b85b5f00b3213d699850d8d4f17de89c0735e3d0dbeb4003815b226"`;
+exports[`poster render pipeline > renders portrait loyalty stat_led deterministically and inside the PNG contract 1`] = `"4e26bc05734655d042cf6fc80f2ec6a201aaadcbfefd87ef8933f84b04ce32f8"`;
 
-exports[`poster render pipeline > renders portrait new item full_bleed deterministically and inside the PNG contract 1`] = `"d4f336bfe34e33f8f910b4fb34b7555debab4c87b925157a933dc85e54b37ebd"`;
+exports[`poster render pipeline > renders portrait new item full_bleed deterministically and inside the PNG contract 1`] = `"f7bd15d0150551638ec452498bde2f3a4acf9ff61aca458b9c01ea94d8e667d0"`;
 
-exports[`poster render pipeline > renders portrait new item photo_hero deterministically and inside the PNG contract 1`] = `"149b4218e992ca18dfb90892f891a66437b716f0cb71262ddca26e0d8334ef6e"`;
+exports[`poster render pipeline > renders portrait new item photo_hero deterministically and inside the PNG contract 1`] = `"2cab92425e879cdcd2b04f052b5ade0a5f3629226ce02386cf5814587f118793"`;
 
-exports[`poster render pipeline > renders portrait new item stat_led deterministically and inside the PNG contract 1`] = `"9e9ef1e3ec3ed670b5d9c5b441b96a526b90e2c268ac490e3dd215a47a8be522"`;
+exports[`poster render pipeline > renders portrait new item stat_led deterministically and inside the PNG contract 1`] = `"6573b040e6fbd97f6c49969c8d074885107fd35662a50f514c474f6a3d311945"`;
 
-exports[`poster render pipeline > renders portrait offer full_bleed deterministically and inside the PNG contract 1`] = `"776521a6bd9623a06485002f91b1443e7eb5cbc2bc35302f90f187bfce3cfdf1"`;
+exports[`poster render pipeline > renders portrait offer full_bleed deterministically and inside the PNG contract 1`] = `"d9344d43651ab4e300f072c3fcf3bbe100990c56fad47dd211d36ed96237758d"`;
 
-exports[`poster render pipeline > renders portrait offer photo_hero deterministically and inside the PNG contract 1`] = `"cdd8765d202ad557f564d62e0e3903426267a37500fc64a3b24cfe8259e693fe"`;
+exports[`poster render pipeline > renders portrait offer photo_hero deterministically and inside the PNG contract 1`] = `"a591b2f7084f1a1be1389db3107d76e509492131ddcc959d486c0596c2ac5655"`;
 
-exports[`poster render pipeline > renders portrait offer stat_led deterministically and inside the PNG contract 1`] = `"ea9ec2f3658455067fd7f2a3d826fed0771f722d6a626584e6062741fb6846f5"`;
+exports[`poster render pipeline > renders portrait offer stat_led deterministically and inside the PNG contract 1`] = `"3fce49b5d715e2e7d4c7fc7fba64cb3ec22cc2960cbc1ff575fe3041cbe6130b"`;
 
-exports[`poster render pipeline > renders square bestseller full_bleed deterministically and inside the PNG contract 1`] = `"d7ff1d958b5ee051ae7e37aa742da66e9488ede4c40ecd6c475ded18991d91d7"`;
+exports[`poster render pipeline > renders square bestseller full_bleed deterministically and inside the PNG contract 1`] = `"4c453fae3655c1fb367dda62aa74d8c83af807a3a3bc24753cc4bc5fd19ee3f6"`;
 
-exports[`poster render pipeline > renders square bestseller photo_hero deterministically and inside the PNG contract 1`] = `"c4cbce1e685a4ea3be4c53b4bf66a51155bedb3aea8f4462037702cdb681d9f9"`;
+exports[`poster render pipeline > renders square bestseller photo_hero deterministically and inside the PNG contract 1`] = `"ca3cf5d64e72abeef02d744d9b4c0f985926bf517054706fafdd39fb7da94ab5"`;
 
-exports[`poster render pipeline > renders square bestseller stat_led deterministically and inside the PNG contract 1`] = `"54b5df379389db77a35a44b74a0c23d1b1daedb5197ac03ab5f12f13d6cf11c7"`;
+exports[`poster render pipeline > renders square bestseller stat_led deterministically and inside the PNG contract 1`] = `"1e1dde4846feee20593c0d217ccba352e00995cecde287b4954480d8b122e35d"`;
 
-exports[`poster render pipeline > renders square festival full_bleed deterministically and inside the PNG contract 1`] = `"e771c9cab922a2a0d4ea3d93ea810864612caadd116c6414eac209dc47842e04"`;
+exports[`poster render pipeline > renders square festival full_bleed deterministically and inside the PNG contract 1`] = `"d38f0d77caf8cfd43527f49fd2b1fea078be666a0f5cbb03dcbeb2de1f208095"`;
 
-exports[`poster render pipeline > renders square festival photo_hero deterministically and inside the PNG contract 1`] = `"7a82d57c0de4889b22a9ff23789b8f2df89beee9ce216104ee6f92296d9c6fa7"`;
+exports[`poster render pipeline > renders square festival photo_hero deterministically and inside the PNG contract 1`] = `"2e560d164c90a7da1c8259c402563c684d93397bc04165b799aeecd409c2a0c1"`;
 
-exports[`poster render pipeline > renders square festival stat_led deterministically and inside the PNG contract 1`] = `"83219c678a3ba7f83d4518e86ad8b0bb62b3159d5ed926a72791bf98274e578d"`;
+exports[`poster render pipeline > renders square festival stat_led deterministically and inside the PNG contract 1`] = `"cd9af2a6c0cae1225cb8530fa284886a7b84039a08d8382001fb9b37279d3f05"`;
 
-exports[`poster render pipeline > renders square loyalty full_bleed deterministically and inside the PNG contract 1`] = `"f3e3c6e226d10df9166c4b47382c692b2167ccbbff1b26ba8195b3f254236158"`;
+exports[`poster render pipeline > renders square loyalty full_bleed deterministically and inside the PNG contract 1`] = `"327fb7ab3ece7526078d6a673818e7dd32e11f573f8fa2eff886418cf3157768"`;
 
-exports[`poster render pipeline > renders square loyalty photo_hero deterministically and inside the PNG contract 1`] = `"f07533a68eba838d08d9de9019b994c7687d03456510129a1f8298fe64c347d0"`;
+exports[`poster render pipeline > renders square loyalty photo_hero deterministically and inside the PNG contract 1`] = `"151ba306eb318d03fe19330c4a2da798edebd3c0060ef6950167015ace164d28"`;
 
-exports[`poster render pipeline > renders square loyalty stat_led deterministically and inside the PNG contract 1`] = `"8d7b79b93c6d224808d19d70bb600cc958e33e48a163c50412fda0d0f52b2861"`;
+exports[`poster render pipeline > renders square loyalty stat_led deterministically and inside the PNG contract 1`] = `"68c1eeca0b228904a8c8b7d30afb5b0c4311d54db204b4a3a53efc1122fa2560"`;
 
-exports[`poster render pipeline > renders square new item full_bleed deterministically and inside the PNG contract 1`] = `"2289bad114d42921ac9c917c3e6e0df8fe5b55c08f958213fd19c73b8c773616"`;
+exports[`poster render pipeline > renders square new item full_bleed deterministically and inside the PNG contract 1`] = `"c061e97a0742904b40831e59b8903802b83b0ecf20649d7916916e6fc5a8bb9f"`;
 
-exports[`poster render pipeline > renders square new item photo_hero deterministically and inside the PNG contract 1`] = `"06f6b3c07c98f39c7fe411e38f9fdf93143e5d4d43bde95e83105d927bd73ac9"`;
+exports[`poster render pipeline > renders square new item photo_hero deterministically and inside the PNG contract 1`] = `"56662fbd722c270d18e44e068e47ab09d626dfe311bce09e6a6be790ef498c63"`;
 
-exports[`poster render pipeline > renders square new item stat_led deterministically and inside the PNG contract 1`] = `"b66fde6eefecbd0afa3c2e6b96b361c508ee00a20328e2c2eab20d095aaa33b2"`;
+exports[`poster render pipeline > renders square new item stat_led deterministically and inside the PNG contract 1`] = `"461ea06491a622cd519ee0ee29c34dbf40bbddb36a53193975a3152faf0df0cf"`;
 
-exports[`poster render pipeline > renders square offer full_bleed deterministically and inside the PNG contract 1`] = `"e91c39e973e659c529deaeee5a65e03b66ae4cee037309175a8c656be2457280"`;
+exports[`poster render pipeline > renders square offer full_bleed deterministically and inside the PNG contract 1`] = `"587fb774327696ee2c8471d35561b92d4c67202ed6bfbdb72116b426fdd31382"`;
 
-exports[`poster render pipeline > renders square offer photo_hero deterministically and inside the PNG contract 1`] = `"7609367b297223b1926285f0cea41979f6092cb5c968b9f819dcc262a6ff313a"`;
+exports[`poster render pipeline > renders square offer photo_hero deterministically and inside the PNG contract 1`] = `"413adb8bf33b7ac28d5ad1fe0df4ca9a6eee87b11c5b48b1b407fb7e700b3fb9"`;
 
-exports[`poster render pipeline > renders square offer stat_led deterministically and inside the PNG contract 1`] = `"9bb1a60f772744710dfda0195bd5385ec7fb541205f721286c61b1ce31ee1d11"`;
+exports[`poster render pipeline > renders square offer stat_led deterministically and inside the PNG contract 1`] = `"e947b5036729249d6f384ca7133946998af8e7a26b3c18d41b6fb44b9c8b1505"`;
 
-exports[`poster render pipeline > renders story bestseller full_bleed deterministically and inside the PNG contract 1`] = `"af973244a5579f4a50c86c4b321f79c171c271f774970e5ce08edab155e001fe"`;
+exports[`poster render pipeline > renders story bestseller full_bleed deterministically and inside the PNG contract 1`] = `"2fcc9e6d691d8f2c758f50aa72045fffd205b2ce2b5bfcb662a446a070792e02"`;
 
-exports[`poster render pipeline > renders story bestseller photo_hero deterministically and inside the PNG contract 1`] = `"7bd08e8ce8e70a10e022df7c480ae71e5dc74a8ffcbe45ab4b311f1b38ccda26"`;
+exports[`poster render pipeline > renders story bestseller photo_hero deterministically and inside the PNG contract 1`] = `"5ec9ef1a86a1f24f860041ccf9e1834afecd597ba7a4d9175c210097cf13d4f3"`;
 
-exports[`poster render pipeline > renders story bestseller stat_led deterministically and inside the PNG contract 1`] = `"5e4b36231338a73a853ac0f6a485db04642d6ae2634661f3c2229e71fb1dbc37"`;
+exports[`poster render pipeline > renders story bestseller stat_led deterministically and inside the PNG contract 1`] = `"e26a975b44588016b12457940ae57b35feba5fb234fad507c6aa68ab75bda93a"`;
 
-exports[`poster render pipeline > renders story festival full_bleed deterministically and inside the PNG contract 1`] = `"f0b2dc75e8a57e54d6f5d8fdd3d880c798d75c0540018f1add90f8622761c0e2"`;
+exports[`poster render pipeline > renders story festival full_bleed deterministically and inside the PNG contract 1`] = `"6e507e877ff4cc5374eb9cba340e904968466df9333d2006226ecda033c15ec2"`;
 
-exports[`poster render pipeline > renders story festival photo_hero deterministically and inside the PNG contract 1`] = `"5270d7210dd0e130b90a3e44ce8ed20bc658583e1f4a8907fdae4156face5ead"`;
+exports[`poster render pipeline > renders story festival photo_hero deterministically and inside the PNG contract 1`] = `"e7929dd3b8c0e4772ab2a785a9c589cdd8791ace6d01bcd186b1608969c93caf"`;
 
-exports[`poster render pipeline > renders story festival stat_led deterministically and inside the PNG contract 1`] = `"6fde30dce0c32c8e60d2c25fbe6d2f7819a7686d702ba8732c12f6db45d484bb"`;
+exports[`poster render pipeline > renders story festival stat_led deterministically and inside the PNG contract 1`] = `"5eea4040aa72b87c08ab2351ea166ec625d41082c4f93b585e2bb74d21fc8147"`;
 
-exports[`poster render pipeline > renders story loyalty full_bleed deterministically and inside the PNG contract 1`] = `"8038b1c8a21f80b67c1831ee04d202f675647c5cbd835803b333d2743506810f"`;
+exports[`poster render pipeline > renders story loyalty full_bleed deterministically and inside the PNG contract 1`] = `"f10869f16d3dee8baa55105dcb26a23b5cb92dd61ffe977c0b38553af5dffd3f"`;
 
-exports[`poster render pipeline > renders story loyalty photo_hero deterministically and inside the PNG contract 1`] = `"907ce59c817feedeca8c881db8c3cffbbd7d78bf6bce7528289eb47c8a4eeadd"`;
+exports[`poster render pipeline > renders story loyalty photo_hero deterministically and inside the PNG contract 1`] = `"11c08d61368777237db99090eff1c9e7396465052bc042070a43a6d9d50b83cc"`;
 
-exports[`poster render pipeline > renders story loyalty stat_led deterministically and inside the PNG contract 1`] = `"df3060776dbdb2dc818dcf72e438159e28fb52d353cf01f1d1a5db224a710caf"`;
+exports[`poster render pipeline > renders story loyalty stat_led deterministically and inside the PNG contract 1`] = `"2fa31661a6828df7b0983a8ae2f06b5b73c721e55141bebe3fc1893ae23c680c"`;
 
-exports[`poster render pipeline > renders story new item full_bleed deterministically and inside the PNG contract 1`] = `"33c4d56af87b6ffe36f93fbeb4b799d07fb8ad8aa4bbe817366992f28a286d41"`;
+exports[`poster render pipeline > renders story new item full_bleed deterministically and inside the PNG contract 1`] = `"d49b8f52c6bf833f4d72b5f31cb44d100e5b2fad72be9dea9884a785de7f3704"`;
 
-exports[`poster render pipeline > renders story new item photo_hero deterministically and inside the PNG contract 1`] = `"7c5a5cc586070c995bea6a33cbd747a0a1e6e46f50d0cb9b90abf8541253ba97"`;
+exports[`poster render pipeline > renders story new item photo_hero deterministically and inside the PNG contract 1`] = `"025b148364f565d571552e8652e60f599c89f3506127e19f7a28f795da7e7cfd"`;
 
-exports[`poster render pipeline > renders story new item stat_led deterministically and inside the PNG contract 1`] = `"4044db1d7c8bd94061e1a596777a417af4dc6da69ae00bee80d76b437401507a"`;
+exports[`poster render pipeline > renders story new item stat_led deterministically and inside the PNG contract 1`] = `"f257369cf6eaf7b8ed5ffe68be45e54c62305a8bf53a3e794470341706164d84"`;
 
-exports[`poster render pipeline > renders story offer full_bleed deterministically and inside the PNG contract 1`] = `"b490e6846ecaddc75fe56e52b179554c904382163cee1103a676fbcada3b0fff"`;
+exports[`poster render pipeline > renders story offer full_bleed deterministically and inside the PNG contract 1`] = `"de9cec6fefbee46328a75f4ccd495d7cd67cb6a670cf18889426f2c623897fda"`;
 
-exports[`poster render pipeline > renders story offer photo_hero deterministically and inside the PNG contract 1`] = `"9710c8cb085fbc5108e622568ec6019cc29acbceaf08959c3ac6641ccd8697c5"`;
+exports[`poster render pipeline > renders story offer photo_hero deterministically and inside the PNG contract 1`] = `"45e7aaa19ffe773b233cb47586b6ae5fcd25aa80973358a19108d7fcce971a5a"`;
 
-exports[`poster render pipeline > renders story offer stat_led deterministically and inside the PNG contract 1`] = `"10a8cc9a24bc92a15c5dbca8046e3aa8e0f9156698d1b9256af3dd8c24127407"`;
+exports[`poster render pipeline > renders story offer stat_led deterministically and inside the PNG contract 1`] = `"5eae1a54b09aaca3d9c736223c07441859c94a0796275471d90987d30e543595"`;
 
-exports[`poster render pipeline > renders theme bold_deal bestseller full_bleed deterministically and inside the PNG contract 1`] = `"2aa7afcc3d1cd4a8d829f0b59f2bc5943f7497e5614ac96ef3f36cb080c57e2e"`;
+exports[`poster render pipeline > renders theme bold_deal bestseller full_bleed deterministically and inside the PNG contract 1`] = `"499c53cee65748833d8ae57d3e72dbacfae916862753015de38bd9f6b12ed230"`;
 
-exports[`poster render pipeline > renders theme bold_deal bestseller photo_hero deterministically and inside the PNG contract 1`] = `"51bdb31d302a1ea9dd19bea908550b5c9849500b1fb222ad61234f2b5cbe5d3a"`;
+exports[`poster render pipeline > renders theme bold_deal bestseller photo_hero deterministically and inside the PNG contract 1`] = `"a861d9a58119b3663f743fc92a07b82d46792fdabb251189c950e8858fa3e6a0"`;
 
-exports[`poster render pipeline > renders theme bold_deal bestseller stat_led deterministically and inside the PNG contract 1`] = `"569aed987cfe3cb508103400962c61bc26dc8daa0d24b6e8e32d06be45211a8a"`;
+exports[`poster render pipeline > renders theme bold_deal bestseller stat_led deterministically and inside the PNG contract 1`] = `"438c857a46e9f530b99cf8860c06e9e3a31c3a74c14e934fb82ce88a5b84e132"`;
 
-exports[`poster render pipeline > renders theme bold_deal offer full_bleed deterministically and inside the PNG contract 1`] = `"9b82ac23cb45b40c089d2842b22f0303e229f3f15bb38b6664235d239c7283ba"`;
+exports[`poster render pipeline > renders theme bold_deal offer full_bleed deterministically and inside the PNG contract 1`] = `"671e94d4051df6408778769a130c393fd981ca1385a795e1a1af73977bb491f6"`;
 
-exports[`poster render pipeline > renders theme bold_deal offer photo_hero deterministically and inside the PNG contract 1`] = `"b938cb520d5aaf809649d3472c7442045dd1230b5590a46fb06dc7acda8ca7cf"`;
+exports[`poster render pipeline > renders theme bold_deal offer photo_hero deterministically and inside the PNG contract 1`] = `"a0aab4c0258ad84092a483b60b775933b6205e287e113811ee1520265abc9183"`;
 
-exports[`poster render pipeline > renders theme bold_deal offer stat_led deterministically and inside the PNG contract 1`] = `"f16fa2b22ff5288e45329005555d9ab11290ea9ad4f3cd61cc47b40878cb1495"`;
+exports[`poster render pipeline > renders theme bold_deal offer stat_led deterministically and inside the PNG contract 1`] = `"55375e0c3a1e9a0b160ab26d3f24295125e90d835e9d261be541381ddaaa0e6f"`;
 
-exports[`poster render pipeline > renders theme dark_premium bestseller full_bleed deterministically and inside the PNG contract 1`] = `"11b2a42b97b3f043de63b108fd1dbc8a1d0e35889296b4b51d8aa61d9604b703"`;
+exports[`poster render pipeline > renders theme dark_premium bestseller full_bleed deterministically and inside the PNG contract 1`] = `"41fa8ebda3d3161dc09d358157aca3c53f9abb33c95aaa8030f055a367405d83"`;
 
-exports[`poster render pipeline > renders theme dark_premium bestseller photo_hero deterministically and inside the PNG contract 1`] = `"f363ae43de71a09f15c538ad8d01fa4d558093c33561b6ec55836d8a6ebd3652"`;
+exports[`poster render pipeline > renders theme dark_premium bestseller photo_hero deterministically and inside the PNG contract 1`] = `"44ec5a4a0634fc09a9adb5e226462e011c43286257e0f0c794675abff463f563"`;
 
-exports[`poster render pipeline > renders theme dark_premium bestseller stat_led deterministically and inside the PNG contract 1`] = `"109b2bd16a5b533e72cb23bd476b235b099b2b6b0d2e12637d28210241f22be9"`;
+exports[`poster render pipeline > renders theme dark_premium bestseller stat_led deterministically and inside the PNG contract 1`] = `"1cf5ea07ef8093a64b1f891ab898f713a23c51de1da01c052fe23db6102e4a0f"`;
 
-exports[`poster render pipeline > renders theme dark_premium offer full_bleed deterministically and inside the PNG contract 1`] = `"a5fc87fb519ac0700e56ba466525b0f649307e0a8e6d709df84f52124321ddf5"`;
+exports[`poster render pipeline > renders theme dark_premium offer full_bleed deterministically and inside the PNG contract 1`] = `"aa80b9f3dfca82125e895d7a4a17f3b4d44f8e40a444be291445808551d63f57"`;
 
-exports[`poster render pipeline > renders theme dark_premium offer photo_hero deterministically and inside the PNG contract 1`] = `"225536ce9d847307c3db42e1f49ce6308dadaea26a55a5ddde8b3bc107fb4013"`;
+exports[`poster render pipeline > renders theme dark_premium offer photo_hero deterministically and inside the PNG contract 1`] = `"12b3eeefb8553852c1fbe1c75b554e8f5775b37d91e487cd9ede1eb6f968f2ef"`;
 
-exports[`poster render pipeline > renders theme dark_premium offer stat_led deterministically and inside the PNG contract 1`] = `"a60e460cbe72003f717d5ee5556b3ca9bc15c8efc7c4d8495661ae1b60f26705"`;
+exports[`poster render pipeline > renders theme dark_premium offer stat_led deterministically and inside the PNG contract 1`] = `"f1eb877a6d864638d1bfac7a72326d33253c14395040c69024049bc97333a358"`;
 
-exports[`poster render pipeline > renders theme minimal_cafe bestseller full_bleed deterministically and inside the PNG contract 1`] = `"6c1fef470ad56b724ff99a714229ad8288f6b1a0e19e3bd2eaf26d42fc21b627"`;
+exports[`poster render pipeline > renders theme minimal_cafe bestseller full_bleed deterministically and inside the PNG contract 1`] = `"3824d553da443dd1f57edfab34742e3ddd45a33c7e3c66eb59cb7b653bee1fb5"`;
 
-exports[`poster render pipeline > renders theme minimal_cafe bestseller photo_hero deterministically and inside the PNG contract 1`] = `"e6627150ee0ea2a8e90a96f0440c917daacaf34a3cc965bc21605ef13b70d72a"`;
+exports[`poster render pipeline > renders theme minimal_cafe bestseller photo_hero deterministically and inside the PNG contract 1`] = `"b181edae73ad0c75f8041e38bf2605fc6cc51b864937662e34fa8976f81afa83"`;
 
-exports[`poster render pipeline > renders theme minimal_cafe bestseller stat_led deterministically and inside the PNG contract 1`] = `"14a96afbe64cc060fce93dfcd4d2cbdeb776acaf4daf71ad6c3e9ed23a1d8cba"`;
+exports[`poster render pipeline > renders theme minimal_cafe bestseller stat_led deterministically and inside the PNG contract 1`] = `"5a6e757b32f411c0c6c083806a6567cb48b3d75d14f714fce13aa9875f337e31"`;
 
-exports[`poster render pipeline > renders theme minimal_cafe offer full_bleed deterministically and inside the PNG contract 1`] = `"e7ee518438ea92c49df012f0413b7decfc8f37ccefb9f46f5b33bb2ed7871854"`;
+exports[`poster render pipeline > renders theme minimal_cafe offer full_bleed deterministically and inside the PNG contract 1`] = `"dab1b2bf9118e3729f5697bb73f191bf3a593bb1b1f1b07f348c6913e15d754f"`;
 
-exports[`poster render pipeline > renders theme minimal_cafe offer photo_hero deterministically and inside the PNG contract 1`] = `"b4d2b58eed3d030bb4708bdbc4d5b9b3c15be8dc21c39d5380d427c2839becda"`;
+exports[`poster render pipeline > renders theme minimal_cafe offer photo_hero deterministically and inside the PNG contract 1`] = `"b52a1c0968ad03c9c275dfd76ae91fe7543f7b03e9c15e6a100c38ea7750b78d"`;
 
-exports[`poster render pipeline > renders theme minimal_cafe offer stat_led deterministically and inside the PNG contract 1`] = `"decb3da61abda6051770477242ba7eeb540b72abb700fe74bbfbdeb4d46d16c0"`;
+exports[`poster render pipeline > renders theme minimal_cafe offer stat_led deterministically and inside the PNG contract 1`] = `"9dfedbaf1f20f57197f3cef068b570947319410944d019c420b82157ab9c94f6"`;
 
-exports[`poster render pipeline > renders theme street_food bestseller full_bleed deterministically and inside the PNG contract 1`] = `"f9208468ff90532ad8d5bca2d267c0884155115811442bc666427efae4fdddbb"`;
+exports[`poster render pipeline > renders theme street_food bestseller full_bleed deterministically and inside the PNG contract 1`] = `"12608adb79909bf3c164e754e5add5bfdd9052be2ac0af8268af66f7d025aafe"`;
 
-exports[`poster render pipeline > renders theme street_food bestseller photo_hero deterministically and inside the PNG contract 1`] = `"c0ce2573f25f38787ed21bf350a7dd0c4728b3e9779acf65427bde37dede4e04"`;
+exports[`poster render pipeline > renders theme street_food bestseller photo_hero deterministically and inside the PNG contract 1`] = `"f2a0f94846c1de715536b567cf48c00c75267fd08930cd46755e79eb158cb7d1"`;
 
-exports[`poster render pipeline > renders theme street_food bestseller stat_led deterministically and inside the PNG contract 1`] = `"63fd3f1ead3628d20a12907e42634948c90b67e259a4f5612d21869cf5be2dfe"`;
+exports[`poster render pipeline > renders theme street_food bestseller stat_led deterministically and inside the PNG contract 1`] = `"b6f07a7f30f8d9030cf4457bb9330bdbae5b8a7fda7db87763bfe2fb2cc6d1a2"`;
 
-exports[`poster render pipeline > renders theme street_food offer full_bleed deterministically and inside the PNG contract 1`] = `"c93115cc43b884e2572cb83b39cd6073611ba44928b45ea215e1e7ba44be067f"`;
+exports[`poster render pipeline > renders theme street_food offer full_bleed deterministically and inside the PNG contract 1`] = `"5043555a4a883bc86ac0dbae642afc917fbbf09058d540162a5837cfe65d4f90"`;
 
-exports[`poster render pipeline > renders theme street_food offer photo_hero deterministically and inside the PNG contract 1`] = `"0c5e5095656400171c6912eb64b05d4b2b4f2fa20d2f2f6686be54df2bf586e6"`;
+exports[`poster render pipeline > renders theme street_food offer photo_hero deterministically and inside the PNG contract 1`] = `"603c902700da1fc096c10dc5c3aca66a9c6975596b2f8c24cef0f36652c06d97"`;
 
-exports[`poster render pipeline > renders theme street_food offer stat_led deterministically and inside the PNG contract 1`] = `"02a68cb7d030b9666fe01fc6e55e3b3a138472bfc2caf8616c8b3eb3a413dddb"`;
+exports[`poster render pipeline > renders theme street_food offer stat_led deterministically and inside the PNG contract 1`] = `"34d6a84a457f2f2fc4eb42efb50b9408c7b11df8469bb99d8389fad8cbeb8a58"`;

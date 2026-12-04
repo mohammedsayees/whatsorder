@@ -7,6 +7,7 @@ import { discountLimitPercentForRole } from "@/lib/order-discount";
 import { OrderList } from "@/components/admin/OrderList";
 import { PaginationNav } from "@/components/admin/PaginationNav";
 import { CurrentShiftBanner } from "@/components/admin/CurrentShiftBanner";
+import { OrderFilterPanel } from "@/components/admin/OrderFilterPanel";
 import {
   getCustomersByPhones,
   getAdminOrdersPage,
@@ -20,7 +21,10 @@ import {
   getDeliveryRiders,
   getLatestOrderRiderAssignments
 } from "@/lib/rider-data";
-import { getCustomerCreditSummariesForOrders } from "@/lib/customer-credit-data";
+import {
+  getCustomerCreditSummariesForOrders,
+  getSelectableCreditCustomers
+} from "@/lib/customer-credit-data";
 import { parseOrderSourceView, type OrderSourceView } from "@/lib/order-source";
 
 const primaryStatusTabs: { label: string; value: "active" | "completed" | "cancelled" }[] = [
@@ -51,6 +55,9 @@ const sourceOptions: { label: string; value: OrderSourceView }[] = [
   { label: "Staff", value: "staff" },
   { label: "WhatsApp chat", value: "whatsapp_chat" }
 ];
+
+const selectClassName =
+  "focus-ring w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm font-bold text-stone-700";
 
 const orderIdPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
@@ -115,6 +122,12 @@ export default async function AdminOrdersPage({
   const requestedPage = positivePage(query.page);
   const isOperational = status !== "completed" && status !== "cancelled";
   const primaryStatus = isOperational ? "active" : status;
+  // Non-default filters, shown as a count on the phone "Filters" button.
+  const activeFilterCount =
+    (isOperational && status !== "active" ? 1 : 0) +
+    (fulfilment !== "all" ? 1 : 0) +
+    (source !== "all" ? 1 : 0) +
+    (isOperational && sort !== "oldest" ? 1 : 0);
 
   // Riders do not depend on which orders are on the page, so they load with
   // the first batch instead of waiting for it.
@@ -150,6 +163,11 @@ export default async function AdminOrdersPage({
     getLatestOrderRiderAssignments(restaurant.id, orderIds),
     getCustomerCreditSummariesForOrders(restaurant, ordersPage.items)
   ]);
+  // Only unpaid open tickets can still take a credit customer after the KOT.
+  const creditCustomers =
+    isOperational && ordersPage.items.some((order) => !order.payment_method)
+      ? await getSelectableCreditCustomers(restaurant)
+      : [];
   const visibleHighlightedOrderId = ordersPage.items.some(
     (order) => order.id === highlightedOrderId
   )
@@ -157,19 +175,14 @@ export default async function AdminOrdersPage({
     : undefined;
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-black">Orders</h1>
-          <p className="mt-1 text-sm font-semibold text-stone-500">
-            Work the oldest and overdue tickets first.
-          </p>
-        </div>
+    <main className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-black sm:text-3xl">Orders</h1>
         <Link
-          className="focus-ring inline-flex items-center gap-2 rounded-lg bg-leaf px-4 py-3 font-black text-white"
+          className="focus-ring inline-flex items-center gap-1.5 rounded-lg bg-leaf px-3 py-2 text-sm font-black text-white"
           href="/admin/orders/new"
         >
-          <Plus size={18} />
+          <Plus size={17} />
           New order
         </Link>
       </div>
@@ -181,7 +194,7 @@ export default async function AdminOrdersPage({
       <CurrentShiftBanner currentShift={currentShift} restaurant={restaurant} />
 
       {query.onboarding === "test-order" && visibleHighlightedOrderId ? (
-        <section className="mt-4 rounded-xl border border-violet-200 bg-violet-50 px-4 py-4 text-violet-950">
+        <section className="mt-3 rounded-xl border border-violet-200 bg-violet-50 px-4 py-4 text-violet-950">
           <p className="font-black">Your test order is highlighted below</p>
           <p className="mt-1 text-sm text-violet-900/75">
             Select <strong>Accept order</strong> to finish your test and activate the full dashboard.
@@ -189,7 +202,7 @@ export default async function AdminOrdersPage({
         </section>
       ) : null}
       {query.onboarding === "accepted" ? (
-        <section className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-emerald-950">
+        <section className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-emerald-950">
           <p className="font-black">Test order accepted — your store is ready</p>
           <p className="mt-1 text-sm text-emerald-900/75">
             You have completed the ordering flow. Next, get your permanent QR code and store link.
@@ -203,59 +216,81 @@ export default async function AdminOrdersPage({
         </section>
       ) : null}
 
-      <section className="sticky top-0 z-20 mt-4 rounded-xl border border-stone-200 bg-white/95 p-3 shadow-sm backdrop-blur">
-        <div className="flex gap-2" aria-label="Order status">
-          {primaryStatusTabs.map((tab) => (
-            <Link
-              aria-current={primaryStatus === tab.value ? "page" : undefined}
-              className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-black ${
-                primaryStatus === tab.value
-                ? "bg-ink text-white shadow-sm"
-                : "bg-stone-100 text-stone-600 hover:bg-stone-200"
-              }`}
-              href={ordersHref({ fulfilment, q, sort, source, status: tab.value })}
-              key={tab.value}
-            >
-              {tab.label}
-              <span
-                className={`ml-2 rounded-full px-2 py-0.5 text-xs ${
-                  primaryStatus === tab.value ? "bg-white/20" : "bg-white"
+      <section className="mt-3 rounded-xl border border-stone-200 bg-white p-2 sm:p-3">
+        <nav
+          aria-label="Order status"
+          className="-mx-2 flex gap-2 overflow-x-auto px-2 [scrollbar-width:none] sm:-mx-3 sm:px-3"
+        >
+          {primaryStatusTabs.map((tab) => {
+            const current = primaryStatus === tab.value;
+            return (
+              <Link
+                aria-current={current ? "page" : undefined}
+                className={`shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-black ${
+                  current
+                    ? "bg-ink text-white"
+                    : "bg-stone-100 text-stone-600 hover:bg-stone-200"
                 }`}
+                href={ordersHref({ fulfilment, q, sort, source, status: tab.value })}
+                key={tab.value}
               >
-                {ordersPage.statusCounts[tab.value]}
-              </span>
-            </Link>
-          ))}
-        </div>
+                {tab.label}
+                {/* Only the live queue's size matters mid-shift; lifetime
+                    completed/cancelled totals are noise here. */}
+                {tab.value === "active" ? (
+                  <span
+                    className={`ml-1.5 rounded-full px-1.5 py-0.5 text-xs ${
+                      current ? "bg-white/20" : "bg-white"
+                    }`}
+                  >
+                    {ordersPage.statusCounts.active}
+                  </span>
+                ) : null}
+              </Link>
+            );
+          })}
+        </nav>
 
         <form
           action="/admin/orders"
-          className="mt-3 grid gap-2 border-t border-stone-100 pt-3 sm:grid-cols-2 lg:grid-cols-[minmax(13rem,1fr)_auto_auto_auto_auto_auto]"
+          className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-t border-stone-100 pt-2 sm:mt-3 sm:pt-3 lg:grid-cols-[minmax(13rem,1fr)_repeat(4,auto)]"
           method="get"
           role="search"
         >
           {!isOperational ? <input name="status" type="hidden" value={status} /> : null}
-          <label className="relative min-w-0 flex-1">
-              <span className="sr-only">Search orders</span>
-              <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400"
-                size={17}
-              />
-              <input
-                className="focus-ring w-full rounded-lg border border-stone-200 py-2.5 pl-10 pr-3 text-sm font-semibold"
-                defaultValue={q}
-                maxLength={80}
-                name="q"
-                placeholder="Order #, customer or phone"
-                type="search"
-              />
+          {!isOperational ? <input name="sort" type="hidden" value={sort} /> : null}
+          <label className="relative min-w-0">
+            <span className="sr-only">Search orders</span>
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-500"
+              size={17}
+            />
+            <input
+              className="focus-ring w-full rounded-lg border border-stone-200 py-2 pl-10 pr-9 text-sm font-semibold"
+              defaultValue={q}
+              enterKeyHint="search"
+              maxLength={80}
+              name="q"
+              placeholder="Order #, customer or phone"
+              type="search"
+            />
+            {q ? (
+              <Link
+                aria-label="Clear order search"
+                className="focus-ring absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-stone-500 hover:bg-stone-100"
+                href={ordersHref({ fulfilment, q: "", sort, source, status })}
+              >
+                <X size={16} />
+              </Link>
+            ) : null}
           </label>
-          {isOperational ? (
-            <label>
+          <OrderFilterPanel activeCount={activeFilterCount}>
+            {isOperational ? (
+              <label>
                 <span className="sr-only">Order status</span>
                 <select
-                  className="focus-ring h-full w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-sm font-black text-stone-700"
+                  className={selectClassName}
                   defaultValue={status}
                   name="status"
                 >
@@ -263,24 +298,26 @@ export default async function AdminOrdersPage({
                     <option key={option.value} value={option.value}>{option.label}</option>
                   ))}
                 </select>
-            </label>
-          ) : null}
-          <label>
+              </label>
+            ) : null}
+            <label>
               <span className="sr-only">Order type</span>
               <select
-                className="focus-ring h-full w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-sm font-black text-stone-700"
+                className={selectClassName}
                 defaultValue={fulfilment}
                 name="fulfilment"
               >
                 {fulfilmentTabs.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
+                  <option key={option.value} value={option.value}>
+                    {option.value === "all" ? "All types" : option.label}
+                  </option>
                 ))}
               </select>
-          </label>
-          <label>
+            </label>
+            <label>
               <span className="sr-only">Order source</span>
               <select
-                className="focus-ring h-full w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-sm font-black text-stone-700"
+                className={selectClassName}
                 defaultValue={source}
                 name="source"
               >
@@ -288,42 +325,32 @@ export default async function AdminOrdersPage({
                   <option key={option.value} value={option.value}>{option.label}</option>
                 ))}
               </select>
-          </label>
-          {isOperational ? (
-            <label>
+            </label>
+            {isOperational ? (
+              <label>
                 <span className="sr-only">Order sorting</span>
                 <select
-                  className="focus-ring h-full w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-sm font-black text-stone-700"
+                  className={selectClassName}
                   defaultValue={sort}
                   name="sort"
                 >
                   <option value="oldest">Oldest first</option>
                   <option value="overdue">Overdue first</option>
                 </select>
-            </label>
-          ) : <input name="sort" type="hidden" value={sort} />}
-          <div className="flex gap-2">
-              <button
-                className="focus-ring flex-1 rounded-lg bg-ink px-4 py-2 text-sm font-black text-white"
-                type="submit"
-              >
-                Apply
-              </button>
-              {q ? (
-                <Link
-                  aria-label="Clear order search"
-                  className="focus-ring inline-flex items-center justify-center rounded-lg border border-stone-200 px-3 text-stone-500 hover:bg-stone-50"
-                  href={ordersHref({ fulfilment, q: "", sort, source, status })}
-                >
-                  <X size={17} />
-                </Link>
-              ) : null}
-          </div>
+              </label>
+            ) : null}
+          </OrderFilterPanel>
+          {/* Search submits on Enter; dropdowns apply on change. */}
+          <button className="sr-only" type="submit">
+            Search
+          </button>
         </form>
       </section>
       <div className="mt-3">
         {ordersPage.items.length > 0 ? (
           <OrderList
+            canManageCredit={session.role !== "staff"}
+            creditCustomers={creditCustomers}
             customers={customers}
             customerCredit={customerCredit}
             discountLimitPercent={discountLimitPercentForRole(

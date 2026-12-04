@@ -113,3 +113,42 @@ export async function getUnbilledSalesForShifts(
     (data ?? []).map((entry) => ({ ...entry, amount: Number(entry.amount) }))
   );
 }
+
+export type DayCardPaidOut = {
+  id: string;
+  shift_id: string;
+  amount: number;
+  reason: string;
+  recorded_at: string;
+};
+
+/**
+ * Suppliers paid with the business card in the given shifts of this tenant.
+ * Card paid-outs can only change while a shift is open, so for a closed day
+ * this matches the shift reports. They are not in any receipt or cash total.
+ */
+export async function getCardPaidOutsForShifts(
+  session: RestaurantAdminSession,
+  shiftIds: string[]
+): Promise<{ total: number; entries: DayCardPaidOut[] }> {
+  const supabase = getSupabaseAdmin();
+  if (!supabase || !shiftIds.length) return { total: 0, entries: [] };
+  const { data, error } = await supabase
+    .from("shift_card_paid_outs")
+    .select("id, shift_id, amount, reason, recorded_at")
+    .eq("restaurant_id", session.restaurantId)
+    .in("shift_id", shiftIds)
+    .is("voided_at", null)
+    .order("recorded_at")
+    .limit(500);
+  if (error) throw new Error("Card paid-outs could not be loaded.");
+  const entries = (data ?? []).map((row) => ({
+    id: String(row.id),
+    shift_id: String(row.shift_id),
+    amount: Number(row.amount),
+    reason: String(row.reason),
+    recorded_at: String(row.recorded_at)
+  }));
+  const totalMinor = entries.reduce((sum, entry) => sum + Math.round(entry.amount * 100), 0);
+  return { total: totalMinor / 100, entries };
+}

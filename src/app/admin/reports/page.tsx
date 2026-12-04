@@ -11,8 +11,10 @@ import {
   getFulfilmentReportLabel,
   resolveReportRange,
   type ReportPreset,
+  reportTabsForPlan,
   type ReportTab
 } from "@/lib/reports";
+import { posAllowed } from "@/lib/plan-gates";
 import { orderSourceLabel } from "@/lib/order-source";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { getCustomerFunnel } from "@/lib/customer-funnel-data";
@@ -26,6 +28,15 @@ import {
   type OnlinePaymentFilter
 } from "@/lib/online-payments-report";
 import { OnlinePaymentsSummary, OnlinePaymentsTable } from "@/components/admin/OnlinePaymentsReport";
+import {
+  customerCreditLocalDateString,
+  getCustomerCreditReportInputs
+} from "@/lib/customer-credit-data";
+import {
+  buildCustomerCreditReport,
+  creditAgingBuckets,
+  creditAgingLabels
+} from "@/lib/customer-credit-report";
 
 const reportTabs: Array<{ label: string; value: ReportTab }> = [
   { label: "Overview", value: "overview" },
@@ -36,6 +47,7 @@ const reportTabs: Array<{ label: string; value: ReportTab }> = [
   { label: "Customers", value: "customers" },
   { label: "Fulfilment", value: "fulfilment" },
   { label: "Order source", value: "sources" },
+  { label: "Credit", value: "credit" },
   { label: "Online payments", value: "online_payments" }
 ];
 
@@ -102,9 +114,19 @@ export default async function AdminReportsPage({
   const formatDate = (value: string | Date) => formatRestaurantDate(value, restaurant);
   const formatDateTime = (value: string | Date) =>
     formatRestaurantShortDateTime(value, restaurant);
+  // Without the POS (Eats Listing plan): sales summary tabs only.
+  const posPlan = await posAllowed(restaurant.id);
+  const allowedTabValues = reportTabsForPlan(
+    reportTabs.map((tab) => tab.value),
+    posPlan
+  );
   // "Online payments" is offered only to cafés that take (or took) them.
   const showOnlinePayments = await restaurantHasOnlinePayments(restaurant.id);
-  const visibleTabs = reportTabs.filter((tab) => tab.value !== "online_payments" || showOnlinePayments);
+  const visibleTabs = reportTabs.filter(
+    (tab) =>
+      allowedTabValues.includes(tab.value) &&
+      (tab.value !== "online_payments" || showOnlinePayments)
+  );
   const activeTab = visibleTabs.some((tab) => tab.value === query.tab)
     ? (query.tab as ReportTab)
     : "overview";
@@ -117,7 +139,7 @@ export default async function AdminReportsPage({
     new Date(),
     restaurant
   );
-  const [orders, otherIncomeEntries, funnel, onlinePaymentOrders] = await Promise.all([
+  const [orders, otherIncomeEntries, funnel, onlinePaymentOrders, creditInputs] = await Promise.all([
     // The online tab reads only "Pay online" orders (below), not every order.
     onlineTab
       ? Promise.resolve([])
@@ -129,7 +151,11 @@ export default async function AdminReportsPage({
       : Promise.resolve(null),
     onlineTab
       ? getOnlinePaymentOrders(restaurant.id, range.startIso, range.endExclusiveIso)
-      : Promise.resolve([])
+      : Promise.resolve([]),
+    // Ledger is scoped to the session's restaurant; only the credit tab loads it.
+    activeTab === "credit"
+      ? getCustomerCreditReportInputs(restaurant.id)
+      : Promise.resolve(null)
   ]);
   const onlineReport = onlineTab ? buildOnlinePaymentsReport(onlinePaymentOrders, onlineFilter) : null;
   const onlineFilterHref = (filter: OnlinePaymentFilter) => {
@@ -142,6 +168,13 @@ export default async function AdminReportsPage({
     if (filter !== "all") params.set("status", filter);
     return `/admin/reports?${params.toString()}`;
   };
+  const creditReport = creditInputs
+    ? buildCustomerCreditReport(creditInputs, {
+        today: customerCreditLocalDateString(restaurant.time_zone ?? "Asia/Dubai"),
+        startIso: range.startIso,
+        endExclusiveIso: range.endExclusiveIso
+      })
+    : null;
   const customerPhones = [
     ...new Set(
       orders
@@ -588,6 +621,125 @@ export default async function AdminReportsPage({
               ))}
             </div>
           )
+        ) : null}
+
+        {activeTab === "credit" && creditReport ? (
+          <div className="space-y-5">
+            <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
+                <p className="text-xs font-bold uppercase tracking-wide text-stone-500">Outstanding today</p>
+                <p className="mt-1 text-2xl font-black">{money(creditReport.totals.balance)}</p>
+                <p className="mt-1 text-xs text-stone-500">
+                  {creditReport.totals.customersWithBalance} of {creditReport.totals.customers} credit customers owe
+                </p>
+              </div>
+              <div className="rounded-lg border border-red-200 bg-red-50 p-4 shadow-sm">
+                <p className="text-xs font-bold uppercase tracking-wide text-red-700">Overdue today</p>
+                <p className="mt-1 text-2xl font-black text-red-800">{money(creditReport.totals.overdue)}</p>
+              </div>
+              <div className="rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
+                <p className="text-xs font-bold uppercase tracking-wide text-stone-500">Sold on credit in period</p>
+                <p className="mt-1 text-2xl font-black">{money(creditReport.totals.soldInPeriod)}</p>
+              </div>
+              <div className="rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
+                <p className="text-xs font-bold uppercase tracking-wide text-stone-500">Collected in period</p>
+                <p className="mt-1 text-2xl font-black text-emerald-700">{money(creditReport.totals.collectedInPeriod)}</p>
+              </div>
+            </section>
+
+            <section className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
+              <h2 className="font-black">Aging of outstanding balance</h2>
+              <p className="mt-1 text-sm text-stone-500">
+                As of today, by days past each charge&apos;s due date. Payments settle the oldest charges first.
+              </p>
+              <div className="mt-4 grid gap-3 sm:grid-cols-5">
+                {creditAgingBuckets.map((key) => (
+                  <div className="rounded-lg bg-stone-50 p-3" key={key}>
+                    <p className="text-xs font-bold text-stone-500">{creditAgingLabels[key]}</p>
+                    <p className={`mt-1 text-lg font-black ${key !== "current" && creditReport.totals.aging[key] > 0 ? "text-red-700" : ""}`}>
+                      {money(creditReport.totals.aging[key])}
+                    </p>
+                    <PercentageBar
+                      value={creditReport.totals.balance > 0 ? (creditReport.totals.aging[key] / creditReport.totals.balance) * 100 : 0}
+                    />
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {creditReport.rows.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-stone-300 bg-white px-6 py-14 text-center">
+                <p className="font-black">No credit customers yet</p>
+                <p className="mt-1 text-sm text-stone-500">
+                  Enable credit for a customer on the{" "}
+                  <Link className="font-bold text-leaf underline" href="/admin/customers">Customers</Link> page.
+                </p>
+              </div>
+            ) : (
+              <section className="overflow-hidden rounded-lg border border-stone-200 bg-white shadow-sm">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[1100px] text-left text-sm">
+                    <thead className="bg-stone-50 text-xs uppercase text-stone-500">
+                      <tr>
+                        <th className="px-4 py-3">Customer</th>
+                        <th className="px-4 py-3">Balance</th>
+                        <th className="px-4 py-3">Overdue</th>
+                        {creditAgingBuckets.map((key) => (
+                          <th className="px-4 py-3" key={key}>{creditAgingLabels[key]}</th>
+                        ))}
+                        <th className="px-4 py-3">Oldest due</th>
+                        <th className="px-4 py-3">Limit</th>
+                        <th className="px-4 py-3">Last payment</th>
+                        <th className="px-4 py-3">Sold / collected in period</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-stone-100">
+                      {creditReport.rows.map((row) => (
+                        <tr key={row.customerId}>
+                          <td className="px-4 py-3">
+                            <p className="font-black">{row.name}</p>
+                            <p className="text-xs text-stone-500">
+                              {row.phone}
+                              {row.isEnabled ? "" : " · credit disabled"}
+                            </p>
+                          </td>
+                          <td className="px-4 py-3 font-black">{money(row.balance)}</td>
+                          <td className={`px-4 py-3 font-black ${row.overdue > 0 ? "text-red-700" : "text-stone-500"}`}>
+                            {money(row.overdue)}
+                          </td>
+                          {creditAgingBuckets.map((key) => (
+                            <td className={`px-4 py-3 ${row.aging[key] > 0 ? "" : "text-stone-300"}`} key={key}>
+                              {money(row.aging[key])}
+                            </td>
+                          ))}
+                          <td className="whitespace-nowrap px-4 py-3">
+                            {row.oldestDueDate ? (
+                              <>
+                                {formatDate(`${row.oldestDueDate}T12:00:00Z`)}
+                                {row.daysOverdue > 0 ? (
+                                  <p className="text-xs font-bold text-red-700">{row.daysOverdue} days overdue</p>
+                                ) : null}
+                              </>
+                            ) : "—"}
+                          </td>
+                          <td className="px-4 py-3">
+                            {money(row.creditLimit)}
+                            <p className="text-xs text-stone-500">{row.termsDays}-day terms</p>
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3">
+                            {row.lastPaymentAt ? formatDate(row.lastPaymentAt) : "Never"}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3">
+                            {money(row.soldInPeriod)} / <span className="text-emerald-700">{money(row.collectedInPeriod)}</span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
+          </div>
         ) : null}
       </div>
 

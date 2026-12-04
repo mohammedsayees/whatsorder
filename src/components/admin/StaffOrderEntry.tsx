@@ -641,7 +641,7 @@ export function StaffOrderEntry({
       <section className="min-w-0 flex flex-col rounded-xl border border-stone-200 bg-white p-3 shadow-sm lg:h-[calc(100dvh-10.5rem)] lg:min-h-[36rem]">
         <label className="relative block">
           <Search
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400"
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-500"
             size={18}
           />
           <input
@@ -814,7 +814,7 @@ export function StaffOrderEntry({
                       >
                         {line.name}
                         {line.quantity > 1 ? (
-                          <span className="ml-1 text-xs font-medium text-stone-400">
+                          <span className="ml-1 text-xs font-medium text-stone-500">
                             @{formatCurrency(line.price, restaurant)}
                           </span>
                         ) : null}
@@ -874,7 +874,7 @@ export function StaffOrderEntry({
                     </span>
                     <button
                       aria-label={`Remove ${line.name}`}
-                      className={`focus-ring grid ${stepperSize} shrink-0 place-items-center rounded-md text-stone-400 hover:bg-rose-50 hover:text-rose-600`}
+                      className={`focus-ring grid ${stepperSize} shrink-0 place-items-center rounded-md text-stone-500 hover:bg-rose-50 hover:text-rose-600`}
                       onClick={() => removeItem(lineKey)}
                       type="button"
                     >
@@ -915,7 +915,7 @@ export function StaffOrderEntry({
                 />
               </label>
               <label className="block text-base font-bold text-stone-700">
-                Landmark <span className="font-normal text-stone-400">(optional)</span>
+                Landmark <span className="font-normal text-stone-500">(optional)</span>
                 <input
                   className="focus-ring mt-1.5 block min-h-12 w-full rounded-lg border-2 border-stone-300 bg-white px-4 py-3 text-base"
                   maxLength={250}
@@ -946,7 +946,7 @@ export function StaffOrderEntry({
               </label>
               <label className="block text-base font-bold text-stone-700">
                 Car colour / model{" "}
-                <span className="font-normal text-stone-400">(optional)</span>
+                <span className="font-normal text-stone-500">(optional)</span>
                 <input
                   className="focus-ring mt-1.5 block min-h-12 w-full rounded-lg border-2 border-stone-300 bg-white px-4 py-3 text-base"
                   maxLength={120}
@@ -979,7 +979,7 @@ export function StaffOrderEntry({
           {/* Optional customer + notes */}
           <details className="mt-4 rounded-lg border-2 border-stone-200 bg-stone-50">
             <summary className="focus-ring flex min-h-12 cursor-pointer list-none items-center justify-between px-4 py-3 text-base font-black text-stone-700">
-              <span>Customer & notes <span className="font-semibold text-stone-400">(optional)</span></span>
+              <span>Customer & notes <span className="font-semibold text-stone-500">(optional)</span></span>
               <ChevronDown size={15} />
             </summary>
           <div className="space-y-4 border-t border-stone-200 p-4">
@@ -1014,7 +1014,7 @@ export function StaffOrderEntry({
               />
             ) : null}
             <label className="block text-base font-bold text-stone-700">
-              Customer name <span className="font-normal text-stone-400">(optional)</span>
+              Customer name <span className="font-normal text-stone-500">(optional)</span>
               <input
                 className="focus-ring mt-1.5 block min-h-12 w-full rounded-lg border-2 border-stone-300 bg-white px-4 py-3 text-base"
                 maxLength={120}
@@ -1027,7 +1027,7 @@ export function StaffOrderEntry({
               />
             </label>
             <label className="block text-base font-bold text-stone-700">
-              Notes <span className="font-normal text-stone-400">(optional)</span>
+              Notes <span className="font-normal text-stone-500">(optional)</span>
               <input
                 className="focus-ring mt-1.5 block min-h-12 w-full rounded-lg border-2 border-stone-300 bg-white px-4 py-3 text-base"
                 maxLength={1000}
@@ -1050,7 +1050,7 @@ export function StaffOrderEntry({
                   {discountAmount > 0 ? (
                     <span className="font-bold text-leaf">−{formatCurrency(discountAmount, restaurant)}</span>
                   ) : (
-                    <span className="font-semibold text-stone-400">(optional)</span>
+                    <span className="font-semibold text-stone-500">(optional)</span>
                   )}
                 </span>
                 <ChevronDown size={15} />

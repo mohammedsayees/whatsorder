@@ -6,13 +6,20 @@ import "server-only";
 import { redirect } from "next/navigation";
 
 import { tenantHasFeature, type PlanFeatureFlag } from "@/lib/billing";
+import { requireRestaurantAdmin } from "@/lib/super-admin-auth";
 import { getTenantAccess } from "@/lib/billing-data";
 
 export const GATED_FEATURE_LABELS: Partial<Record<PlanFeatureFlag, string>> = {
   campaigns: "Marketing & campaigns",
   chat_inbox: "WhatsApp chat inbox & AI replies",
-  finance: "Finance & costing"
+  finance: "Finance & costing",
+  pos: "Counter orders, shifts, customers and team"
 };
+
+/** The cheapest plan that includes a feature: the POS is in Starter, the rest in Growth. */
+export function featureUpgradePlanName(flag: PlanFeatureFlag): "Starter" | "Growth" {
+  return flag === "pos" ? "Starter" : "Growth";
+}
 
 export function upgradeHref(flag: PlanFeatureFlag): string {
   return `/admin/upgrade?feature=${flag}`;
@@ -44,5 +51,32 @@ export async function requirePlanFeature(restaurantId: string, flag: PlanFeature
 
 export function planUpgradeMessage(flag: PlanFeatureFlag): string {
   const label = GATED_FEATURE_LABELS[flag] ?? "This feature";
-  return `${label} is included in the Growth plan. Upgrade to use it.`;
+  return `${label} is included in the ${featureUpgradePlanName(flag)} plan. Upgrade to use it.`;
 }
+
+/**
+ * Layout guard for the in-store POS sections (counter orders, shifts, business
+ * days, customers, Team · Jobs). A plan without the POS (Eats Listing) lands on
+ * the upgrade page. Jobs-only employer accounts and un-enrolled tenants pass.
+ */
+export async function requirePosSection(): Promise<void> {
+  const session = await requireRestaurantAdmin({ allowJobsOnly: true });
+  if (session.restaurant.jobs_only === true) {
+    return;
+  }
+  await requirePlanFeature(session.restaurantId, "pos");
+}
+
+/**
+ * Server-action check for the POS. Fails OPEN: the POS is core on every paid
+ * plan, so a billing read error must never stop a counter order or a shift.
+ */
+export async function posAllowed(restaurantId: string): Promise<boolean> {
+  try {
+    return await planAllows(restaurantId, "pos");
+  } catch {
+    return true;
+  }
+}
+
+export const POS_UPGRADE_MESSAGE = "Counter orders, shifts, customers and team are in the Starter plan. Upgrade to use them.";

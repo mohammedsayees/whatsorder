@@ -14,7 +14,11 @@ import {
   lastOfMonth,
   priceForBillingInterval,
   priceForSubscription,
-  resolvePlanFeatures
+  resolvePlanFeatures,
+  isUsageBilledPlan,
+  usageChargeDecision,
+  usageFirstBillableMonth,
+  usageFreeUntil
 } from "@/lib/billing";
 
 describe("contract changes", () => {
@@ -67,7 +71,7 @@ describe("deriveAccessLevel", () => {
 });
 
 describe("resolvePlanFeatures", () => {
-  it("fills missing flags with safe false defaults", () => {
+  it("fills missing flags with safe false defaults, except the core POS", () => {
     expect(resolvePlanFeatures({ campaigns: true })).toEqual({
       campaigns: true,
       advanced_analytics: false,
@@ -76,8 +80,14 @@ describe("resolvePlanFeatures", () => {
       group_reporting: false,
       shared_menu: false,
       chat_inbox: false,
-      finance: false
+      finance: false,
+      pos: true
     });
+  });
+
+  it("locks the POS only when a plan sets it off (Eats Listing)", () => {
+    expect(resolvePlanFeatures(null).pos).toBe(true);
+    expect(resolvePlanFeatures({ pos: false }).pos).toBe(false);
   });
 
   it("ignores non-boolean and unknown keys", () => {
@@ -173,5 +183,51 @@ describe("billingDateString", () => {
     expect(billingDateString(new Date("2026-11-12T19:59:59Z"))).toBe("2026-11-12");
     // The 03:00 UTC cron sees the same date either way.
     expect(billingDateString(new Date("2026-11-13T03:00:00Z"))).toBe("2026-11-13");
+  });
+});
+
+describe("usage-billed plans", () => {
+  const plan = { usage_min_orders: 10, intro_free_months: 3 };
+
+  it("detects usage plans", () => {
+    expect(isUsageBilledPlan(plan)).toBe(true);
+    expect(isUsageBilledPlan({ usage_min_orders: null })).toBe(false);
+    expect(isUsageBilledPlan({})).toBe(false);
+  });
+
+  it("counts free months from the UAE go-live date", () => {
+    expect(usageFreeUntil("2026-08-15T08:00:00.000Z", 3)).toBe("2026-11-15");
+    // 22:00 UTC on 31 Jan is 1 Feb in Dubai.
+    expect(usageFreeUntil("2026-01-31T22:00:00.000Z", 3)).toBe("2026-05-01");
+    // Day clamps to the end of a shorter month.
+    expect(usageFreeUntil("2026-11-30T08:00:00.000Z", 3)).toBe("2027-02-28");
+    expect(usageFreeUntil(null, 3)).toBeNull();
+  });
+
+  it("names the first billable month", () => {
+    expect(usageFirstBillableMonth("2026-11-15")).toBe("2026-12-01");
+    expect(usageFirstBillableMonth("2026-05-01")).toBe("2026-05-01");
+  });
+
+  it("charges only after the free months and at the minimum", () => {
+    const live = "2026-08-15T08:00:00.000Z";
+    expect(usageChargeDecision({ plan, periodStart: "2026-11-01", liveSinceIso: live, orders: 50 })).toEqual({
+      charge: false,
+      orders: 50,
+      reason: "intro_free"
+    });
+    expect(usageChargeDecision({ plan, periodStart: "2026-12-01", liveSinceIso: live, orders: 9 })).toEqual({
+      charge: false,
+      orders: 9,
+      reason: "below_minimum"
+    });
+    expect(usageChargeDecision({ plan, periodStart: "2026-12-01", liveSinceIso: live, orders: 10 })).toEqual({
+      charge: true,
+      orders: 10
+    });
+    expect(usageChargeDecision({ plan, periodStart: "2026-12-01", liveSinceIso: null, orders: 10 })).toMatchObject({
+      charge: false,
+      reason: "never_live"
+    });
   });
 });

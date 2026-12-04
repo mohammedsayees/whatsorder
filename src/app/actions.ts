@@ -10,6 +10,8 @@ import {
   getRestaurantBySlug
 } from "@/lib/data";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { parseReferralSettingsInput } from "@/lib/referrals";
+import { STAFF_ONLY_OFFER_MESSAGE } from "@/lib/offer-eligibility";
 import { normalizeWhatsAppNumber } from "@/lib/whatsapp";
 import { openingHoursFromFormData } from "@/lib/opening-hours";
 import { isValidCustomerPhone } from "@/lib/security";
@@ -749,12 +751,17 @@ export async function addMenuOfferAction(formData: FormData) {
   const maximumQuantity = Number(stringValue(formData, "max_quantity_per_order") || 1);
   const { data: menuItem, error: itemError } = await supabase
     .from("menu_items")
-    .select("id,price")
+    .select("id,price,staff_only")
     .eq("id", menuItemId)
     .eq("restaurant_id", restaurant.id)
     .maybeSingle();
 
   databaseFailure("Offer item lookup", itemError);
+
+  // Staff-only products are hidden from customers, so the offer would never show.
+  if (menuItem?.staff_only === true) {
+    throw new Error(STAFF_ONLY_OFFER_MESSAGE);
+  }
 
   if (
     !title ||
@@ -972,6 +979,34 @@ export async function updateLoyaltySettingsAction(formData: FormData) {
   revalidatePath("/admin/marketing/loyalty");
   revalidatePath("/admin/marketing");
   revalidatePath("/admin/customers");
+}
+
+// Owner/admin-only: the café funds referral rewards, so the café sets the terms.
+// Same gate as the stamp card — managers and staff cannot retune the economics.
+export async function updateReferralSettingsAction(formData: FormData) {
+  const session = await requireRestaurantRole(["owner", "restaurant_admin"]);
+  const restaurant = session.restaurant;
+  const supabase = getSupabaseAdmin();
+
+  if (!restaurant || !supabase) {
+    return;
+  }
+
+  const { error } = await supabase
+    .from("restaurants")
+    .update(
+      parseReferralSettingsInput({
+        enabled: formData.get("referral_enabled") === "on",
+        pointsEach: stringValue(formData, "referral_points_each"),
+        redeemPoints: stringValue(formData, "referral_redeem_points"),
+        rewardValue: stringValue(formData, "referral_reward_value"),
+        minOrder: stringValue(formData, "referral_min_order")
+      })
+    )
+    .eq("id", restaurant.id);
+  databaseFailure("Referral settings update", error);
+
+  revalidatePath("/admin/marketing/loyalty");
 }
 
 export async function addCategoryAction(formData: FormData) {

@@ -9,6 +9,7 @@ import {
 } from "@/lib/public-cache";
 import type {
   CustomerFeedback,
+  FeedbackModerationStatus,
   PublicCustomerFeedback,
   PublicFeedbackSummary,
   PublicRestaurant,
@@ -79,19 +80,97 @@ export async function getPublicFeedback(
   }
 }
 
-export async function getRestaurantFeedback(restaurantId: string) {
+export const FEEDBACK_PAGE_SIZE = 20;
+export type FeedbackStatusFilter = "all" | FeedbackModerationStatus;
+
+export type RestaurantFeedbackPage = {
+  items: CustomerFeedback[];
+  page: number;
+  pageSize: number;
+  /** Rows matching the current filter. */
+  total: number;
+  totalPages: number;
+  summary: {
+    averageRating: number | null;
+    total: number;
+    pending: number;
+    approved: number;
+    hidden: number;
+  };
+};
+
+/**
+ * One page of a restaurant's reviews (newest first), plus exact summary
+ * figures. The summary uses head-only count queries so it stays correct past
+ * the 1,000-row API cap without loading every review.
+ */
+export async function getRestaurantFeedbackPage(
+  restaurantId: string,
+  options: { status?: FeedbackStatusFilter; page?: number } = {}
+): Promise<RestaurantFeedbackPage> {
+  const status = options.status ?? "all";
+  const page = Number.isInteger(options.page) && (options.page ?? 0) > 0 ? (options.page as number) : 1;
+  const empty: RestaurantFeedbackPage = {
+    items: [],
+    page: 1,
+    pageSize: FEEDBACK_PAGE_SIZE,
+    total: 0,
+    totalPages: 0,
+    summary: { averageRating: null, total: 0, pending: 0, approved: 0, hidden: 0 }
+  };
   const supabase = getSupabaseAdmin();
   if (!supabase) {
-    return [];
+    return empty;
   }
 
-  const { data, error } = await supabase
+  const base = () =>
+    supabase
+      .from("customer_feedback")
+      .select("id", { count: "exact", head: true })
+      .eq("restaurant_id", restaurantId);
+  const count = (filter: (query: ReturnType<typeof base>) => ReturnType<typeof base>) =>
+    filter(base()).then(({ count: value }) => value ?? 0);
+
+  const ratings = [1, 2, 3, 4, 5] as const;
+  const [pending, approved, hidden, ...ratingCounts] = await Promise.all([
+    count((query) => query.eq("moderation_status", "pending")),
+    count((query) => query.eq("moderation_status", "approved")),
+    count((query) => query.eq("moderation_status", "hidden")),
+    ...ratings.map((rating) => count((query) => query.eq("rating", rating)))
+  ]);
+  const ratedTotal = ratingCounts.reduce((sum, value) => sum + value, 0);
+  const ratingSum = ratingCounts.reduce((sum, value, index) => sum + value * ratings[index], 0);
+  const summary = {
+    averageRating: ratedTotal > 0 ? ratingSum / ratedTotal : null,
+    total: pending + approved + hidden,
+    pending,
+    approved,
+    hidden
+  };
+  const total = status === "all" ? summary.total : summary[status];
+  const totalPages = Math.ceil(total / FEEDBACK_PAGE_SIZE);
+  const safePage = totalPages > 0 ? Math.min(page, totalPages) : 1;
+  const from = (safePage - 1) * FEEDBACK_PAGE_SIZE;
+
+  let list = supabase
     .from("customer_feedback")
     .select("*")
     .eq("restaurant_id", restaurantId)
-    .order("submitted_at", { ascending: false });
+    .order("submitted_at", { ascending: false })
+    .range(from, from + FEEDBACK_PAGE_SIZE - 1);
+  if (status !== "all") {
+    list = list.eq("moderation_status", status);
+  }
+  const { data, error } = await list;
 
-  return error ? [] : ((data ?? []) as CustomerFeedback[]);
+  return {
+    items: error ? [] : ((data ?? []) as CustomerFeedback[]),
+    page: safePage,
+    pageSize: FEEDBACK_PAGE_SIZE,
+    total,
+    totalPages,
+    summary
+  };
 }
 
 export async function getFeedbackPageContext(token: string) {

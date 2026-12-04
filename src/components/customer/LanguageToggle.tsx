@@ -1,10 +1,10 @@
 "use client";
 
 import {
+  customerCoreTranslations as customerTranslations,
   customerLanguageLabels,
-  customerTranslations,
   type CustomerLanguage
-} from "@/lib/customer-i18n";
+} from "@/lib/customer-i18n-core";
 
 export function LanguageToggle({
   compact = false,

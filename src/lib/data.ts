@@ -1722,19 +1722,35 @@ export async function getOrdersForCustomerPhones(
   const supabase = getSupabaseAdmin();
 
   if (supabase) {
-    const { data, error } = await supabase
-      .from("orders")
-      .select(orderListColumns)
-      .eq("restaurant_id", restaurantId)
-      .in("customer_phone", uniquePhones)
-      .order("created_at", { ascending: false });
+    // Insights (favourites, VIP spend) need the whole history, and the API
+    // returns at most 1,000 rows per request, so read it in batches.
+    const batchSize = 1000;
+    const maxBatches = 20;
+    const rows: Order[] = [];
+    for (let batch = 0; batch < maxBatches; batch += 1) {
+      const from = batch * batchSize;
+      const { data, error } = await supabase
+        .from("orders")
+        .select(orderListColumns)
+        .eq("restaurant_id", restaurantId)
+        .in("customer_phone", uniquePhones)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, from + batchSize - 1);
 
-    if (!error && data) {
-      return data as unknown as Order[];
+      if (error || !data) {
+        if (!demoDataEnabled) {
+          productionDataFailure("Customer order histories", error);
+        }
+        break;
+      }
+      rows.push(...(data as unknown as Order[]));
+      if (data.length < batchSize) {
+        return rows;
+      }
     }
-
-    if (!demoDataEnabled) {
-      productionDataFailure("Customer order histories", error);
+    if (rows.length > 0 || !demoDataEnabled) {
+      return rows;
     }
   } else if (!demoDataEnabled) {
     productionDataFailure("Customer order histories");

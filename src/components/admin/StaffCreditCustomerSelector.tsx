@@ -120,7 +120,7 @@ export function StaffCreditCustomerSelector({
         <label className="relative mt-3 block">
           <span className="sr-only">Select an existing credit customer</span>
           <Search
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400"
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-500"
             size={17}
           />
           <input

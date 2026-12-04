@@ -136,7 +136,7 @@ export function DashboardTrendCard({
               title={`${day.date}: ${label}`}
             >
               {!compact ? (
-                <span className="max-w-full truncate text-[11px] font-semibold text-stone-400">
+                <span className="max-w-full truncate text-[11px] font-semibold text-stone-500">
                   {metric === "sales" ? Math.round(day.sales).toLocaleString() : day.orders}
                 </span>
               ) : null}
@@ -148,7 +148,7 @@ export function DashboardTrendCard({
               />
               <span
                 className={`h-4 truncate text-[11px] ${
-                  isToday ? "font-bold text-stone-600" : "font-semibold text-stone-400"
+                  isToday ? "font-bold text-stone-600" : "font-semibold text-stone-500"
                 }`}
               >
                 {compact

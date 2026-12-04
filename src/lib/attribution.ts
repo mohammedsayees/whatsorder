@@ -27,6 +27,12 @@ export const STORE_SHARE_SOURCES = {
   printedMenu: "printed-menu"
 } as const;
 
+/**
+ * Stamped server-side on an owner's guided test order, so it is left out of
+ * the "where your orders come from" report. Never accepted from a link.
+ */
+export const ONBOARDING_TEST_SOURCE = "onboarding-test";
+
 /** `url` with `?src=<source>` set (replacing any existing src). */
 export function withAttributionSource(url: string, source: string): string {
   const safe = sanitizeAttributionSource(source);

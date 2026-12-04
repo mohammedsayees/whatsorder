@@ -4,7 +4,9 @@ import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { after } from "next/server";
-import { sanitizeAttributionSource } from "@/lib/attribution";
+import { ONBOARDING_TEST_SOURCE, sanitizeAttributionSource } from "@/lib/attribution";
+import { isEatsAttributionSource } from "@/lib/eats";
+import { checkEatsAutoPause } from "@/lib/eats-admin-data";
 import {
   getMenu,
   getMenuOffers,
@@ -252,7 +254,14 @@ export async function createOrderAction(
   const notes = limitedStringValue(formData, "notes", 1000);
   const paymentMethod = stringValue(formData, "payment_method") as PaymentMethod;
   const orderLanguage = getCustomerLanguage(formData.get("order_language"));
-  const attributionSource = sanitizeAttributionSource(formData.get("attribution_source"));
+  // The owner's own guided test order is tagged so reports can leave it out;
+  // a customer link can never claim that tag.
+  const linkSource = sanitizeAttributionSource(formData.get("attribution_source"));
+  const attributionSource = onboardingTest
+    ? ONBOARDING_TEST_SOURCE
+    : linkSource === ONBOARDING_TEST_SOURCE
+      ? null
+      : linkSource;
   const consentOrderProcessing = formData.get("consent_order_processing") === "on";
   const consentMarketing = formData.get("consent_marketing") === "on";
   const submissionToken = limitedStringValue(formData, "submission_token", 100);
@@ -413,11 +422,17 @@ export async function createOrderAction(
     };
   }
 
-  const cap = await checkPendingOrderCaps(supabase, {
-    restaurantId: restaurant.id,
-    customerPhone,
-    submissionToken
-  });
+  // The cap check and the stamp-card line are independent reads, so they share
+  // one round trip instead of two. The loyalty read returns no PII and is only
+  // used once the caps allow the order (it is "" when loyalty is disabled).
+  const [cap, loyaltyLine] = await Promise.all([
+    checkPendingOrderCaps(supabase, {
+      restaurantId: restaurant.id,
+      customerPhone,
+      submissionToken
+    }),
+    loyaltyLineForOrder(supabase, restaurant.id, customerPhone)
+  ]);
   if (cap === "phone_limit") {
     return {
       ok: false,
@@ -437,8 +452,7 @@ export async function createOrderAction(
   }
 
   // Stamp-card progress line for the confirmation message — free-form, inside the 24h
-  // WhatsApp service window. Returns "" when the restaurant's loyalty program is disabled.
-  const loyaltyLine = await loyaltyLineForOrder(supabase, restaurant.id, customerPhone);
+  // WhatsApp service window.
   const whatsappMessage = loyaltyLine ? `${message}\n\n${loyaltyLine}` : message;
 
   const { data, error } = await supabase.rpc("create_order_with_customer_v6", {
@@ -534,6 +548,16 @@ export async function createOrderAction(
     // order RPC: it runs after the response, is first-touch only (never
     // overwrites), and can never fail or slow the order.
     after(() => recordOrderAttribution(restaurant.id, orderId, attributionSource));
+    if (isEatsAttributionSource(attributionSource)) {
+      // WhatsOrder Eats auto-pause: earlier Eats orders left unaccepted for
+      // 10+ minutes are counted now. After the response; never blocks or
+      // fails the order.
+      after(() =>
+        checkEatsAutoPause(restaurant.id).catch((error) =>
+          console.error("WhatsOrder Eats auto-pause check failed", { restaurantId: restaurant.id, error: String(error) })
+        )
+      );
+    }
   }
   const confirmationAuthorized = await setOrderPushAuthorization({
     orderId,

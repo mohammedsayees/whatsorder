@@ -144,6 +144,20 @@ export default async function AdminSettingsPage({
         </div>
       ) : null}
       {canEditLoyalty ? (
+        <section className="mt-6 max-w-2xl rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
+          <h2 className="text-lg font-black">WhatsOrder Eats</h2>
+          <p className="mt-1 text-sm text-stone-500">
+            List your restaurant on your area&apos;s WhatsOrder Eats page. No commission; your rider delivers.
+          </p>
+          <Link
+            className="focus-ring mt-3 inline-flex rounded-lg px-3 py-2 text-sm font-bold text-leaf hover:underline"
+            href="/admin/settings/eats"
+          >
+            Manage Eats listing
+          </Link>
+        </section>
+      ) : null}
+      {canEditLoyalty ? (
         <div className="mt-6">
           <Link
             className="focus-ring inline-flex rounded-lg px-3 py-2 text-sm font-bold text-leaf hover:underline"

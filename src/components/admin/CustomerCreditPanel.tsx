@@ -289,7 +289,7 @@ export function CustomerCreditPanel({
           </label>
           {!account ? (
             <label className="text-xs font-bold text-stone-600 sm:col-span-2">
-              Opening balance <span className="font-normal text-stone-400">(optional)</span>
+              Opening balance <span className="font-normal text-stone-500">(optional)</span>
               <input
                 className="focus-ring mt-1 w-full rounded-lg border border-stone-200 px-3 py-2"
                 defaultValue="0"

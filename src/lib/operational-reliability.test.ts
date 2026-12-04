@@ -120,6 +120,56 @@ describe("restaurant operational reliability boundaries", () => {
     expect(config).not.toContain('hostname: "**.supabase.co"');
   });
 
+  it("keeps post-claim setup writes owner-only and scoped to the session's restaurant", () => {
+    const actions = source("src/app/admin/setup/actions.ts");
+    expect(actions).toContain('const SETUP_ROLES = ["owner", "restaurant_admin"] as const;');
+    expect(actions).toContain("requireRestaurantRole([...SETUP_ROLES])");
+    expect(actions).toContain('.eq("id", restaurant.id)');
+    expect(actions).not.toContain("formData.get(\"restaurant_id\")");
+  });
+
+  it("tags owners' guided test orders and leaves them out of order-source reports", () => {
+    const checkout = source("src/app/r/[restaurantSlug]/checkout/actions.ts");
+    expect(checkout).toContain("const attributionSource = onboardingTest\n    ? ONBOARDING_TEST_SOURCE");
+    // A customer link can't hide an order by claiming the test tag.
+    expect(checkout).toContain("linkSource === ONBOARDING_TEST_SOURCE\n      ? null");
+    expect(source("src/lib/store-order-sources.ts")).toContain(
+      ".filter((source) => source !== ONBOARDING_TEST_SOURCE)"
+    );
+  });
+
+  it("keeps the dashboard's new-order strip on the header's live count", () => {
+    expect(source("src/components/admin/NewOrderAlerts.tsx")).toContain(
+      "publishNewOrderCount(newOrderCount)"
+    );
+    expect(source("src/components/admin/DashboardAttentionStrip.tsx")).toContain(
+      "const newOrders = liveNewOrders ?? serverNewOrders;"
+    );
+  });
+
+  it("lets a restaurant be deleted without the finance audit trigger blocking the cascade", () => {
+    const migration = source("supabase/migrations/20261216090000_finance_audit_allow_restaurant_delete.sql");
+    expect(migration).toContain("create or replace function public.capture_finance_audit_event()");
+    expect(migration).toContain(
+      "if tg_op = 'DELETE' and not exists (\n    select 1 from public.restaurants\n    where id = (target_row->>'restaurant_id')::uuid\n  ) then\n    return old;"
+    );
+    // Everything else is still audited.
+    expect(migration).toContain("insert into public.finance_audit_events (");
+  });
+
+  it("serves the PDF menu worker from our own origin, which the CSP allows", () => {
+    // A worker loaded from a CDN is blocked by script-src 'self', which broke
+    // every PDF menu upload in production.
+    const loader = source("src/lib/pdfjs.ts");
+    expect(loader).toContain('new URL(\n    "pdfjs-dist/build/pdf.worker.min.mjs",\n    import.meta.url');
+    for (const path of ["src/components/try/InstantDemoBuilder.tsx", "src/components/admin/MenuImport.tsx"]) {
+      const file = source(path);
+      expect(file).toContain("loadPdfjs()");
+      expect(file).not.toContain("workerSrc");
+    }
+    expect(source("next.config.ts")).not.toContain("unpkg.com");
+  });
+
   it("fails closed when production order throttling is unavailable", () => {
     const actions = source("src/app/r/[restaurantSlug]/checkout/actions.ts");
     const limiter = actions.slice(
@@ -173,7 +223,7 @@ describe("restaurant operational reliability boundaries", () => {
     expect(migration).toContain("constraint shift_close_reports_shift_tenant_fkey");
     expect(migration).toContain("Only restaurant management can correct a closed shift report");
     // v4 adds the blind-count check and then runs v3, which writes the report.
-    expect(action).toContain('supabase.rpc("close_restaurant_shift_v4"');
+    expect(action).toContain('supabase.rpc("close_restaurant_shift_v5"');
     expect(source("supabase/migrations/20261121120000_blind_cash_count.sql"))
       .toContain("return public.close_restaurant_shift_v3(");
     expect(action).toContain("session.restaurantId");
@@ -223,7 +273,8 @@ describe("restaurant operational reliability boundaries", () => {
 
     expect(page).toContain('placeholder="Order #, customer or phone"');
     expect(page).toContain('{ label: "Preparing", value: "preparing" }');
-    expect(page).toContain("ordersPage.statusCounts[tab.value]");
+    // Only the live queue shows a count; lifetime completed/cancelled totals are noise.
+    expect(page).toContain("ordersPage.statusCounts.active");
     expect(page).toContain('{ label: "Active", value: "active" }');
     expect(page).toContain('name="fulfilment"');
     expect(page).toContain('name="sort"');

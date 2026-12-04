@@ -1,5 +1,6 @@
 "use server";
 
+import { POS_UPGRADE_MESSAGE, posAllowed } from "@/lib/plan-gates";
 import { revalidatePath } from "next/cache";
 import { formatOrderItemName } from "@/lib/cart-line";
 import { getMenu, getMenuOffers, getMenuOptionCatalog } from "@/lib/data";
@@ -180,24 +181,58 @@ export async function submitStaffOrderAction(
 // Best-effort: the order never depends on it.
 async function withStampClaim(result: StaffOrderState): Promise<StaffOrderState> {
   const order = result.order;
-  if (!order || result.error || order.customer_phone?.trim() || order.status === "Cancelled") {
+  if (!order || result.error) {
     return result;
   }
   try {
-    const session = await requireRestaurantAdmin();
-    const restaurant = session.restaurant;
-    if (restaurant.loyalty_enabled === false || !(Number(restaurant.loyalty_stamps_required ?? 0) > 0)) {
-      return result;
-    }
-    const token = await mintStampClaimToken({ restaurantId: session.restaurantId, orderId: order.id });
-    if (!token) {
-      return result;
-    }
-    const url = buildStampClaimUrl(await appBaseUrl(), restaurant.slug, token);
-    const qrDataUrl = await QRCode.toDataURL(url, { margin: 1, width: 220, errorCorrectionLevel: "M" });
-    return { ...result, stampClaim: { url, qrDataUrl } };
+    const stampClaim = await buildStampClaim(order);
+    return stampClaim ? { ...result, stampClaim } : result;
   } catch {
     return result;
+  }
+}
+
+async function buildStampClaim(
+  order: Pick<Order, "id" | "customer_phone" | "status">
+): Promise<{ url: string; qrDataUrl: string } | null> {
+  if (order.customer_phone?.trim() || order.status === "Cancelled") {
+    return null;
+  }
+  const session = await requireRestaurantAdmin();
+  const restaurant = session.restaurant;
+  if (restaurant.loyalty_enabled === false || !(Number(restaurant.loyalty_stamps_required ?? 0) > 0)) {
+    return null;
+  }
+  const token = await mintStampClaimToken({ restaurantId: session.restaurantId, orderId: order.id });
+  if (!token) {
+    return null;
+  }
+  const url = buildStampClaimUrl(await appBaseUrl(), restaurant.slug, token);
+  const qrDataUrl = await QRCode.toDataURL(url, { margin: 1, width: 220, errorCorrectionLevel: "M" });
+  return { url, qrDataUrl };
+}
+
+// Receipt QR for an order that already exists (printing the customer copy
+// from the Orders list after the KOT). Scoped to the session's restaurant.
+export async function stampClaimQrForOrderAction(orderId: string): Promise<string | null> {
+  try {
+    const session = await requireRestaurantAdmin();
+    const supabase = getSupabaseAdmin();
+    if (!supabase || typeof orderId !== "string" || !orderId) {
+      return null;
+    }
+    const { data } = await supabase
+      .from("orders")
+      .select("id, customer_phone, status")
+      .eq("restaurant_id", session.restaurantId)
+      .eq("id", orderId)
+      .maybeSingle();
+    if (!data) {
+      return null;
+    }
+    return (await buildStampClaim(data as Pick<Order, "id" | "customer_phone" | "status">))?.qrDataUrl ?? null;
+  } catch {
+    return null;
   }
 }
 
@@ -261,6 +296,9 @@ async function saveStaffOrder(payload: StaffOrderPayload): Promise<StaffOrderSta
 
   if (!supabase) {
     return { retryUnchanged: true, error: "Order service is unavailable." };
+  }
+  if (!(await posAllowed(session.restaurantId))) {
+    return { error: POS_UPGRADE_MESSAGE };
   }
 
   // A queued order from a device whose login has since switched restaurants
@@ -923,6 +961,113 @@ export async function collectPaymentAndCompleteAction(formData: FormData) {
   revalidatePath("/admin");
   revalidatePath("/admin/orders");
   revalidatePath("/admin/shifts");
+}
+
+export type AttachCreditCustomerState = {
+  error?: string;
+  success?: string;
+};
+
+// Lets staff pick a credit customer AFTER the KOT is sent, when the ticket was
+// punched without one. Only an open, unpaid order can be attached. The customer
+// must belong to this restaurant and have an enabled credit account. The order
+// is then charged through the same locked RPC as every other credit sale, so
+// the limit check and ledger entry stay in one transaction. If the charge is
+// refused, the order's previous customer fields are restored.
+export async function attachCreditCustomerAndChargeAction(
+  orderId: string,
+  customerId: string
+): Promise<AttachCreditCustomerState> {
+  const session = await requireRestaurantAdmin();
+  const supabase = getSupabaseAdmin();
+  if (!supabase) return { error: "Customer Credit is unavailable." };
+  if (!isClientOrderId(orderId) || !isClientOrderId(customerId)) {
+    return { error: "Select the customer again." };
+  }
+
+  const [orderResult, customerResult, accountResult] = await Promise.all([
+    supabase
+      .from("orders")
+      .select("id, status, payment_method, customer_id, customer_name, customer_phone")
+      .eq("restaurant_id", session.restaurantId)
+      .eq("id", orderId)
+      .maybeSingle(),
+    supabase
+      .from("customers")
+      .select("id, name, phone")
+      .eq("restaurant_id", session.restaurantId)
+      .eq("id", customerId)
+      .maybeSingle(),
+    supabase
+      .from("customer_credit_accounts")
+      .select("is_enabled")
+      .eq("restaurant_id", session.restaurantId)
+      .eq("customer_id", customerId)
+      .maybeSingle()
+  ]);
+  if (orderResult.error || customerResult.error || accountResult.error) {
+    return { error: "The customer could not be verified. Please retry." };
+  }
+  const order = orderResult.data;
+  const customer = customerResult.data;
+  if (!order) return { error: "Order not found. Refresh and try again." };
+  if (order.status === "Completed" || order.status === "Cancelled") {
+    return { error: "This order is already closed." };
+  }
+  if (order.payment_method) {
+    return { error: "A payment method is already recorded for this order." };
+  }
+  if (!customer || !accountResult.data?.is_enabled) {
+    return { error: "Credit is not enabled for this customer." };
+  }
+
+  const attached = await supabase
+    .from("orders")
+    .update({
+      customer_id: customer.id,
+      customer_name: customer.name,
+      customer_phone: customer.phone
+    })
+    .eq("restaurant_id", session.restaurantId)
+    .eq("id", orderId)
+    .is("payment_method", null);
+  if (attached.error) {
+    return { error: "The customer could not be attached. Please retry." };
+  }
+
+  const { data, error } = await supabase.rpc("record_customer_credit_order", {
+    target_restaurant_id: session.restaurantId,
+    target_order_id: orderId,
+    event_actor_user_id: session.userId
+  });
+  if (error || !data?.order_id) {
+    // Put the order back as it was so a refused charge leaves no stray link.
+    await supabase
+      .from("orders")
+      .update({
+        customer_id: order.customer_id,
+        customer_name: order.customer_name,
+        customer_phone: order.customer_phone
+      })
+      .eq("restaurant_id", session.restaurantId)
+      .eq("id", orderId)
+      .is("payment_method", null);
+    const known = Object.keys(creditChargeErrors).find((message) =>
+      error?.message?.includes(message)
+    );
+    return {
+      error: known
+        ? `Customer Credit was not recorded because ${creditChargeErrors[known]}.`
+        : "Customer Credit could not be recorded. Please retry."
+    };
+  }
+
+  if (data.changed) scheduleOrderNotifications(session.restaurantId);
+  revalidatePath("/admin");
+  revalidatePath("/admin/orders");
+  revalidatePath("/admin/shifts");
+  revalidatePath("/admin/customers");
+  return { success: `Charged to ${customer.name}'s credit account.` };
 }
 
 export type ChangePaymentState = {

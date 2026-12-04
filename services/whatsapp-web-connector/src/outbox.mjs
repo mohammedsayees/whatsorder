@@ -49,7 +49,7 @@ export function createOutbox({
     return names.sort();
   }
 
-  async function enqueue(event) {
+  async function write(event) {
     await ensureDir();
     sequence = (sequence + 1) % 1_000_000;
     const name = `${String(now()).padStart(13, "0")}-${String(sequence).padStart(6, "0")}-${randomUUID()}.json`;
@@ -57,6 +57,17 @@ export function createOutbox({
     await writeFile(temp, JSON.stringify(event), { mode: 0o600 });
     await rename(temp, path.join(dir, name));
     return name;
+  }
+
+  // Writes run one at a time, in call order, so an event's file never
+  // appears before the file of an event that arrived earlier. Otherwise a
+  // drain could see (and send) a later event while an earlier one was still
+  // being written.
+  let writing = Promise.resolve();
+  function enqueue(event) {
+    const written = writing.then(() => write(event));
+    writing = written.catch(() => {});
+    return written;
   }
 
   function schedule(ms) {

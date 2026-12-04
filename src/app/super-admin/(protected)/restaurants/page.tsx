@@ -1,21 +1,23 @@
 import Link from "next/link";
 import { Building2, Eye, Plus, Search } from "lucide-react";
+import { PaginationNav } from "@/components/admin/PaginationNav";
 import { RestaurantPlanBadge, RestaurantStatusBadge } from "@/components/super-admin/RestaurantBadge";
 import { formatUaeDate } from "@/lib/date-time";
 import { getSuperAdminRestaurants } from "@/lib/super-admin-data";
 import type { RestaurantStatus } from "@/lib/types";
 
 const filters = ["all", "draft", "onboarding", "live", "paused", "cancelled"] as const;
+const PAGE_SIZE = 25;
 
 export default async function SuperAdminRestaurantsPage({
   searchParams
 }: {
-  searchParams: Promise<{ filter?: string; q?: string; deleted?: string; note?: string; error?: string }>;
+  searchParams: Promise<{ filter?: string; q?: string; page?: string; deleted?: string; note?: string; error?: string }>;
 }) {
   const [restaurants, query] = await Promise.all([getSuperAdminRestaurants(), searchParams]);
   const activeFilter = filters.includes(query.filter as (typeof filters)[number]) ? query.filter! : "all";
   const search = (query.q ?? "").trim().toLowerCase();
-  const visibleRestaurants = restaurants.filter((restaurant) => {
+  const matchingRestaurants = restaurants.filter((restaurant) => {
     const matchesFilter =
       activeFilter === "all" ||
       restaurant.status === activeFilter;
@@ -25,6 +27,11 @@ export default async function SuperAdminRestaurantsPage({
       restaurant.slug.toLowerCase().includes(search);
     return matchesFilter && matchesSearch;
   });
+  // Status falls back to is_active per row, so filtering and paging run here.
+  const totalPages = Math.ceil(matchingRestaurants.length / PAGE_SIZE);
+  const requestedPage = Math.max(1, Math.floor(Number(query.page) || 1));
+  const page = totalPages > 0 ? Math.min(requestedPage, totalPages) : 1;
+  const visibleRestaurants = matchingRestaurants.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
@@ -74,6 +81,7 @@ export default async function SuperAdminRestaurantsPage({
         <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
           {filters.map((filter) => (
             <Link
+              aria-current={activeFilter === filter ? "page" : undefined}
               className={`whitespace-nowrap rounded-full px-3 py-2 text-xs font-black capitalize ${
                 activeFilter === filter ? "bg-leaf text-white" : "bg-stone-100 text-stone-600"
               }`}
@@ -143,6 +151,15 @@ export default async function SuperAdminRestaurantsPage({
           ) : null}
         </div>
       </section>
+
+      <PaginationNav
+        basePath="/super-admin/restaurants"
+        page={page}
+        pageSize={PAGE_SIZE}
+        query={{ filter: activeFilter, q: query.q?.trim() || undefined }}
+        total={matchingRestaurants.length}
+        totalPages={totalPages}
+      />
     </main>
   );
 }

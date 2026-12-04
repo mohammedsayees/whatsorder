@@ -21,12 +21,26 @@ import { fileURLToPath } from "node:url";
 // kB = 1,000 bytes gzipped, as `next build` prints. Measured 2026-11-21:
 // menu 132.7, checkout 133.6, account 130.3, thank-you 119.5, stamp 114.8.
 // Budgets leave ~2-3 kB of headroom.
+// 2026-12-15: menu page 135 -> 136. The admin live rider map lazy-loads
+// Leaflet, and every new lazy chunk adds its hash to the webpack runtime
+// chunk that all pages load (+~0.5 kB). No map/admin code is in the customer
+// chunks themselves.
+// 2026-12-04: Next 15.5.19 -> 15.5.29 (security patch) added ~0.3 kB to
+// every page. The menu page's first load now imports only the text it uses
+// (lib/customer-i18n-core.ts): menu 136.1 -> 133.9, account 132.9 -> 130.5,
+// stamp 116.2 -> 113.8. Checkout still needs the full dictionary, now split
+// across the shared core chunk and its own, which gzips ~0.4 kB worse
+// (135.5 -> 135.9), so checkout 136 -> 137. Menu stays at 136.
 export const CUSTOMER_BUDGETS_KB = {
-  "/r/[restaurantSlug]/page": 135,
-  "/r/[restaurantSlug]/checkout/page": 136,
+  "/r/[restaurantSlug]/page": 136,
+  "/r/[restaurantSlug]/checkout/page": 137,
   "/r/[restaurantSlug]/account/page": 133,
   "/r/[restaurantSlug]/thank-you/page": 122,
-  "/r/[restaurantSlug]/stamp/page": 117
+  "/r/[restaurantSlug]/stamp/page": 117,
+  // WhatsOrder Eats area directory (Dec 2026), measured 108.5 / 113.2: list
+  // pages, never heavier than the lightest storefront page (stamp, 117).
+  "/eats/page": 111,
+  "/eats/[area]/page": 116
 };
 
 /** Layout entries that wrap an app-router page entry, outermost first. */

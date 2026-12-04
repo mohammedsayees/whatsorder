@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import InstantDemoBuilder from "@/components/try/InstantDemoBuilder";
+import { getResumableDemo } from "@/app/try/claim/claimable-demo";
 import { sanitizeAttributionSource } from "@/lib/attribution";
 
 // The build server action runs on this page: reading up to 8 menu pages with
@@ -19,7 +20,7 @@ export default async function TryPage({
 }: {
   searchParams: Promise<{ src?: string | string[] }>;
 }) {
-  const query = await searchParams;
+  const [query, existingDemo] = await Promise.all([searchParams, getResumableDemo()]);
   const signupSource = sanitizeAttributionSource(
     Array.isArray(query.src) ? query.src[0] : query.src
   );
@@ -40,7 +41,7 @@ export default async function TryPage({
         </p>
 
         <div className="mt-8">
-          <InstantDemoBuilder signupSource={signupSource} />
+          <InstantDemoBuilder existingDemo={existingDemo} signupSource={signupSource} />
         </div>
 
         <ol className="mt-8 space-y-2 text-sm text-slate-500">

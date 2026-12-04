@@ -198,7 +198,7 @@ export function ChatsLive({
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-black ${
-        live ? "bg-mint text-leaf" : "bg-stone-100 text-stone-400"
+        live ? "bg-mint text-leaf" : "bg-stone-100 text-stone-500"
       }`}
       title={
         live

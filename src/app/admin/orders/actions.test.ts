@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { submitStaffOrderAction, addItemsToOrderAction, collectPaymentAndCompleteAction, changeOrderPaymentMethodAction, reduceItemsFromOrderAction } from "./actions";
+import { submitStaffOrderAction, addItemsToOrderAction, collectPaymentAndCompleteAction, attachCreditCustomerAndChargeAction, changeOrderPaymentMethodAction, reduceItemsFromOrderAction } from "./actions";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { requireRestaurantAdmin } from "@/lib/super-admin-auth";
 import { getMenu } from "@/lib/data";
@@ -180,5 +180,64 @@ describe("order item reductions", () => {
 
     expect(result.error).toContain("Choose at least one");
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("attach credit customer after the KOT", () => {
+  const cid = "59000000-0000-0000-0000-000000000001";
+  const open = { id: oid, status: "Preparing", payment_method: null, customer_id: null, customer_name: "Walk-in", customer_phone: "" };
+
+  function setup(opts: { order?: unknown; account?: unknown; rpc?: unknown } = {}) {
+    const updates: unknown[] = [];
+    const eqs: Array<[string, unknown]> = [];
+    const results: Record<string, unknown> = {
+      orders: "order" in opts ? opts.order : open,
+      customers: { id: cid, name: "Acme Co", phone: "+971500000000" },
+      customer_credit_accounts: "account" in opts ? opts.account : { is_enabled: true }
+    };
+    const from = vi.fn((table: string) => {
+      const q: Record<string, unknown> = {};
+      q.select = vi.fn(() => q);
+      q.eq = vi.fn((column: string, value: unknown) => { eqs.push([column, value]); return q; });
+      q.is = vi.fn(() => Promise.resolve({ error: null }));
+      q.update = vi.fn((values: unknown) => { updates.push(values); return q; });
+      q.maybeSingle = vi.fn(() => Promise.resolve({ data: results[table], error: null }));
+      return q;
+    });
+    const rpc = vi.fn().mockResolvedValue("rpc" in opts ? opts.rpc : { data: { order_id: oid, changed: true }, error: null });
+    vi.mocked(getSupabaseAdmin).mockReturnValue({ from, rpc } as never);
+    return { from, rpc, updates, eqs };
+  }
+
+  it("attaches the customer then charges through the locked RPC, scoped to the tenant", async () => {
+    const { rpc, updates, eqs } = setup();
+    const result = await attachCreditCustomerAndChargeAction(oid, cid);
+    expect(result.success).toContain("Acme Co");
+    expect(updates[0]).toEqual({ customer_id: cid, customer_name: "Acme Co", customer_phone: "+971500000000" });
+    expect(rpc).toHaveBeenCalledWith("record_customer_credit_order", { target_restaurant_id: rid, target_order_id: oid, event_actor_user_id: "actor" });
+    expect(eqs.filter(([column]) => column === "restaurant_id").every(([, value]) => value === rid)).toBe(true);
+    expect(scheduleOrderNotifications).toHaveBeenCalledOnce();
+  });
+
+  it("refuses an order that already has a payment method", async () => {
+    const { rpc, updates } = setup({ order: { ...open, payment_method: "Cash on Delivery" } });
+    expect((await attachCreditCustomerAndChargeAction(oid, cid)).error).toContain("already recorded");
+    expect(updates).toHaveLength(0);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("refuses a customer without an enabled credit account", async () => {
+    const { rpc, updates } = setup({ account: { is_enabled: false } });
+    expect((await attachCreditCustomerAndChargeAction(oid, cid)).error).toContain("not enabled");
+    expect(updates).toHaveLength(0);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("restores the previous customer when the credit limit refuses the charge", async () => {
+    const { updates } = setup({ rpc: { data: null, error: { message: "Customer credit limit exceeded" } } });
+    const result = await attachCreditCustomerAndChargeAction(oid, cid);
+    expect(result.error).toContain("credit limit");
+    expect(updates[1]).toEqual({ customer_id: null, customer_name: "Walk-in", customer_phone: "" });
+    expect(scheduleOrderNotifications).not.toHaveBeenCalled();
   });
 });

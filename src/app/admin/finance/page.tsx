@@ -18,8 +18,9 @@ import {
   getFinanceRecurringCosts,
   getFinanceSetupStatus
 } from "@/lib/finance-data";
-import { getFinanceDocuments } from "@/lib/finance-document-data";
-import { getUnbilledPaidOuts, paidOutLinkingAvailable } from "@/lib/finance-paid-out-data";
+import { FINANCE_REVIEWED_DOCUMENT_LIMIT, getFinanceDocuments } from "@/lib/finance-document-data";
+import { formatRestaurantDateTime } from "@/lib/date-time";
+import { countUnbilledPaidOuts, paidOutLinkingAvailable } from "@/lib/finance-paid-out-data";
 import { requireRestaurantAdmin } from "@/lib/super-admin-auth";
 import { SimpleFinanceHome } from "@/components/admin/SimpleFinanceHome";
 import { setFinanceModeAction } from "@/app/admin/finance/mode/actions";
@@ -70,8 +71,7 @@ export default async function AdminFinancePage({
       access.view ? getFinanceExpenses(session.restaurantId) : Promise.resolve([]),
       access.approve
         ? paidOutLinkingAvailable(session)
-          .then((available) => available ? getUnbilledPaidOuts(session.restaurantId, 500) : null)
-          .then((rows) => rows?.length ?? null)
+          .then((available) => available ? countUnbilledPaidOuts(session.restaurantId) : null)
           .catch(() => null)
         : Promise.resolve(null),
       access.manage_recurring || access.manage_costing
@@ -112,8 +112,7 @@ export default async function AdminFinancePage({
     getFinanceDocuments(session.restaurantId),
     access.approve
       ? paidOutLinkingAvailable(session)
-        .then((available) => available ? getUnbilledPaidOuts(session.restaurantId, 500) : null)
-        .then((rows) => rows?.length ?? null)
+        .then((available) => available ? countUnbilledPaidOuts(session.restaurantId) : null)
         .catch(() => null)
       : Promise.resolve(null)
   ]);
@@ -147,7 +146,7 @@ export default async function AdminFinancePage({
           {access.manage_costing ? <Link className="focus-ring inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-3 text-sm font-black" href="/admin/finance/ingredients"><Wheat size={17} /> Ingredients</Link> : null}
           {access.manage_costing ? <Link className="focus-ring inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-3 text-sm font-black" href="/admin/finance/recipes"><CookingPot size={17} /> Recipes</Link> : null}
           {access.view_reports ? <Link className="focus-ring inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-3 text-sm font-black" href="/admin/finance/overview"><ChartNoAxesCombined size={17} /> Insights</Link> : null}
-          {unbilledPaidOutCount !== null ? <Link className="focus-ring inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-3 text-sm font-black" href="/admin/finance/paid-outs"><Banknote size={17} /> Cash paid-outs{unbilledPaidOutCount > 0 ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-black text-amber-800">{unbilledPaidOutCount >= 500 ? "500+" : unbilledPaidOutCount} without a bill</span> : null}</Link> : null}
+          {unbilledPaidOutCount !== null ? <Link className="focus-ring inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-3 text-sm font-black" href="/admin/finance/paid-outs"><Banknote size={17} /> Paid-outs{unbilledPaidOutCount > 0 ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-black text-amber-800">{unbilledPaidOutCount >= 500 ? "500+" : unbilledPaidOutCount} without a bill</span> : null}</Link> : null}
           {access.create ? <Link className="focus-ring inline-flex items-center gap-2 rounded-lg bg-leaf px-4 py-3 text-sm font-black text-white" href="/admin/finance/new"><Plus size={17} /> Add expense</Link> : null}
         </div>
       </div>
@@ -157,7 +156,32 @@ export default async function AdminFinancePage({
 
       {access.create ? <section className="mt-6 rounded-xl border border-leaf/20 bg-mint/40 p-4"><h2 className="font-black text-ink">Scan or upload a bill</h2><p className="mt-1 text-sm text-stone-600">Private JPG, PNG, WebP, or PDF up to 10 MB and 10 pages. AI output always requires review.</p><form action={uploadFinanceDocumentAction} className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end"><label className="flex-1 text-sm font-bold">Bill file<input accept="application/pdf,image/jpeg,image/png,image/webp" capture="environment" className="focus-ring mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5" name="bill" required type="file" /></label><button className="focus-ring rounded-lg bg-ink px-4 py-3 text-sm font-black text-white" type="submit">Upload securely</button></form></section> : null}
 
-      {documents.length > 0 ? <section className="mt-6 rounded-xl border border-stone-200 bg-white p-4 shadow-sm"><h2 className="text-lg font-black">Bill review queue</h2><div className="mt-3 grid gap-2 sm:grid-cols-2">{documents.map((document) => <Link className="focus-ring rounded-lg border border-stone-200 p-3 hover:border-leaf" href={`/admin/finance/documents/${document.id}`} key={document.id}><div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-black">{document.original_name}</span><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${document.status === "extracted" ? "bg-amber-100 text-amber-800" : document.status === "reviewed" ? "bg-emerald-100 text-emerald-800" : document.status === "failed" ? "bg-red-100 text-red-800" : "bg-stone-100 text-stone-600"}`}>{document.status}</span></div><p className="mt-1 text-xs text-stone-500">{new Date(document.created_at).toLocaleString("en-AE")}{document.duplicate_of_document_id ? " · exact duplicate flagged" : ""}</p></Link>)}</div></section> : null}
+      {documents.length > 0 ? (
+        <section className="mt-6 rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
+          <h2 className="text-lg font-black">Bill review queue</h2>
+          {[
+            { title: "Needs review", rows: documents.filter((document) => document.status !== "reviewed"), empty: "Nothing waiting. All uploaded bills are reviewed." },
+            { title: `Recently reviewed (latest ${FINANCE_REVIEWED_DOCUMENT_LIMIT})`, rows: documents.filter((document) => document.status === "reviewed"), empty: null }
+          ].map((group) => group.rows.length === 0 && !group.empty ? null : (
+            <div className="mt-4" key={group.title}>
+              <h3 className="text-sm font-black text-stone-600">{group.title} <span className="text-stone-500">· {group.rows.length}</span></h3>
+              {group.rows.length === 0 ? <p className="mt-2 text-sm text-stone-500">{group.empty}</p> : (
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {group.rows.map((document) => (
+                    <Link className="focus-ring rounded-lg border border-stone-200 p-3 hover:border-leaf" href={`/admin/finance/documents/${document.id}`} key={document.id}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-sm font-black">{document.original_name}</span>
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${document.status === "extracted" ? "bg-amber-100 text-amber-800" : document.status === "reviewed" ? "bg-emerald-100 text-emerald-800" : document.status === "failed" ? "bg-red-100 text-red-800" : "bg-stone-100 text-stone-600"}`}>{document.status}</span>
+                      </div>
+                      <p className="mt-1 text-xs text-stone-500">{formatRestaurantDateTime(document.created_at, session.restaurant)}{document.duplicate_of_document_id ? " · exact duplicate flagged" : ""}</p>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </section>
+      ) : null}
 
       <section className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Finance summary">
         <article className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wide text-stone-500">Approved operating costs</p><p className="mt-2 text-2xl font-black">{formatFils(totals.operating)}</p></article>
@@ -169,7 +193,7 @@ export default async function AdminFinancePage({
       <section className="mt-6 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm">
         <div className="border-b border-stone-100 px-4 py-4"><h2 className="text-lg font-black">Expense history</h2><p className="mt-1 text-sm text-stone-500">Latest 250 manual entries.</p></div>
         {expenses.length === 0 ? (
-          <div className="px-6 py-14 text-center"><WalletCards className="mx-auto text-stone-400" size={34} /><p className="mt-3 font-black">No expenses yet</p><p className="mt-1 text-sm text-stone-500">Add the first manual expense when you are ready.</p></div>
+          <div className="px-6 py-14 text-center"><WalletCards className="mx-auto text-stone-500" size={34} /><p className="mt-3 font-black">No expenses yet</p><p className="mt-1 text-sm text-stone-500">Add the first manual expense when you are ready.</p></div>
         ) : (
           <div className="divide-y divide-stone-100">
             {expenses.map((expense) => (

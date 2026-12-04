@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { Loader2 } from "lucide-react";
 import {
+  addShiftCardPaidOutAction,
   addShiftPaidOutAction,
   attachPaidOutReceiptAction,
   addOtherIncomeAction,
@@ -12,6 +13,7 @@ import {
   declareCashCountAction,
   openShiftAction,
   voidOtherIncomeAction,
+  voidShiftCardPaidOutAction,
   voidShiftPaidOutAction,
   type ShiftActionState
 } from "@/app/admin/shifts/actions";
@@ -232,7 +234,7 @@ export function OpenShiftForm({
         </div>
       ) : null}
       <label className="block text-sm font-bold text-stone-700">
-        Opening note <span className="font-normal text-stone-400">(optional)</span>
+        Opening note <span className="font-normal text-stone-500">(optional)</span>
         <textarea
           className="focus-ring mt-1 block min-h-24 w-full rounded-lg border border-stone-200 px-3 py-3"
           maxLength={500}
@@ -253,9 +255,18 @@ export function OpenShiftForm({
   );
 }
 
-export function PaidOutForm({ restaurant, shiftId }: { restaurant: Restaurant; shiftId: string }) {
+export function PaidOutForm({
+  restaurant,
+  shiftId,
+  kind = "cash"
+}: {
+  restaurant: Restaurant;
+  shiftId: string;
+  /** "card": a supplier paid with the business card; never touches the till. */
+  kind?: "cash" | "card";
+}) {
   const [state, action, pending] = useActionState(
-    addShiftPaidOutAction,
+    kind === "card" ? addShiftCardPaidOutAction : addShiftPaidOutAction,
     initialState
   );
   // Controlled so the values survive a duplicate warning round-trip (React
@@ -295,7 +306,7 @@ export function PaidOutForm({ restaurant, shiftId }: { restaurant: Restaurant; s
           maxLength={300}
           name="reason"
           onChange={(event) => setReason(event.target.value)}
-          placeholder="e.g. emergency milk purchase"
+          placeholder={kind === "card" ? "e.g. meat supplier invoice 1043" : "e.g. emergency milk purchase"}
           required
           value={reason}
         />
@@ -314,7 +325,7 @@ export function PaidOutForm({ restaurant, shiftId }: { restaurant: Restaurant; s
         disabled={pending}
         type="submit"
       >
-        {pending ? "Saving…" : "Record paid-out"}
+        {pending ? "Saving…" : kind === "card" ? "Record card paid-out" : "Record paid-out"}
       </button>
       <div className="w-full">
         <ActionMessage state={state} />
@@ -323,7 +334,7 @@ export function PaidOutForm({ restaurant, shiftId }: { restaurant: Restaurant; s
   );
 }
 
-export function PaidOutReceiptForm({ paidOutId }: { paidOutId: string }) {
+export function PaidOutReceiptForm({ paidOutId, kind = "cash" }: { paidOutId: string; kind?: "cash" | "card" }) {
   const [state, action, pending] = useActionState(attachPaidOutReceiptAction, initialState);
   if (state.success) {
     return <ActionMessage state={state} />;
@@ -333,6 +344,7 @@ export function PaidOutReceiptForm({ paidOutId }: { paidOutId: string }) {
       <summary className="focus-ring cursor-pointer font-bold text-sky-800">Attach receipt</summary>
       <form action={action} className="mt-2 flex flex-col gap-2 sm:flex-row">
         <input name="paid_out_id" type="hidden" value={paidOutId} />
+        <input name="kind" type="hidden" value={kind} />
         <input
           accept="application/pdf,image/jpeg,image/png,image/webp"
           capture="environment"
@@ -352,13 +364,18 @@ export function PaidOutReceiptForm({ paidOutId }: { paidOutId: string }) {
 export function VoidPaidOutForm({
   paidOutId,
   shiftId,
-  closedShift = false
+  closedShift = false,
+  kind = "cash"
 }: {
   paidOutId: string;
   shiftId: string;
   closedShift?: boolean;
+  kind?: "cash" | "card";
 }) {
-  const [state, action, pending] = useActionState(voidShiftPaidOutAction, initialState);
+  const [state, action, pending] = useActionState(
+    kind === "card" ? voidShiftCardPaidOutAction : voidShiftPaidOutAction,
+    initialState
+  );
   return (
     <details className="mt-2 text-xs">
       <summary className="focus-ring cursor-pointer font-bold text-rose-700">Void incorrect paid-out</summary>
@@ -453,7 +470,7 @@ export function OtherIncomeForm({
           <input className="focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2.5" min="0.01" name="amount" required step="0.01" type="number" />
         </label>
         <label className="min-w-[160px] flex-1 text-sm font-bold text-stone-700">
-          Reference <span className="font-normal text-stone-400">(optional)</span>
+          Reference <span className="font-normal text-stone-500">(optional)</span>
           <input className="focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2.5" maxLength={120} name="reference" placeholder="Receipt or buyer reference" />
         </label>
       </div>
@@ -552,7 +569,7 @@ function MarketplaceReconciliationField({
       {status === "entered" ? (
         <div className="mt-3 grid grid-cols-2 gap-3">
           <label className="text-xs font-bold text-stone-600">
-            Orders <span className="font-normal text-stone-400">(optional)</span>
+            Orders <span className="font-normal text-stone-500">(optional)</span>
             <input
               className="focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2.5 text-sm"
               defaultValue={initialSale?.order_count ?? ""}
@@ -589,7 +606,7 @@ function MarketplaceReconciliationField({
       ) : null}
       {status ? (
         <label className="mt-3 block text-xs font-bold text-stone-600">
-          Note <span className="font-normal text-stone-400">(optional)</span>
+          Note <span className="font-normal text-stone-500">(optional)</span>
           <input
             className="focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2.5 text-sm"
             defaultValue={initialSale?.note ?? ""}
@@ -720,7 +737,7 @@ function CashCountInput({
               >
                 <span className="font-black">
                   {formatCurrency(row.minor / 100, restaurant)}
-                  <span className="ml-1 text-xs font-semibold text-stone-400">{row.kind}</span>
+                  <span className="ml-1 text-xs font-semibold text-stone-500">{row.kind}</span>
                 </span>
                 <input
                   aria-invalid={row.invalid}
@@ -889,7 +906,7 @@ export function CloseShiftForm({
             <CashCountInput onChange={setCashCounted} restaurant={restaurant} value={cashCounted} />
           ) : (
             <div className="text-sm font-bold text-stone-700">
-              Cash counted <span className="font-normal text-stone-400">(locked)</span>
+              Cash counted <span className="font-normal text-stone-500">(locked)</span>
               <input name="cash_counted_amount" type="hidden" value={String(declaredCash)} />
               <p className="mt-1 rounded-lg border border-stone-200 bg-stone-50 px-3 py-3 font-black">
                 {formatCurrency(declaredCash, restaurant)}
@@ -955,7 +972,7 @@ export function CloseShiftForm({
       ) : null}
       <label className="block text-sm font-bold text-stone-700">
         Closing note{" "}
-        <span className="font-normal text-stone-400">
+        <span className="font-normal text-stone-500">
           {noteRequired ? "(required)" : "(optional)"}
         </span>
         <textarea

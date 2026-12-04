@@ -488,7 +488,7 @@ export function MenuManager({
           <button className="rounded-lg border border-dashed border-stone-300 px-3 py-3 text-left text-sm font-bold disabled:opacity-50" disabled={!canWrite} onClick={() => setImportOpen(true)} type="button">Import CSV</button>
           <button className="rounded-lg border border-dashed border-stone-300 px-3 py-3 text-left text-sm font-bold disabled:opacity-50" disabled={!canWrite} onClick={() => loadTemplate(selectedTemplate)} type="button">Use sample template</button>
           <button className="rounded-lg border border-dashed border-stone-300 px-3 py-3 text-left text-sm font-bold disabled:opacity-50" disabled={!canWrite} onClick={() => setAddItemOpen(true)} type="button">Add manually</button>
-          <button className="rounded-lg border border-dashed border-stone-300 px-3 py-3 text-left text-sm font-bold text-stone-400" disabled type="button">
+          <button className="rounded-lg border border-dashed border-stone-300 px-3 py-3 text-left text-sm font-bold text-stone-500" disabled type="button">
             <ImageIcon className="mb-2" size={18} />
             Upload menu photo/PDF coming soon
           </button>
@@ -503,7 +503,7 @@ export function MenuManager({
               Move best-selling categories to the top of the customer menu.
             </p>
           </div>
-          <p className="text-xs font-bold uppercase tracking-wide text-stone-400">
+          <p className="text-xs font-bold uppercase tracking-wide text-stone-500">
             Customer menu order
           </p>
         </div>
@@ -537,7 +537,7 @@ export function MenuManager({
                       {category.name_ar}
                     </p>
                   ) : null}
-                  <p className="mt-1 text-xs font-semibold text-stone-400">
+                  <p className="mt-1 text-xs font-semibold text-stone-500">
                     {itemCountByCategoryId.get(category.id) ?? 0} items
                   </p>
                 </div>
@@ -595,11 +595,11 @@ export function MenuManager({
                       </span>
                     </p>
                     {category.name_ar ? (
-                      <p className="mt-1 text-sm font-semibold text-stone-400" dir="rtl">
+                      <p className="mt-1 text-sm font-semibold text-stone-500" dir="rtl">
                         {category.name_ar}
                       </p>
                     ) : null}
-                    <p className="mt-1 text-xs font-semibold text-stone-400">
+                    <p className="mt-1 text-xs font-semibold text-stone-500">
                       {itemCountByCategoryId.get(category.id) ?? 0} items
                     </p>
                   </div>
@@ -614,7 +614,7 @@ export function MenuManager({
       <div className="rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" size={17} />
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-500" size={17} />
             <input
               className="focus-ring w-full rounded-lg border border-stone-200 py-2 pl-9 pr-3 lg:w-80"
               onChange={(event) => setSearch(event.target.value)}
@@ -1230,7 +1230,7 @@ function ItemForm({
         </div>
         {aiStatus ? <p className="mt-2 text-xs text-stone-500">{aiStatus}</p> : null}
         {aiError ? <p className="mt-2 text-xs font-bold text-red-600">{aiError}</p> : null}
-        <p className="mt-2 text-[11px] text-stone-400">
+        <p className="mt-2 text-[11px] text-stone-500">
           AI fills the fields below — review and edit before saving.
         </p>
       </div>
@@ -1367,7 +1367,7 @@ function ItemForm({
                   type="checkbox"
                 />
                 {group.name}
-                <span className="text-xs font-bold text-stone-400">
+                <span className="text-xs font-bold text-stone-500">
                   {group.min_select === 1 && group.max_select === 1
                     ? "variant"
                     : "add-ons"}

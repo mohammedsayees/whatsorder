@@ -32,3 +32,7 @@ export async function checkPromoCodeAction(slug: string, code: string, items: st
 export async function lookupStampCustomerAction(_phone: string) {
   return null;
 }
+// Credit customers are not part of the browser fixture; the picker never renders.
+export async function attachCreditCustomerAndChargeAction(_orderId: string, _customerId: string) {
+  return { error: "Not available in the browser fixture." };
+}

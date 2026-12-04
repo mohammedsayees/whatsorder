@@ -8,6 +8,7 @@ import {
   useCallback,
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState
@@ -38,7 +39,10 @@ import {
   reopeningMessage,
   weekDays
 } from "@/lib/opening-hours";
-import { customerTranslations, getTextDirection } from "@/lib/customer-i18n";
+import {
+  customerCoreTranslations as customerTranslations,
+  getTextDirection
+} from "@/lib/customer-i18n-core";
 import { cartLineKey } from "@/lib/cart-line";
 import { trackFunnel } from "@/lib/customer-funnel-client";
 import { prepRangeLabel } from "@/lib/prep-time";
@@ -91,11 +95,17 @@ const ItemOptionsSheet = dynamic(
 // Anonymous customers have no loyalty or reorder content. Keep that UI and its
 // icons out of the critical menu chunk; Next only loads it when the server
 // supplies returning-customer data.
-const ReturningCustomerPanel = dynamic(() =>
+const loadReturningCustomerPanel = () =>
   import("@/components/customer/ReturningCustomerPanel").then(
     (module) => module.ReturningCustomerPanel
-  )
-);
+  );
+const ReturningCustomerPanel = dynamic(loadReturningCustomerPanel);
+
+// Last personalization response, kept per store on this device so a returning
+// customer's panel renders on the first client paint instead of popping in
+// (and shifting the menu down) once the network fetch completes.
+const personalizationCacheKey = (restaurantId: string) =>
+  `whatsorder-personalization-v1-${restaurantId}`;
 
 // The category drawer is interaction-only. Loading it on the first category
 // button tap keeps its markup and close icon out of the initial menu chunk.
@@ -277,6 +287,28 @@ export function RestaurantMenu({
   const cartChecked = useRef(false);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
+  // Runs before paint, so cached returning-customer content never causes a
+  // layout shift. State stays empty during SSR/hydration to avoid mismatches.
+  useLayoutEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(
+        personalizationCacheKey(restaurant.id)
+      );
+      if (!raw) return;
+      const cached = JSON.parse(raw) as {
+        loyalty?: CustomerLoyalty | null;
+        recentOrders?: CustomerRecentOrder[];
+      };
+      const recentOrders = Array.isArray(cached.recentOrders)
+        ? cached.recentOrders
+        : [];
+      setPersonalization({ loyalty: cached.loyalty ?? null, recentOrders });
+      void loadReturningCustomerPanel();
+    } catch {
+      // Storage blocked or corrupt cache: fall back to the network response.
+    }
+  }, [restaurant.id]);
+
   useEffect(() => {
     setCurrentTime(new Date());
     const clock = window.setInterval(() => setCurrentTime(new Date()), 60_000);
@@ -299,7 +331,12 @@ export function RestaurantMenu({
     setOnboardingTest(currentQuery.get("onboarding") === "test-order");
     const queryGroup = currentQuery.get("group");
     setGroupToken(queryGroup && GROUP_TOKEN.test(queryGroup) ? queryGroup : null);
-    trackFunnel(restaurant.id, "menu_view");
+    // Visits from a WhatsOrder Eats card count toward the Eats gate metrics.
+    trackFunnel(
+      restaurant.id,
+      "menu_view",
+      currentQuery.get("src")?.startsWith("eats-") ? { detail: "eats" } : {}
+    );
 
     try {
       // Count one visit per browser session, per store.
@@ -337,12 +374,26 @@ export function RestaurantMenu({
       })
       .then((customer) => {
         if (!customer) return;
-        setPersonalization({
+        const next = {
           loyalty: customer.loyalty ?? null,
           recentOrders: Array.isArray(customer.recentOrders)
             ? customer.recentOrders
             : []
-        });
+        };
+        setPersonalization(next);
+        try {
+          const key = personalizationCacheKey(restaurant.id);
+          if (
+            next.loyalty?.enabled ||
+            next.recentOrders.length > 0
+          ) {
+            window.localStorage.setItem(key, JSON.stringify(next));
+          } else {
+            window.localStorage.removeItem(key);
+          }
+        } catch {
+          // Storage blocked: the panel just appears after the fetch.
+        }
       })
       .catch((error: unknown) => {
         if (!(error instanceof DOMException && error.name === "AbortError")) {
@@ -770,24 +821,17 @@ export function RestaurantMenu({
                 <button
                   aria-label={t.shareMenu}
                   className="focus-ring grid h-9 w-9 place-items-center rounded-full bg-white/90 text-ink shadow-sm"
-                  onClick={async () => {
-                    const shareUrl = window.location.href;
-
-                    try {
-                      if (navigator.share) {
-                        await navigator.share({
-                          title: restaurantName,
-                          text: `${t.whatsAppOrdering} - ${restaurantName}`,
-                          url: shareUrl
-                        });
-                        return;
-                      }
-
-                      await navigator.clipboard.writeText(shareUrl);
-                    } catch {
-                      // Dismissed share sheet or blocked clipboard: nothing to do.
-                    }
-                  }}
+                  onClick={() =>
+                    // Loaded on tap only, to keep it out of the first-load bundle.
+                    void import("@/components/customer/shareMenu").then(({ shareMenu }) =>
+                      shareMenu({
+                        restaurant,
+                        restaurantName,
+                        language,
+                        offers: visibleOffers.map(({ offer }) => offer)
+                      })
+                    ).catch(() => undefined)
+                  }
                   type="button"
                 >
                   <Share2 size={17} />

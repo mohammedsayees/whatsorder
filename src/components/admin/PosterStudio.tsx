@@ -597,7 +597,7 @@ export function PosterStudio({
                 onClick={() => pickTemplate(card.id)}
                 type="button"
               >
-                <Icon className={active ? "text-leaf" : "text-stone-400"} size={22} />
+                <Icon className={active ? "text-leaf" : "text-stone-500"} size={22} />
                 <p className="mt-2 font-black text-ink">{card.label}</p>
                 <p className="mt-0.5 text-xs text-stone-600">
                   {disabled

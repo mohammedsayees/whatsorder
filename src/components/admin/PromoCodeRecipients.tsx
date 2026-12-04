@@ -100,7 +100,7 @@ export function PromoCodeRecipients({ code, promoCodeId }: { code: string; promo
       <label className="mt-3 block">
         <span className="sr-only">Search customers</span>
         <span className="relative block">
-          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" size={15} />
+          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-500" size={15} />
           <input
             className="focus-ring w-full rounded-lg border border-stone-200 bg-white py-2 pl-9 pr-3 text-sm"
             onChange={(event) => setQuery(event.target.value)}

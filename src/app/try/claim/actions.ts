@@ -4,7 +4,11 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { getClaimableDemo } from "@/app/try/claim/claimable-demo";
+import {
+  checkStoreSlug,
+  getClaimableDemo,
+  type StoreSlugCheck
+} from "@/app/try/claim/claimable-demo";
 import { demoClaimCookieName, hashDemoClaimToken } from "@/lib/demo-claim";
 import { countryProfileFields, getCountryProfile } from "@/lib/localization";
 import { revalidatePublicRestaurantCache } from "@/lib/public-cache";
@@ -23,6 +27,18 @@ import { recordOnboardingEvent } from "@/lib/onboarding-events";
 // form reset restores it instead of wiping a long form. Multi-value fields
 // (closed days) are joined with commas.
 export type ClaimFormValues = Record<string, string>;
+
+/**
+ * Live store-link check for the claim form. Only answers for a browser that
+ * holds a valid demo claim, so it can't be used to probe slugs at large.
+ */
+export async function checkClaimSlugAction(raw: string): Promise<StoreSlugCheck | null> {
+  const demo = await getClaimableDemo();
+  if (!demo) {
+    return null;
+  }
+  return checkStoreSlug(String(raw ?? "").slice(0, 80), demo.id);
+}
 
 export type ClaimFormState = {
   error: string | null;
@@ -159,7 +175,7 @@ export async function claimDemoRestaurantAction(
   cookieStore.set(demoClaimCookieName, "", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
+    sameSite: "lax",
     path: "/try",
     maxAge: 0
   });
@@ -211,7 +227,9 @@ export async function claimDemoRestaurantAction(
       maxAge: 60 * 60 * 24 * 30
     });
     await sendOwnerVerificationEmail(email);
-    redirect(`/admin?welcome=1${settingsError ? "&settings=0" : ""}`);
+    // Two short, skippable setup steps (delivery, then logo and hours),
+    // then the "You're live" card.
+    redirect("/admin/setup");
   }
   console.info("WhatsOrder instant owner access skipped", {
     restaurantId: String(restaurantId),

@@ -19,6 +19,9 @@ export type FunnelEvent = (typeof FUNNEL_EVENTS)[number];
 /** Short machine reasons only: never free text, never customer input. */
 export const CHECKOUT_BLOCK_REASONS = ["minimum_order", "closed", "out_of_range"] as const;
 
+/** menu_view detail for a visit that came from a WhatsOrder Eats card. */
+export const MENU_VIEW_SOURCES = ["eats"] as const;
+
 export type FunnelPayload = {
   restaurantId: string;
   sessionId: string;
@@ -47,7 +50,12 @@ export function parseFunnelPayload(value: unknown): FunnelPayload | null {
   if (orderId !== undefined && (typeof orderId !== "string" || !UUID.test(orderId))) return null;
   if (
     detail !== undefined &&
-    (typeof detail !== "string" || !(CHECKOUT_BLOCK_REASONS as readonly string[]).includes(detail))
+    (typeof detail !== "string" ||
+      !(
+        (event === "checkout_blocked" &&
+          (CHECKOUT_BLOCK_REASONS as readonly string[]).includes(detail)) ||
+        (event === "menu_view" && (MENU_VIEW_SOURCES as readonly string[]).includes(detail))
+      ))
   ) {
     return null;
   }

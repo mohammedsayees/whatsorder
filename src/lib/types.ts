@@ -116,6 +116,11 @@ export type Restaurant = PublicRestaurant & {
   loyalty_stamps_required?: number;
   loyalty_reward_description?: string | null;
   loyalty_qualifying_min_amount?: number | null;
+  referral_enabled?: boolean;
+  referral_points_each?: number;
+  referral_redeem_points?: number;
+  referral_reward_value?: number;
+  referral_min_order?: number;
   created_at: string;
   updated_at?: string;
 };
@@ -369,6 +374,11 @@ export type OrderRiderAssignment = {
   delivery_reason: string | null;
   transport_message_id: string | null;
   created_at: string;
+  picked_up_at?: string | null;
+  outcome?: "delivered" | "failed" | null;
+  failure_reason?: string | null;
+  collected_method?: "Cash on Delivery" | "Card on Delivery" | null;
+  method_changed?: boolean;
 };
 
 export type ShiftStatus = "open" | "closed";
@@ -504,6 +514,8 @@ export type ShiftCloseReportSnapshot = {
    * Null for versions written before itemized snapshots existed.
    */
   paid_outs: ShiftReportPaidOut[] | null;
+  /** Suppliers paid with the business card: not from the till, not in any total. */
+  card_paid_outs: ShiftReportPaidOut[] | null;
   other_income_entries: ShiftReportOtherIncomeEntry[] | null;
   /** Orders completed on customer credit in this shift; null on older versions. */
   credit_sales: ShiftReportCreditSale[] | null;
@@ -574,6 +586,9 @@ export type ShiftCashPaidOut = {
   voided_by_user_id?: string | null;
   void_reason?: string | null;
 };
+
+/** Same shape as a cash paid-out; paid with the business card, not the till. */
+export type ShiftCardPaidOut = ShiftCashPaidOut;
 
 export type OtherIncomeCategory =
   | "used_oil_sale"
