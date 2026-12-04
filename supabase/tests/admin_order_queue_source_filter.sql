@@ -24,13 +24,6 @@ begin
 
   result := public.get_admin_orders_page_v4(r, 'active', 'all', 1, 25, 'oldest', null, 'all');
   if (result->>'total')::int <> 3 then raise exception 'All sources should list 3 active orders: %', result->>'total'; end if;
-  -- v4 with 'all' matches v3, apart from the discount/online-payment fields
-  -- added to each item by the staff order discounts migration.
-  if result - 'items' <> public.get_admin_orders_page_v3(r, 'active', 'all', 1, 25, 'oldest', null) - 'items'
-    or (select jsonb_agg(item - array['discount_amount','discount_type','discount_value','discount_reason','online_payment_status','promo_code'])
-        from jsonb_array_elements(result->'items') item)
-      <> public.get_admin_orders_page_v3(r, 'active', 'all', 1, 25, 'oldest', null)->'items' then
-    raise exception 'v4 (all sources) differs from v3'; end if;
 
   result := public.get_admin_orders_page_v4(r, 'active', 'all', 1, 25, 'oldest', null, 'staff');
   if (result->>'total')::int <> 1 or result->'items'->0->>'customer_name' <> 'Counter' then

@@ -20,9 +20,9 @@ begin
   select status_started_at into clock_before from public.orders where id='48000000-0000-0000-0000-000000000001';
   update public.orders set notes='Unrelated edit' where id='48000000-0000-0000-0000-000000000001';
   if (select status_started_at from public.orders where id='48000000-0000-0000-0000-000000000001') <> clock_before then raise exception 'Edit reset clock'; end if;
-  page:=public.get_admin_orders_page_v2('28000000-0000-0000-0000-000000000001','active','all',1,1,'overdue');
+  page:=public.get_admin_orders_page_v4('28000000-0000-0000-0000-000000000001','active','all',1,1,'overdue');
   if page->'items'->0->>'id' <> '48000000-0000-0000-0000-000000000002' then raise exception 'Priority must sort all rows before pagination'; end if;
-  if (public.get_admin_orders_page_v2('28000000-0000-0000-0000-000000000099')->>'total')::integer <> 0 then raise exception 'Order page crossed tenant'; end if;
+  if (public.get_admin_orders_page_v4('28000000-0000-0000-0000-000000000099')->>'total')::integer <> 0 then raise exception 'Order page crossed tenant'; end if;
   update public.orders set status='Preparing' where id='48000000-0000-0000-0000-000000000001';
   if (select status_started_at from public.orders where id='48000000-0000-0000-0000-000000000001') <= clock_before then raise exception 'Stage did not restart'; end if;
   update public.orders set status='Completed',payment_method='Cash on Delivery' where id='48000000-0000-0000-0000-000000000001';
@@ -30,6 +30,6 @@ begin
   if stopped_at is null then raise exception 'Completion did not stop timer'; end if;
   update public.orders set notes='Later edit' where id='48000000-0000-0000-0000-000000000001';
   if (select closed_at from public.orders where id='48000000-0000-0000-0000-000000000001') <> stopped_at then raise exception 'Completed timer changed'; end if;
-  if has_function_privilege('authenticated','public.get_admin_orders_page_v2(uuid,text,text,integer,integer,text)','execute') then raise exception 'Browser can call service RPC'; end if;
+  if has_function_privilege('authenticated','public.get_admin_orders_page_v4(uuid,text,text,integer,integer,text,text,text)','execute') then raise exception 'Browser can call service RPC'; end if;
 end $$;
 rollback;
