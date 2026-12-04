@@ -23,7 +23,7 @@ const copy = {
     failed: "Couldn't get your location. Pick your area below.",
     pick: "Choose your area",
     craving: "What are you craving?",
-    cravingPicked: (label: string) => `Showing ${label} once you pick an area`,
+    cravingPicked: (label: string) => `Areas with ${label}`,
     none: "WhatsOrder Eats is coming to your area soon.",
     how: "How it works",
     steps: [
@@ -46,7 +46,7 @@ const copy = {
     failed: "تعذّر تحديد موقعك. اختر منطقتك من القائمة.",
     pick: "اختر منطقتك",
     craving: "شو نفسك تاكل؟",
-    cravingPicked: (label: string) => `سنعرض ${label} بعد اختيار المنطقة`,
+    cravingPicked: (label: string) => `مناطق فيها ${label}`,
     none: "WhatsOrder Eats قادم إلى منطقتك قريباً.",
     how: "كيف يعمل",
     steps: [
@@ -61,7 +61,14 @@ const copy = {
   }
 } as const;
 
-export function EatsAreaPicker({ areas }: { areas: EatsArea[] }) {
+export function EatsAreaPicker({
+  areas,
+  cuisinesByArea
+}: {
+  areas: EatsArea[];
+  /** Area slug -> cuisine tags its listed restaurants serve. */
+  cuisinesByArea: Record<string, string[]>;
+}) {
   const [language, setLanguage] = useState<EatsLanguage>("en");
   const [state, setState] = useState<"idle" | "locating" | "failed">("idle");
   const [cuisine, setCuisine] = useState<string | null>(null);
@@ -111,6 +118,9 @@ export function EatsAreaPicker({ areas }: { areas: EatsArea[] }) {
   }
 
   const t = copy[language];
+  const offered = new Set(Object.values(cuisinesByArea).flat());
+  const cuisines = EATS_CUISINE_TAGS.filter((tag) => offered.has(tag));
+  const shownAreas = cuisine ? areas.filter((area) => cuisinesByArea[area.slug]?.includes(cuisine)) : areas;
   const cuisineText = cuisine ? cuisineLabel(cuisine, language) : null;
 
   return (
@@ -132,8 +142,7 @@ export function EatsAreaPicker({ areas }: { areas: EatsArea[] }) {
       </header>
 
       <section className="overflow-hidden rounded-[2rem] bg-gradient-to-br from-leaf to-[#145c3d] p-5 pb-4 text-white sm:p-8 sm:pb-6">
-        <p aria-hidden="true" className="text-3xl tracking-widest">🍔🌯☕🍕</p>
-        <h1 className="mt-3 max-w-md text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">{t.title}</h1>
+        <h1 className="max-w-md text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">{t.title}</h1>
         <p className="mt-2 max-w-md text-sm text-white/85">{t.lead}</p>
 
         {areas.length > 0 ? (
@@ -167,23 +176,28 @@ export function EatsAreaPicker({ areas }: { areas: EatsArea[] }) {
         <p className="mt-8 rounded-3xl bg-white p-6 text-center text-sm text-ink/60 shadow-soft">{t.none}</p>
       ) : (
         <>
-          <h2 className="mt-8 text-lg font-bold text-ink">{t.craving}</h2>
-          <div className="-mx-4 mt-3 flex gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
-            {EATS_CUISINE_TAGS.map((tag) => (
-              <CuisineCircle
-                key={tag}
-                tag={tag}
-                label={cuisineLabel(tag, language) ?? tag}
-                active={cuisine === tag}
-                onClick={() => setCuisine(cuisine === tag ? null : tag)}
-              />
-            ))}
-          </div>
-          {cuisineText ? <p className="mt-1 text-xs font-medium text-leaf">{t.cravingPicked(cuisineText)}</p> : null}
+          {cuisines.length > 1 ? (
+            <>
+              <h2 className="mt-8 text-lg font-bold text-ink">{t.craving}</h2>
+              <div className="-mx-4 mt-3 flex gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
+                {cuisines.map((tag) => (
+                  <CuisineCircle
+                    key={tag}
+                    tag={tag}
+                    label={cuisineLabel(tag, language) ?? tag}
+                    active={cuisine === tag}
+                    onClick={() => setCuisine(cuisine === tag ? null : tag)}
+                  />
+                ))}
+              </div>
+            </>
+          ) : null}
 
-          <h2 id="areas" className="mt-8 text-lg font-bold text-ink">{t.pick}</h2>
+          <h2 id="areas" className="mt-8 text-lg font-bold text-ink">
+            {cuisineText ? t.cravingPicked(cuisineText) : t.pick}
+          </h2>
           <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-            {areas.map((area) => (
+            {shownAreas.map((area) => (
               <li key={area.slug}>
                 <a
                   href={areaHref(area.slug)}
@@ -207,14 +221,16 @@ export function EatsAreaPicker({ areas }: { areas: EatsArea[] }) {
       )}
 
       <h2 className="mt-10 text-lg font-bold text-ink">{t.how}</h2>
-      <ol className="mt-3 grid gap-2 sm:grid-cols-3">
+      <ol className="mt-3 divide-y divide-ink/10 rounded-2xl bg-white px-4 shadow-soft">
         {t.steps.map(([title, body], index) => (
-          <li key={title} className="rounded-2xl bg-white p-4 shadow-soft">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-leaf text-sm font-bold text-white">
+          <li key={title} className="flex items-center gap-3 py-3">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-leaf text-sm font-bold text-white">
               {index + 1}
             </span>
-            <p className="mt-3 font-semibold text-ink">{title}</p>
-            <p className="mt-1 text-sm text-ink/65">{body}</p>
+            <span className="min-w-0">
+              <span className="block font-semibold text-ink">{title}</span>
+              <span className="block text-sm text-ink/65">{body}</span>
+            </span>
           </li>
         ))}
       </ol>
