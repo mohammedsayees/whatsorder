@@ -39,8 +39,11 @@ export const CUSTOMER_BUDGETS_KB = {
   "/r/[restaurantSlug]/stamp/page": 117,
   // WhatsOrder Eats area directory (Dec 2026), measured 108.5 / 113.2: list
   // pages, never heavier than the lightest storefront page (stamp, 117).
-  "/eats/page": 111,
-  "/eats/[area]/page": 116
+  // Marketplace-style redesign (Dec 2026: location sheet, value banners,
+  // cuisine rail, search, filter chips, top-rated rail; all bilingual, no new
+  // libraries) measured 111.6 / 116.2, so 111 -> 113 and 116 -> 117.
+  "/eats/page": 113,
+  "/eats/[area]/page": 117
 };
 
 /** Layout entries that wrap an app-router page entry, outermost first. */
