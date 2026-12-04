@@ -197,6 +197,9 @@ export function EatsAreaListings({
     [ranked]
   );
 
+  // A few restaurants fit on one screen: skip the cuisine rail and filter chips
+  // so the restaurants themselves sit near the top.
+  const compact = listings.length <= 3;
   const source = eatsAttributionSource(area.slug);
   const href = (listing: EatsListing) => `/r/${encodeURIComponent(listing.slug)}?src=${source}`;
   const rating = (listing: EatsListing) =>
@@ -250,7 +253,7 @@ export function EatsAreaListings({
           <ValueBanners language={language} />
         </div>
 
-        {cuisines.length > 1 ? (
+        {cuisines.length > 1 && !compact ? (
           <div className="-mx-4 mt-6 flex gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
             <CuisineCircle tag={null} label={t.all} active={cuisine === null} onClick={() => setCuisine(null)} />
             {cuisines.map((tag) => (
@@ -265,18 +268,20 @@ export function EatsAreaListings({
           </div>
         ) : null}
 
-        <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-          <Chip active={byRating} onClick={() => setByRating((value) => !value)}>
-            ⇅ {byRating ? t.sortRating : t.sortBest}
-          </Chip>
-          <Chip active={Boolean(customer)} onClick={locate}>
-            <Icon name="locate" className="h-4 w-4" />
-            {locationState === "locating" ? t.locating : t.useLocation}
-          </Chip>
-          <Chip active={openOnly} onClick={() => setOpenOnly((value) => !value)}>{t.openNow}</Chip>
-          <Chip active={freeOnly} onClick={() => setFreeOnly((value) => !value)}>{t.freeDelivery}</Chip>
-          <Chip active={ratedOnly} onClick={() => setRatedOnly((value) => !value)}>★ {t.topRatedChip}</Chip>
-        </div>
+        {compact ? null : (
+          <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+            <Chip active={byRating} onClick={() => setByRating((value) => !value)}>
+              ⇅ {byRating ? t.sortRating : t.sortBest}
+            </Chip>
+            <Chip active={Boolean(customer)} onClick={locate}>
+              <Icon name="locate" className="h-4 w-4" />
+              {locationState === "locating" ? t.locating : t.useLocation}
+            </Chip>
+            <Chip active={openOnly} onClick={() => setOpenOnly((value) => !value)}>{t.openNow}</Chip>
+            <Chip active={freeOnly} onClick={() => setFreeOnly((value) => !value)}>{t.freeDelivery}</Chip>
+            <Chip active={ratedOnly} onClick={() => setRatedOnly((value) => !value)}>★ {t.topRatedChip}</Chip>
+          </div>
+        )}
         {locationState === "failed" ? <p className="mt-2 text-xs text-ink/60">{t.locationFailed}</p> : null}
       </div>
 
@@ -293,7 +298,7 @@ export function EatsAreaListings({
                     <span dir="auto" className="block truncate font-semibold text-ink">{listingName(listing, language)}</span>
                     <span className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-ink/70">
                       {rating(listing)}
-                      <span>{t.km((distanceOf ? distanceOf(listing) : Number(listing.distance_km)).toFixed(1))}</span>
+                      <Distance km={distanceOf ? distanceOf(listing) : Number(listing.distance_km)} label={t.km} />
                     </span>
                   </span>
                 </a>
@@ -333,8 +338,8 @@ export function EatsAreaListings({
                     <h3 dir="auto" className="truncate text-base font-semibold text-ink">{listingName(listing, language)}</h3>
                     <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-ink/70">
                       {rating(listing)}
-                      {rating(listing) ? <span aria-hidden="true">•</span> : null}
-                      <span>{t.km(km.toFixed(1))}</span>
+                      {rating(listing) && km >= 0.1 ? <span aria-hidden="true">•</span> : null}
+                      <Distance km={km} label={t.km} />
                     </p>
                     <p className={`mt-0.5 text-sm ${fee === 0 ? "font-semibold text-leaf" : "text-ink/70"}`}>
                       {fee === 0 ? t.freeDelivery : t.delivery(money(fee, language))}
@@ -393,4 +398,9 @@ function Thumb({ listing, className }: { listing: EatsListing; className: string
       ) : null}
     </span>
   );
+}
+
+/** "1.2 km"; nothing under 100 m, where "0.0 km" reads like an error. */
+function Distance({ km, label }: { km: number; label: (km: string) => string }) {
+  return km >= 0.1 ? <span>{label(km.toFixed(1))}</span> : null;
 }

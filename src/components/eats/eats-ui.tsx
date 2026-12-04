@@ -72,10 +72,10 @@ export function ValueBanners({ language }: { language: EatsLanguage }) {
       {banners[language].map((banner) => (
         <li
           key={banner.big}
-          className={`flex w-40 shrink-0 snap-start flex-col justify-between rounded-3xl p-4 sm:w-48 ${banner.tone}`}
+          className={`w-40 shrink-0 snap-start rounded-3xl px-4 py-3.5 sm:w-52 ${banner.tone}`}
         >
-          <span className="text-2xl font-extrabold leading-none tracking-tight">{banner.big}</span>
-          <span className="mt-6 text-xs leading-snug opacity-90">{banner.small}</span>
+          <span className="block text-xl font-extrabold leading-tight tracking-tight">{banner.big}</span>
+          <span className="mt-1 block text-xs leading-snug opacity-90">{banner.small}</span>
         </li>
       ))}
     </ul>
