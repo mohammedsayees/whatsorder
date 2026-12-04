@@ -121,7 +121,7 @@ Public users can:
 
 Public and authenticated Supabase clients cannot insert directly into `orders`.
 Customer checkout must use the Next.js server action, which validates the order
-and calls the service-role-only `create_order_with_customer_v4` RPC.
+and calls the service-role-only `create_order_with_customer_v6` RPC.
 
 Authenticated restaurant users have tenant-scoped, role-appropriate reads.
 All writes use authenticated server actions and service-role-only RPCs; direct
