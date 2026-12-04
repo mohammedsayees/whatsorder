@@ -11,6 +11,13 @@ import { posAllowed } from "@/lib/plan-gates";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { getOtherIncomeForReport } from "@/lib/business-day-data";
 import { otherIncomeCategoryLabels, otherIncomePaymentLabels } from "@/lib/business-day";
+import { formatRestaurantShortDateTime } from "@/lib/date-time";
+import { getOnlinePaymentOrders, restaurantHasOnlinePayments } from "@/lib/online-payments-data";
+import {
+  asOnlinePaymentFilter,
+  buildOnlinePaymentsReport,
+  onlinePaymentsToCsv
+} from "@/lib/online-payments-report";
 import {
   customerCreditLocalDateString,
   getCustomerCreditReportInputs
@@ -26,7 +33,8 @@ const exportableTabs: ReportTab[] = [
   "customers",
   "fulfilment",
   "sources",
-  "credit"
+  "credit",
+  "online_payments"
 ];
 
 export async function GET(request: Request) {
@@ -48,15 +56,19 @@ export async function GET(request: Request) {
     new Date(),
     restaurant
   );
-  const filename = `whatsorder-${restaurant.slug}-${tab}-${range.startDate}-to-${range.endDate}.csv`;
-  const csvResponse = (csv: string) =>
-    new Response(`\uFEFF${csv}`, {
-      headers: {
-        "Cache-Control": "private, no-store",
-        "Content-Disposition": `attachment; filename="${filename}"`,
-        "Content-Type": "text/csv; charset=utf-8"
-      }
-    });
+  if (tab === "online_payments") {
+    if (!(await restaurantHasOnlinePayments(restaurant.id))) {
+      return new Response("Not found", { status: 404 });
+    }
+    const filter = asOnlinePaymentFilter(url.searchParams.get("status"));
+    const report = buildOnlinePaymentsReport(
+      await getOnlinePaymentOrders(restaurant.id, range.startIso, range.endExclusiveIso),
+      filter
+    );
+    const csv = onlinePaymentsToCsv(report, (value) => formatRestaurantShortDateTime(value, restaurant));
+    const suffix = filter === "all" ? "" : `-${filter}`;
+    return csvResponse(csv, `whatsorder-${restaurant.slug}-online-payments${suffix}-${range.startDate}-to-${range.endDate}.csv`);
+  }
 
   if (tab === "credit") {
     // Scoped to the session's restaurant; does not need the order report.
@@ -68,7 +80,10 @@ export async function GET(request: Request) {
         endExclusiveIso: range.endExclusiveIso
       }
     );
-    return csvResponse(creditReportToCsv(report));
+    return csvResponse(
+      creditReportToCsv(report),
+      `whatsorder-${restaurant.slug}-${tab}-${range.startDate}-to-${range.endDate}.csv`
+    );
   }
 
   const orders = await getOrdersForReport(
@@ -99,6 +114,15 @@ export async function GET(request: Request) {
         ])
       ].map((row) => row.map(csvCell).join(",")).join("\n")
     : reportToCsv(tab, buildRestaurantReport(orders, customers, restaurant));
+  return csvResponse(csv, `whatsorder-${restaurant.slug}-${tab}-${range.startDate}-to-${range.endDate}.csv`);
+}
 
-  return csvResponse(csv);
+function csvResponse(csv: string, filename: string) {
+  return new Response(`\uFEFF${csv}`, {
+    headers: {
+      "Cache-Control": "private, no-store",
+      "Content-Disposition": `attachment; filename="${filename}"`,
+      "Content-Type": "text/csv; charset=utf-8"
+    }
+  });
 }

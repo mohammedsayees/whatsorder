@@ -28,7 +28,8 @@ export type ReportTab =
   | "customers"
   | "fulfilment"
   | "sources"
-  | "credit";
+  | "credit"
+  | "online_payments";
 
 /** Report tabs that belong to the in-store POS (not in the Eats Listing plan). */
 export const POS_REPORT_TABS: readonly ReportTab[] = ["other_income", "customers", "credit"];
