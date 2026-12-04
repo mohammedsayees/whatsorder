@@ -1,8 +1,9 @@
 "use server";
 
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createEphemeralAuthClient } from "@/lib/supabase";
+import { createEphemeralAuthClient, getSupabaseAdmin } from "@/lib/supabase";
+import { checkPasswordLoginAttempt, requestClientIp } from "@/lib/password-login-limit";
 import {
   getSuperAdminSession,
   refreshTokenCookieName,
@@ -56,8 +57,15 @@ export async function loginRestaurantAdminAction(formData: FormData) {
   const password = String(formData.get("password") ?? "");
   const supabase = createEphemeralAuthClient();
 
-  if (!supabase) {
+  const admin = getSupabaseAdmin();
+
+  if (!supabase || !admin) {
     redirect("/admin-login?error=Supabase%20is%20not%20configured.");
+  }
+
+  const attempt = await checkPasswordLoginAttempt(admin, { ip: await requestClientIp(), email });
+  if (!attempt.ok) {
+    redirect(`/admin-login?error=${encodeURIComponent(attempt.error)}`);
   }
 
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
@@ -112,12 +120,6 @@ export async function logoutRestaurantAdminAction() {
 
 const OWNER_LOGIN_PHONE_COOKIE_MAX_AGE = 15 * 60;
 
-async function clientIp(): Promise<string> {
-  const headerStore = await headers();
-  const forwarded = headerStore.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || headerStore.get("x-real-ip") || "unknown";
-}
-
 async function atLeast<T>(minMs: number, work: Promise<T>): Promise<T> {
   const [result] = await Promise.all([work, new Promise((resolve) => setTimeout(resolve, minMs))]);
   return result;
@@ -130,7 +132,7 @@ function loginRedirect(params: Record<string, string>): never {
 async function startCodeRequest(phoneInput: string) {
   const result = await atLeast(
     OWNER_LOGIN_REQUEST_MIN_MS,
-    requestOwnerLoginCode({ phoneInput, ip: await clientIp() })
+    requestOwnerLoginCode({ phoneInput, ip: await requestClientIp() })
   );
   if (result.status === "invalid_phone") {
     loginRedirect({ wa_error: "invalid_phone" });

@@ -34,7 +34,7 @@ begin
   if saved.shift_id is not null or saved.origin_shift_id <> '39000000-0000-0000-0000-000000000001'
     or saved.late_shift_entry then raise exception 'Unpaid order must await collection-shift assignment'; end if;
   if saved.status_started_at <> saved.punched_at then raise exception 'Offline wait was lost'; end if;
-  page := public.get_admin_orders_page_v2('29000000-0000-0000-0000-000000000001','active','all',1,25,'overdue');
+  page := public.get_admin_orders_page_v4('29000000-0000-0000-0000-000000000001','active','all',1,25,'overdue');
   if (page->'items'->0->>'order_started_at')::timestamptz <> saved.punched_at
     then raise exception 'Paged timer starts at receipt instead of punch'; end if;
   if (page->'items'->0->>'due_at')::timestamptz <> saved.punched_at + interval '20 minutes'

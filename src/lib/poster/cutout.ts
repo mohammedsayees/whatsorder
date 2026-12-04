@@ -6,7 +6,7 @@
 // doesn't look like a clean single-colour background is rejected and the
 // poster falls back to the photo layouts.
 
-import sharp from "sharp";
+import sharp, { type OutputInfo } from "sharp";
 
 export type CutoutResult =
   | { ok: true; png: Buffer; width: number; height: number; keptShare: number }
@@ -24,7 +24,7 @@ function median(values: number[]): number {
 }
 
 export async function keyOutBackground(input: Buffer): Promise<CutoutResult> {
-  let raw: { data: Buffer; info: sharp.OutputInfo };
+  let raw: { data: Buffer; info: OutputInfo };
   try {
     raw = await sharp(input)
       .rotate()

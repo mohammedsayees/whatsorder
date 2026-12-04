@@ -14,11 +14,17 @@ import { groupSizeVariants } from "@/lib/size-variants";
 import { attachSizeOptionGroups } from "@/lib/menu-size-groups";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { requireRestaurantRole, requireSuperAdmin } from "@/lib/super-admin-auth";
+import { checkMenuAiDailyLimit } from "@/lib/ai/menu-ai-limit";
 import type { Restaurant } from "@/lib/types";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-type MenuImportSession = { restaurantId: string; restaurant: Restaurant };
+type MenuImportSession = {
+  restaurantId: string;
+  restaurant: Restaurant;
+  /** Super admin acting for a restaurant (onboarding): exempt from the daily AI cap. */
+  isSuperAdmin: boolean;
+};
 
 /**
  * Who is importing, and for which restaurant. Restaurant staff act on their own
@@ -41,11 +47,30 @@ async function requireMenuImportSession(
       .select("*")
       .eq("id", actingRestaurantId)
       .maybeSingle();
-    return data ? { restaurantId: String(data.id), restaurant: data as Restaurant } : null;
+    return data
+      ? { restaurantId: String(data.id), restaurant: data as Restaurant, isSuperAdmin: true }
+      : null;
   }
 
   const session = await requireRestaurantRole(["restaurant_admin", "owner", "manager"]);
-  return { restaurantId: session.restaurantId, restaurant: session.restaurant };
+  return {
+    restaurantId: session.restaurantId,
+    restaurant: session.restaurant,
+    isSuperAdmin: false
+  };
+}
+
+/** Daily menu-AI cap for the restaurant's own staff. Null when the call may run. */
+async function menuAiLimitError(session: MenuImportSession): Promise<string | null> {
+  if (session.isSuperAdmin) {
+    return null;
+  }
+  const admin = getSupabaseAdmin();
+  if (!admin) {
+    return "AI is unavailable right now. Try again in a minute.";
+  }
+  const limit = await checkMenuAiDailyLimit(admin, session.restaurantId);
+  return limit.allowed ? null : limit.error;
 }
 
 export type ExtractPageResult =
@@ -81,6 +106,11 @@ export async function generateMenuDescriptionsAction(
     return { ok: false, error: "AI descriptions aren't configured yet." };
   }
 
+  const limitError = await menuAiLimitError(importSession);
+  if (limitError) {
+    return { ok: false, error: limitError };
+  }
+
   try {
     const descriptions = await generateItemDescriptions(
       (Array.isArray(items) ? items : []).slice(0, 200),
@@ -111,6 +141,11 @@ export async function generateItemDescriptionAction(input: {
 
   if (!process.env.GEMINI_API_KEY) {
     return { ok: false, error: "AI descriptions aren't configured yet." };
+  }
+
+  const limitError = await menuAiLimitError(importSession);
+  if (limitError) {
+    return { ok: false, error: limitError };
   }
 
   const name = String(input?.name ?? "").trim();
@@ -151,6 +186,11 @@ export async function translateItemAction(input: {
     return { ok: false, error: "AI translation isn't configured yet." };
   }
 
+  const limitError = await menuAiLimitError(importSession);
+  if (limitError) {
+    return { ok: false, error: limitError };
+  }
+
   const name = String(input?.name ?? "").trim();
   if (!name) {
     return { ok: false, error: "Add an item name first." };
@@ -189,6 +229,11 @@ export async function extractMenuPageAction(input: {
 
   if (!process.env.GEMINI_API_KEY) {
     return { ok: false, error: "Menu import is not configured yet. Contact WhatsOrder support." };
+  }
+
+  const limitError = await menuAiLimitError(importSession);
+  if (limitError) {
+    return { ok: false, error: limitError };
   }
 
   if (!allowedMimeTypes.has(input.mimeType)) {
