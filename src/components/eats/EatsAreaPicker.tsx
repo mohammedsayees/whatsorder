@@ -1,28 +1,62 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { EATS_LANGUAGE_STORAGE_KEY, areaName, type EatsArea, type EatsLanguage } from "@/lib/eats";
+import {
+  EATS_CUISINE_TAGS,
+  EATS_LANGUAGE_STORAGE_KEY,
+  areaName,
+  cuisineLabel,
+  type EatsArea,
+  type EatsLanguage
+} from "@/lib/eats";
 import { haversineKm } from "@/lib/geo";
+import { CuisineCircle, Icon, ValueBanners } from "@/components/eats/eats-ui";
 
 const copy = {
   en: {
-    title: "Order from restaurants near you",
-    lead: "Same prices as in the restaurant. No service fee. The restaurant's own rider delivers.",
-    useLocation: "Use my location",
+    title: "Hungry? Order from restaurants near you",
+    lead: "In-store prices, no service fee, delivered by the restaurant itself.",
+    where: "Where should we deliver?",
+    useLocation: "Detect my location",
+    useLocationHint: "Finds the nearest area. Stays on your phone.",
     locating: "Finding you…",
     failed: "Couldn't get your location. Pick your area below.",
-    pick: "Or pick your area",
+    pick: "Choose your area",
+    craving: "What are you craving?",
+    cravingPicked: (label: string) => `Showing ${label} once you pick an area`,
     none: "WhatsOrder Eats is coming to your area soon.",
+    how: "How it works",
+    steps: [
+      ["Pick your area", "See every restaurant that delivers to you."],
+      ["Order from the menu", "Same prices you'd pay at the counter."],
+      ["The restaurant delivers", "Updates come straight from them on WhatsApp."]
+    ],
+    ownerTitle: "Own a restaurant or cafe?",
+    ownerLead: "List on WhatsOrder Eats with no commission.",
+    ownerCta: "Learn more",
     language: "عربي"
   },
   ar: {
-    title: "اطلب من مطاعم قريبة منك",
-    lead: "نفس أسعار المطعم. بدون رسوم خدمة. يوصّل مندوب المطعم نفسه.",
-    useLocation: "استخدم موقعي",
+    title: "جوعان؟ اطلب من مطاعم قريبة منك",
+    lead: "بأسعار المطعم، بدون رسوم خدمة، والمطعم نفسه يوصّل.",
+    where: "وين نوصّل طلبك؟",
+    useLocation: "حدّد موقعي تلقائياً",
+    useLocationHint: "نجد أقرب منطقة. موقعك يبقى على هاتفك.",
     locating: "جارٍ تحديد موقعك…",
     failed: "تعذّر تحديد موقعك. اختر منطقتك من القائمة.",
-    pick: "أو اختر منطقتك",
+    pick: "اختر منطقتك",
+    craving: "شو نفسك تاكل؟",
+    cravingPicked: (label: string) => `سنعرض ${label} بعد اختيار المنطقة`,
     none: "WhatsOrder Eats قادم إلى منطقتك قريباً.",
+    how: "كيف يعمل",
+    steps: [
+      ["اختر منطقتك", "شاهد كل المطاعم التي توصّل إليك."],
+      ["اطلب من المنيو", "نفس الأسعار التي تدفعها في المطعم."],
+      ["المطعم يوصّل", "التحديثات تصلك منهم مباشرة على واتساب."]
+    ],
+    ownerTitle: "عندك مطعم أو كافيه؟",
+    ownerLead: "انضم إلى WhatsOrder Eats بدون عمولة.",
+    ownerCta: "اعرف المزيد",
     language: "English"
   }
 } as const;
@@ -30,6 +64,7 @@ const copy = {
 export function EatsAreaPicker({ areas }: { areas: EatsArea[] }) {
   const [language, setLanguage] = useState<EatsLanguage>("en");
   const [state, setState] = useState<"idle" | "locating" | "failed">("idle");
+  const [cuisine, setCuisine] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -51,6 +86,8 @@ export function EatsAreaPicker({ areas }: { areas: EatsArea[] }) {
     }
   }
 
+  const areaHref = (slug: string) => `/eats/${slug}${cuisine ? `?cuisine=${cuisine}` : ""}`;
+
   // Nearest area centre, in the browser. Nothing is sent to the server.
   function locate() {
     if (!("geolocation" in navigator) || areas.length === 0) {
@@ -66,7 +103,7 @@ export function EatsAreaPicker({ areas }: { areas: EatsArea[] }) {
             haversineKm(latitude, longitude, a.centre_lat, a.centre_lng) -
             haversineKm(latitude, longitude, b.centre_lat, b.centre_lng)
         )[0];
-        window.location.assign(`/eats/${nearest.slug}`);
+        window.location.assign(areaHref(nearest.slug));
       },
       () => setState("failed"),
       { enableHighAccuracy: false, timeout: 10_000, maximumAge: 300_000 }
@@ -74,54 +111,126 @@ export function EatsAreaPicker({ areas }: { areas: EatsArea[] }) {
   }
 
   const t = copy[language];
+  const cuisineText = cuisine ? cuisineLabel(cuisine, language) : null;
 
   return (
     <div dir={language === "ar" ? "rtl" : "ltr"} lang={language} className="mx-auto w-full max-w-3xl px-4 pb-16">
       <header className="flex items-center justify-between gap-3 py-4">
-        <span className="text-sm font-semibold text-leaf">WhatsOrder Eats</span>
+        <span className="flex items-center gap-2 text-base font-bold text-ink">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-leaf text-white">
+            <Icon name="pin" className="h-4 w-4" />
+          </span>
+          WhatsOrder <span className="text-leaf">Eats</span>
+        </span>
         <button
           type="button"
           onClick={switchLanguage}
-          className="rounded-full border border-ink/15 px-3 py-1 text-sm font-medium text-ink"
+          className="rounded-full border border-ink/15 bg-white px-3 py-1.5 text-sm font-medium text-ink"
         >
           {t.language}
         </button>
       </header>
-      <h1 className="text-2xl font-bold leading-tight text-ink">{t.title}</h1>
-      <p className="mt-2 text-sm text-ink/70">{t.lead}</p>
+
+      <section className="overflow-hidden rounded-[2rem] bg-gradient-to-br from-leaf to-[#145c3d] p-5 pb-4 text-white sm:p-8 sm:pb-6">
+        <p aria-hidden="true" className="text-3xl tracking-widest">🍔🌯☕🍕</p>
+        <h1 className="mt-3 max-w-md text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">{t.title}</h1>
+        <p className="mt-2 max-w-md text-sm text-white/85">{t.lead}</p>
+
+        {areas.length > 0 ? (
+          <div className="mt-5 rounded-3xl bg-white p-2 text-ink shadow-soft">
+            <p className="px-3 pb-1 pt-2 text-sm font-semibold">{t.where}</p>
+            <button
+              type="button"
+              onClick={locate}
+              disabled={state === "locating"}
+              className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-start hover:bg-mint disabled:opacity-60"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-mint text-leaf">
+                <Icon name="locate" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">{state === "locating" ? t.locating : t.useLocation}</span>
+                <span className="block text-xs text-ink/60">{t.useLocationHint}</span>
+              </span>
+              <Icon name="chevron" className="h-5 w-5 text-leaf" />
+            </button>
+            {state === "failed" ? <p className="px-3 pb-2 text-xs text-ink/60">{t.failed}</p> : null}
+          </div>
+        ) : null}
+      </section>
+
+      <div className="mt-6">
+        <ValueBanners language={language} />
+      </div>
 
       {areas.length === 0 ? (
-        <p className="mt-8 text-sm text-ink/60">{t.none}</p>
+        <p className="mt-8 rounded-3xl bg-white p-6 text-center text-sm text-ink/60 shadow-soft">{t.none}</p>
       ) : (
         <>
-          <button
-            type="button"
-            onClick={locate}
-            disabled={state === "locating"}
-            className="mt-6 w-full rounded-full bg-leaf px-4 py-3 font-semibold text-white disabled:opacity-60 sm:w-auto"
-          >
-            {state === "locating" ? t.locating : t.useLocation}
-          </button>
-          {state === "failed" ? <p className="mt-2 text-xs text-ink/60">{t.failed}</p> : null}
+          <h2 className="mt-8 text-lg font-bold text-ink">{t.craving}</h2>
+          <div className="-mx-4 mt-3 flex gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
+            {EATS_CUISINE_TAGS.map((tag) => (
+              <CuisineCircle
+                key={tag}
+                tag={tag}
+                label={cuisineLabel(tag, language) ?? tag}
+                active={cuisine === tag}
+                onClick={() => setCuisine(cuisine === tag ? null : tag)}
+              />
+            ))}
+          </div>
+          {cuisineText ? <p className="mt-1 text-xs font-medium text-leaf">{t.cravingPicked(cuisineText)}</p> : null}
 
-          <h2 className="mt-8 text-sm font-semibold text-ink/70">{t.pick}</h2>
-          <ul className="mt-2 grid gap-2">
+          <h2 id="areas" className="mt-8 text-lg font-bold text-ink">{t.pick}</h2>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
             {areas.map((area) => (
               <li key={area.slug}>
                 <a
-                  href={`/eats/${area.slug}`}
-                  className="flex items-center justify-between rounded-2xl border border-ink/10 bg-white px-4 py-3 text-ink shadow-soft"
+                  href={areaHref(area.slug)}
+                  className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 text-ink shadow-soft transition hover:ring-2 hover:ring-leaf/30"
                 >
-                  <span className="font-medium">{areaName(area, language)}</span>
-                  <span className="text-sm text-ink/60">
-                    {language === "ar" && area.city_ar ? area.city_ar : area.city}
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-mint text-leaf">
+                    <Icon name="pin" />
                   </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{areaName(area, language)}</span>
+                    <span className="block text-xs text-ink/60">
+                      {language === "ar" && area.city_ar ? area.city_ar : area.city}
+                    </span>
+                  </span>
+                  <Icon name="chevron" className="h-5 w-5 text-ink/40" />
                 </a>
               </li>
             ))}
           </ul>
         </>
       )}
+
+      <h2 className="mt-10 text-lg font-bold text-ink">{t.how}</h2>
+      <ol className="mt-3 grid gap-2 sm:grid-cols-3">
+        {t.steps.map(([title, body], index) => (
+          <li key={title} className="rounded-2xl bg-white p-4 shadow-soft">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-leaf text-sm font-bold text-white">
+              {index + 1}
+            </span>
+            <p className="mt-3 font-semibold text-ink">{title}</p>
+            <p className="mt-1 text-sm text-ink/65">{body}</p>
+          </li>
+        ))}
+      </ol>
+
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- full load into the marketing page; next/link would add ~4 kB to this bundle. */}
+      <a href="/" className="mt-10 flex items-center gap-4 rounded-3xl bg-ink p-5 text-white">
+        <span aria-hidden="true" className="text-3xl">🧑‍🍳</span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold">{t.ownerTitle}</span>
+          <span className="block text-sm text-white/75">{t.ownerLead}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-saffron">
+          {t.ownerCta}
+          <Icon name="chevron" className="h-4 w-4" />
+        </span>
+      </a>
     </div>
   );
 }
