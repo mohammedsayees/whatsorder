@@ -39,7 +39,10 @@ import {
   reopeningMessage,
   weekDays
 } from "@/lib/opening-hours";
-import { customerTranslations, getTextDirection } from "@/lib/customer-i18n";
+import {
+  customerCoreTranslations as customerTranslations,
+  getTextDirection
+} from "@/lib/customer-i18n-core";
 import { cartLineKey } from "@/lib/cart-line";
 import { trackFunnel } from "@/lib/customer-funnel-client";
 import { prepRangeLabel } from "@/lib/prep-time";

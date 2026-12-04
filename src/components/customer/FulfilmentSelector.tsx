@@ -1,7 +1,10 @@
 "use client";
 
 import { Bike, CarFront, ShoppingBag, Utensils } from "lucide-react";
-import { customerTranslations, type CustomerLanguage } from "@/lib/customer-i18n";
+import {
+  customerCoreTranslations as customerTranslations,
+  type CustomerLanguage
+} from "@/lib/customer-i18n-core";
 import type { FulfilmentType } from "@/lib/types";
 
 const ICONS = {

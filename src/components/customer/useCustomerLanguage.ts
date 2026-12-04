@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import {
   customerLanguageStorageKey,
   type CustomerLanguage
-} from "@/lib/customer-i18n";
+} from "@/lib/customer-i18n-core";
 
 export function useCustomerLanguage() {
   const [language, setLanguageState] = useState<CustomerLanguage>("en");
