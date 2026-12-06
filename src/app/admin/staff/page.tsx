@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronRight } from "lucide-react";
 import { AddStaffForm } from "@/components/admin/StaffForms";
 import { formatRestaurantDate } from "@/lib/date-time";
 import {
@@ -54,9 +54,15 @@ export default async function AdminStaffPage({
       <p className="text-sm font-bold uppercase tracking-wide text-leaf">Team</p>
       <h1 className="text-3xl font-black">Staff</h1>
       <p className="mt-2 max-w-3xl text-stone-600">
-        Keep each person&apos;s joining date, documents and private staff link in one place. Duty roster, clock in/out,
+        Keep each person&apos;s joining date, documents, duty roster and private staff link in one place. Clock in/out,
         leave and payroll are coming next.
       </p>
+      <Link
+        className="focus-ring mt-4 inline-flex items-center gap-2 rounded-lg bg-stone-900 px-4 py-2 text-sm font-black text-white"
+        href="/admin/staff/roster"
+      >
+        <CalendarDays size={16} /> Duty roster
+      </Link>
 
       {alerts.length > 0 ? (
         <section

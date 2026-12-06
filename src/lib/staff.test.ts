@@ -185,6 +185,15 @@ describe("validateStaffProfile", () => {
     });
   });
 
+  it("accepts an optional usual day off", () => {
+    expect(validateStaffProfile({ ...baseProfile, weekly_day_off: "5" })).toMatchObject({
+      ok: true,
+      value: { weekly_day_off: 5 }
+    });
+    expect(validateStaffProfile(baseProfile)).toMatchObject({ ok: true, value: { weekly_day_off: null } });
+    expect(validateStaffProfile({ ...baseProfile, weekly_day_off: "8" })).toMatchObject({ ok: false });
+  });
+
   it("requires a last working day for staff who have left", () => {
     expect(validateStaffProfile({ ...baseProfile, status: "left" })).toMatchObject({ ok: false });
     expect(

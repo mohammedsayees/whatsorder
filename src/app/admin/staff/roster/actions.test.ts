@@ -1,0 +1,263 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { getSupabaseAdmin } from "@/lib/supabase";
+import { requireRestaurantRole } from "@/lib/super-admin-auth";
+import { sendRiderWhatsApp } from "@/lib/rider-whatsapp";
+import { getRosterEntries, getRosterStaff } from "@/lib/staff-roster-data";
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/lib/supabase", () => ({ getSupabaseAdmin: vi.fn() }));
+vi.mock("@/lib/super-admin-auth", () => ({ requireRestaurantRole: vi.fn() }));
+vi.mock("@/lib/rider-whatsapp", () => ({ sendRiderWhatsApp: vi.fn() }));
+vi.mock("@/lib/staff-roster-data", () => ({
+  ROSTER_ENTRY_COLUMNS: "*",
+  getRosterEntries: vi.fn(),
+  getRosterStaff: vi.fn()
+}));
+
+import {
+  addRosterShiftAction,
+  copyPreviousWeekAction,
+  fillDaysOffAction,
+  publishRosterWeekAction
+} from "./actions";
+import type { RosterEntry } from "@/lib/staff-roster";
+
+const restaurantId = "23000000-0000-0000-0000-000000000001";
+const ali = "63000000-0000-4000-8000-000000000001";
+const bina = "63000000-0000-4000-8000-000000000002";
+const templateId = "73000000-0000-4000-8000-000000000001";
+
+type Call = { table: string; op: string; args: unknown[]; filters: [string, unknown][] };
+
+function fakeAdmin(results: Record<string, { data?: unknown; error?: unknown }> = {}) {
+  const calls: Call[] = [];
+  const from = vi.fn((table: string) => {
+    const call: Call = { table, op: "select", args: [], filters: [] };
+    calls.push(call);
+    const result = () => results[`${table}.${call.op}`] ?? { data: null, error: null };
+    const builder: Record<string, unknown> = {};
+    for (const op of ["insert", "update", "upsert", "delete"]) {
+      builder[op] = (...args: unknown[]) => {
+        call.op = op;
+        call.args = args;
+        return builder;
+      };
+    }
+    for (const passthrough of ["select", "order", "limit", "lte", "gte", "in", "or"]) {
+      builder[passthrough] = () => builder;
+    }
+    builder.eq = (column: string, value: unknown) => {
+      call.filters.push([column, value]);
+      return builder;
+    };
+    builder.maybeSingle = () => Promise.resolve(result());
+    builder.single = () => Promise.resolve(result());
+    builder.then = (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
+      Promise.resolve(result()).then(resolve, reject);
+    return builder;
+  });
+  return { admin: { from }, calls };
+}
+
+const entry = (overrides: Partial<RosterEntry>): RosterEntry => ({
+  id: "e1",
+  staff_id: ali,
+  work_date: "2026-12-07",
+  entry_kind: "shift",
+  start_time: "07:00:00",
+  end_time: "15:00:00",
+  break_minutes: 0,
+  template_id: null,
+  note: null,
+  ...overrides
+});
+
+const member = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  full_name: name,
+  job_title: null,
+  phone: id === ali ? "971501111111" : "971502222222",
+  status: "active",
+  joining_date: "2025-01-01",
+  leaving_date: null,
+  weekly_day_off: null,
+  ...extra
+});
+
+function form(values: Record<string, string>) {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(values)) data.set(key, value);
+  return data;
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(requireRestaurantRole).mockResolvedValue({
+    restaurantId,
+    userId: "user-1",
+    role: "manager",
+    restaurant: { id: restaurantId, name: "Chai Xpress", phone_country_code: "971" }
+  } as never);
+});
+
+describe("addRosterShiftAction", () => {
+  const aliRow = { data: member(ali, "Ali Khan") };
+
+  it("adds a template shift for the session's restaurant and flags the published week", async () => {
+    const { admin, calls } = fakeAdmin({
+      "staff_shift_templates.select": {
+        data: { id: templateId, name: "Morning", start_time: "07:00:00", end_time: "15:00:00", break_minutes: 30 }
+      },
+      "staff_members.select": aliRow,
+      "staff_roster_entries.select": { data: [entry({ start_time: "17:00:00", end_time: "22:00:00" })] }
+    });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+
+    const result = await addRosterShiftAction(
+      {},
+      form({ staff_id: ali, work_date: "2026-12-09", template_id: templateId, restaurant_id: "other" })
+    );
+
+    expect(result.success).toBe("Shift added.");
+    const insert = calls.find((call) => call.table === "staff_roster_entries" && call.op === "insert");
+    expect(insert?.args[0]).toMatchObject({
+      restaurant_id: restaurantId,
+      staff_id: ali,
+      work_date: "2026-12-09",
+      entry_kind: "shift",
+      start_time: "07:00",
+      end_time: "15:00",
+      break_minutes: 30,
+      template_id: templateId
+    });
+    const flagged = calls.find((call) => call.table === "staff_roster_weeks" && call.op === "update");
+    expect(flagged?.args[0]).toEqual({ changed_since_publish: true });
+    expect(flagged?.filters).toEqual([
+      ["restaurant_id", restaurantId],
+      ["week_start", "2026-12-07"]
+    ]);
+  });
+
+  it("rejects overlapping shifts, days off and dates outside employment", async () => {
+    const custom = { staff_id: ali, work_date: "2026-12-09", template_id: "custom", start_time: "10:00", end_time: "18:00" };
+
+    vi.mocked(getSupabaseAdmin).mockReturnValue(
+      fakeAdmin({ "staff_members.select": aliRow, "staff_roster_entries.select": { data: [entry({})] } }).admin as never
+    );
+    expect((await addRosterShiftAction({}, form(custom))).error).toContain("overlaps");
+
+    vi.mocked(getSupabaseAdmin).mockReturnValue(
+      fakeAdmin({
+        "staff_members.select": aliRow,
+        "staff_roster_entries.select": {
+          data: [entry({ entry_kind: "day_off", start_time: null, end_time: null })]
+        }
+      }).admin as never
+    );
+    expect((await addRosterShiftAction({}, form(custom))).error).toContain("day off");
+
+    const { admin, calls } = fakeAdmin({
+      "staff_members.select": { data: member(ali, "Ali Khan", { joining_date: "2026-12-10" }) }
+    });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    expect((await addRosterShiftAction({}, form(custom))).error).toContain("not employed");
+    expect(calls.some((call) => call.op === "insert")).toBe(false);
+  });
+});
+
+describe("copyPreviousWeekAction", () => {
+  it("copies last week only for people with nothing scheduled, a week later", async () => {
+    const { admin, calls } = fakeAdmin();
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(getRosterStaff).mockResolvedValue([member(ali, "Ali"), member(bina, "Bina")] as never);
+    vi.mocked(getRosterEntries)
+      .mockResolvedValueOnce([
+        entry({ staff_id: ali, work_date: "2026-11-30" }),
+        entry({ staff_id: bina, work_date: "2026-12-01" })
+      ])
+      .mockResolvedValueOnce([entry({ staff_id: bina, work_date: "2026-12-08" })]);
+
+    const result = await copyPreviousWeekAction({}, form({ week_start: "2026-12-07" }));
+
+    expect(result.success).toContain("1 person");
+    const insert = calls.find((call) => call.op === "insert");
+    expect(insert?.args[0]).toEqual([
+      expect.objectContaining({ restaurant_id: restaurantId, staff_id: ali, work_date: "2026-12-07" })
+    ]);
+  });
+
+  it("refuses a date that isn't a Monday", async () => {
+    vi.mocked(getSupabaseAdmin).mockReturnValue(fakeAdmin().admin as never);
+    expect((await copyPreviousWeekAction({}, form({ week_start: "2026-12-08" }))).error).toBeDefined();
+  });
+});
+
+describe("fillDaysOffAction", () => {
+  it("adds usual days off on empty days only", async () => {
+    const { admin, calls } = fakeAdmin();
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(getRosterStaff).mockResolvedValue([
+      member(ali, "Ali", { weekly_day_off: 5 }),
+      member(bina, "Bina", { weekly_day_off: 2 })
+    ] as never);
+    vi.mocked(getRosterEntries).mockResolvedValue([entry({ staff_id: bina, work_date: "2026-12-08" })]);
+
+    const result = await fillDaysOffAction({}, form({ week_start: "2026-12-07" }));
+
+    expect(result.success).toBe("Added 1 day off.");
+    expect(calls.find((call) => call.op === "insert")?.args[0]).toEqual([
+      expect.objectContaining({ staff_id: ali, work_date: "2026-12-11", entry_kind: "day_off" })
+    ]);
+  });
+});
+
+describe("publishRosterWeekAction", () => {
+  it("publishes, sends each scheduled person their week and falls back to manual links", async () => {
+    const { admin, calls } = fakeAdmin();
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(getRosterStaff).mockResolvedValue([
+      member(ali, "Ali Khan"),
+      member(bina, "Bina Roy"),
+      member("63000000-0000-4000-8000-000000000003", "Chen Li")
+    ] as never);
+    vi.mocked(getRosterEntries).mockResolvedValue([
+      entry({ staff_id: ali }),
+      entry({ staff_id: bina, work_date: "2026-12-08" })
+    ]);
+    vi.mocked(sendRiderWhatsApp)
+      .mockResolvedValueOnce({ delivered: true, reason: "accepted", messageId: "m1" })
+      .mockResolvedValueOnce({ delivered: false, reason: "no_open_service_window", messageId: null });
+
+    const result = await publishRosterWeekAction({}, form({ week_start: "2026-12-07" }));
+
+    const upsert = calls.find((call) => call.table === "staff_roster_weeks" && call.op === "upsert");
+    expect(upsert?.args[0]).toMatchObject({
+      restaurant_id: restaurantId,
+      week_start: "2026-12-07",
+      changed_since_publish: false
+    });
+    expect(sendRiderWhatsApp).toHaveBeenCalledTimes(2);
+    const first = vi.mocked(sendRiderWhatsApp).mock.calls[0][0];
+    expect(first.message).toContain("Hi Ali, your duty roster at Chai Xpress for 7–13 Dec:");
+    expect(first.message).toContain("Mon 7 Dec: 7am–3pm");
+    expect(result.success).toContain("Sent on WhatsApp to 1 person");
+    expect(result.manual).toEqual([
+      { name: "Bina Roy", whatsAppUrl: expect.stringContaining("phone=971502222222") }
+    ]);
+  });
+
+  it("refuses to publish an empty week", async () => {
+    const { admin, calls } = fakeAdmin();
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(getRosterStaff).mockResolvedValue([member(ali, "Ali")] as never);
+    vi.mocked(getRosterEntries).mockResolvedValue([]);
+
+    const result = await publishRosterWeekAction({}, form({ week_start: "2026-12-07" }));
+
+    expect(result.error).toContain("Add some shifts");
+    expect(calls.some((call) => call.op === "upsert")).toBe(false);
+    expect(sendRiderWhatsApp).not.toHaveBeenCalled();
+  });
+});

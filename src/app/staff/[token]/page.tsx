@@ -12,6 +12,8 @@ import {
   serviceLengthLabel
 } from "@/lib/staff";
 import { STAFF_DEVICE_COOKIE, getStaffPortalView } from "@/lib/staff-portal-data";
+import { addDays, dayLines, mondayOf, weekRangeLabel } from "@/lib/staff-roster";
+import { getPublishedRosterForStaff } from "@/lib/staff-roster-data";
 
 // Private page a staff member opens from the WhatsApp link (no login).
 export const dynamic = "force-dynamic";
@@ -22,7 +24,6 @@ export const metadata: Metadata = {
 };
 
 const upcoming = [
-  { icon: CalendarDays, label: "My duty roster" },
   { icon: Clock, label: "Clock in and out" },
   { icon: Plane, label: "Leave requests and balance" },
   { icon: ReceiptText, label: "Payslips" }
@@ -65,6 +66,13 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
   }
 
   const today = getRestaurantDateKey(new Date(), restaurant);
+  const thisWeek = mondayOf(today);
+  let roster: Awaited<ReturnType<typeof getPublishedRosterForStaff>> = [];
+  try {
+    roster = await getPublishedRosterForStaff(restaurant.id, staff.id, [thisWeek, addDays(thisWeek, 7)]);
+  } catch {
+    roster = [];
+  }
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col px-5 py-8">
@@ -85,6 +93,34 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
             <dd className="font-black">{serviceLengthLabel(staff.joining_date, today)}</dd>
           </div>
         </dl>
+      </section>
+
+      <section className="mt-4 rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
+        <h2 className="flex items-center gap-2 font-black">
+          <CalendarDays size={18} /> My duty roster
+        </h2>
+        {roster.length === 0 ? (
+          <p className="mt-2 text-sm text-stone-600">Your roster will appear here once your manager publishes it.</p>
+        ) : (
+          roster.map((week) => (
+            <div className="mt-3" key={week.weekStart}>
+              <p className="text-xs font-black uppercase text-stone-500">
+                {week.weekStart === thisWeek ? "This week" : "Next week"} · {weekRangeLabel(week.weekStart)}
+              </p>
+              <ul className="mt-1 divide-y divide-stone-100 text-sm">
+                {dayLines(week.weekStart, week.entries).map((line) => (
+                  <li
+                    className={`flex justify-between gap-3 py-1.5 ${line.date === today ? "font-black text-leaf" : ""}`}
+                    key={line.date}
+                  >
+                    <span className="shrink-0 font-bold">{line.label}</span>
+                    <span className={`text-right ${line.text === "Not scheduled" ? "text-stone-400" : ""}`}>{line.text}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        )}
       </section>
 
       <section className="mt-4 rounded-lg border border-stone-200 bg-white p-4 shadow-sm">

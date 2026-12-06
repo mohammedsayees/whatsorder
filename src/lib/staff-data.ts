@@ -16,7 +16,7 @@ import type { RestaurantLocalization } from "@/lib/types";
 // the session's role; every query is scoped by the session's restaurant_id.
 
 const STAFF_COLUMNS =
-  "id,restaurant_id,full_name,phone,job_title,employment_type,joining_date,probation_end_date,status,leaving_date,notes,user_id,rider_id,created_at";
+  "id,restaurant_id,full_name,phone,job_title,employment_type,joining_date,probation_end_date,status,leaving_date,notes,weekly_day_off,user_id,rider_id,created_at";
 const DOCUMENT_COLUMNS =
   "id,restaurant_id,staff_id,document_type,document_label,document_number,issued_on,expires_on,note";
 const COMPENSATION_COLUMNS =

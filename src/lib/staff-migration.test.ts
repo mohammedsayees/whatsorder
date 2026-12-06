@@ -52,3 +52,24 @@ describe("staff management migration", () => {
     expect(grantSelect.slice(0, grantSelect.indexOf(";"))).not.toContain("staff_portal_links");
   });
 });
+
+describe("staff roster migration", () => {
+  const roster = readFileSync(
+    join(process.cwd(), "supabase/migrations/20261226090000_staff_roster.sql"),
+    "utf8"
+  ).toLowerCase();
+
+  it("keeps roster tables tenant-scoped with service-role-only writes", () => {
+    expect(roster).toContain("references public.staff_members(id, restaurant_id)");
+    expect(roster).toContain("references public.staff_shift_templates(id, restaurant_id)");
+    expect(roster).not.toMatch(/for\s+(insert|update|delete|all)\s+to\s+(authenticated|anon)/);
+    expect(roster).not.toMatch(/grant\s+(all|insert|update|delete)[^;]*to\s+(authenticated|anon)/);
+    expect(roster.match(/array\['restaurant_admin', 'owner', 'manager'\]/g)).toHaveLength(3);
+    expect(roster).toContain("raise exception 'roster tables must not have write policies");
+  });
+
+  it("allows one day off per person per date and only Monday week starts", () => {
+    expect(roster).toContain("where entry_kind = 'day_off'");
+    expect(roster).toContain("check (extract(isodow from week_start) = 1)");
+  });
+});

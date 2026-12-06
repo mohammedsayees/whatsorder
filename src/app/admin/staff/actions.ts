@@ -60,7 +60,8 @@ function profileFields(formData: FormData, phoneCountryCode: string | undefined)
     probation_end_date: field(formData, "probation_end_date", 20),
     status: field(formData, "status", 20),
     leaving_date: field(formData, "leaving_date", 20),
-    notes: field(formData, "notes", 1200)
+    notes: field(formData, "notes", 1200),
+    weekly_day_off: field(formData, "weekly_day_off", 2)
   };
 }
 

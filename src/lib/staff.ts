@@ -77,6 +77,8 @@ export type StaffMember = {
   status: StaffStatus;
   leaving_date: string | null;
   notes: string | null;
+  /** Usual day off, ISO weekday (1 = Monday … 7 = Sunday). */
+  weekly_day_off: number | null;
   user_id: string | null;
   rider_id: string | null;
   created_at: string;
@@ -267,6 +269,7 @@ export type StaffProfileInput = {
   status: StaffStatus;
   leaving_date: string | null;
   notes: string | null;
+  weekly_day_off: number | null;
 };
 
 /**
@@ -274,7 +277,7 @@ export type StaffProfileInput = {
  * with country code.
  */
 export function validateStaffProfile(
-  raw: Record<keyof StaffProfileInput, string>
+  raw: Omit<Record<keyof StaffProfileInput, string>, "weekly_day_off"> & { weekly_day_off?: string }
 ): { ok: true; value: StaffProfileInput } | { ok: false; error: string } {
   const fullName = raw.full_name.trim();
   if (!fullName) return { ok: false, error: "Enter the staff member's name." };
@@ -309,6 +312,12 @@ export function validateStaffProfile(
     return { ok: false, error: "Enter the last working day for staff who have left." };
   }
 
+  const dayOffRaw = (raw.weekly_day_off ?? "").trim();
+  const dayOff = dayOffRaw ? Number(dayOffRaw) : null;
+  if (dayOff !== null && !(Number.isInteger(dayOff) && dayOff >= 1 && dayOff <= 7)) {
+    return { ok: false, error: "Choose a valid day off." };
+  }
+
   const jobTitle = raw.job_title.trim().slice(0, 80);
   const notes = raw.notes.trim().slice(0, 1000);
   return {
@@ -322,7 +331,8 @@ export function validateStaffProfile(
       probation_end_date: probation,
       status,
       leaving_date: leaving,
-      notes: notes || null
+      notes: notes || null,
+      weekly_day_off: dayOff
     }
   };
 }

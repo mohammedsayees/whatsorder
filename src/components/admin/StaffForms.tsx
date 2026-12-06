@@ -23,6 +23,7 @@ import {
   type StaffCompensation,
   type StaffMember
 } from "@/lib/staff";
+import { WEEKDAY_NAMES } from "@/lib/staff-roster";
 
 const initialState: StaffFormState = {};
 const initialLinkState: StaffLinkState = {};
@@ -112,6 +113,16 @@ function ProfileFields({ member }: { member?: StaffMember }) {
       </Field>
       <Field label="Joining date">
         <input className={staffInputClass} defaultValue={member?.joining_date} name="joining_date" required type="date" />
+      </Field>
+      <Field label="Usual day off" hint="Used to fill days off on the roster.">
+        <select className={staffInputClass} defaultValue={member?.weekly_day_off ?? ""} name="weekly_day_off">
+          <option value="">None / varies</option>
+          {WEEKDAY_NAMES.map((name, index) => (
+            <option key={name} value={index + 1}>
+              {name}
+            </option>
+          ))}
+        </select>
       </Field>
       <Field label="Probation ends (optional)">
         <input
