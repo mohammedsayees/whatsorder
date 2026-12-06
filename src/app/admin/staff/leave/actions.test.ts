@@ -205,6 +205,11 @@ describe("recordLeaveAction", () => {
 });
 
 describe("addLeaveAdjustmentAction", () => {
+  it("is for owners only", async () => {
+    await addLeaveAdjustmentAction({}, form({ staff_id: staffId, days: "14", reason: "2027" })).catch(() => undefined);
+    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner"]);
+  });
+
   it("needs a reason and half-day steps", async () => {
     const { admin, calls } = fakeAdmin({ "staff_members.select": { data: member } });
     vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
@@ -212,7 +217,7 @@ describe("addLeaveAdjustmentAction", () => {
     expect((await addLeaveAdjustmentAction({}, form({ staff_id: staffId, days: "1.3", reason: "x" }))).error).toBeTruthy();
     expect((await addLeaveAdjustmentAction({}, form({ staff_id: staffId, days: "5", reason: "" }))).error).toBeTruthy();
     expect(await addLeaveAdjustmentAction({}, form({ staff_id: staffId, days: "-2", reason: "Correction" }))).toEqual({
-      success: "Removed 2 days for Ali Khan."
+      success: "Took back 2 days of annual leave from Ali Khan."
     });
     expect(calls.find((call) => call.op === "insert")?.args[0]).toMatchObject({ restaurant_id: restaurantId, days: -2 });
   });

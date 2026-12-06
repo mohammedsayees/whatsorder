@@ -72,7 +72,6 @@ export default async function AdminStaffMemberPage({
   const money = (value: number) => formatCurrency(value, restaurant);
   const currency = restaurant.currency_code ?? "AED";
   const leaveBalance = annualBalance({
-    joiningDate: member.joining_date,
     today,
     requests: leaveRequests,
     adjustments: leaveAdjustments
@@ -161,7 +160,7 @@ export default async function AdminStaffMemberPage({
         </div>
         <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
           <div>
-            <dt className="text-xs font-bold uppercase text-stone-500">Annual left</dt>
+            <dt className="text-xs font-bold uppercase text-stone-500">Annual left (of {leaveBalance.given} given)</dt>
             <dd className={`font-black ${leaveBalance.balance < 0 ? "text-rose-700" : ""}`}>{formatDays(leaveBalance.balance)}</dd>
           </div>
           <div>

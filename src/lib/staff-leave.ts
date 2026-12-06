@@ -2,14 +2,12 @@
 // dashboard and tests. Dates are local restaurant dates (YYYY-MM-DD),
 // inclusive.
 //
-// Balances are ESTIMATES based on a common reading of the UAE labour law
-// (Federal Decree-Law 33/2021): no annual leave before 6 months of service,
-// then 2 days per completed month up to a year, then 30 days a year. Carry-
-// forward limits and part-time pro-rating are not applied; owners correct the
-// balance with adjustments. Sick leave bands: 15 days full pay, 30 half pay,
-// 45 unpaid per year.
+// Annual leave is not earned automatically: each person's annual leave is the
+// days the owner gives them (staff_leave_adjustments, owner-only), minus the
+// approved annual leave they take. Sick leave bands (for reference): 15 days
+// full pay, 30 half pay, 45 unpaid per year.
 
-import { daysUntil, parseDateKey, serviceLength } from "@/lib/staff";
+import { daysUntil, parseDateKey } from "@/lib/staff";
 
 export const LEAVE_TYPES = [
   "annual",
@@ -73,20 +71,9 @@ export function calendarDays(start: string, end: string): number {
   return daysUntil(end, start) + 1;
 }
 
-/** Leave days estimated as earned from joining until `today`. */
-export function annualLeaveAccrued(joiningDate: string, today: string): number {
-  if (daysUntil(joiningDate, today) > 0) return 0;
-  const { years, months } = serviceLength(joiningDate, today);
-  const total = years * 12 + months;
-  if (total < 6) return 0;
-  if (total < 12) return total * 2;
-  // First year: 24 days (2 per month); after that 30 a year, earned monthly.
-  return Math.floor((24 + (total - 12) * 2.5) * 10) / 10;
-}
-
 export type AnnualBalance = {
-  accrued: number;
-  adjustments: number;
+  /** Days the owner has given (net of any removed). */
+  given: number;
   /** Approved annual leave that has started. */
   taken: number;
   /** Approved annual leave still in the future. */
@@ -97,7 +84,6 @@ export type AnnualBalance = {
 };
 
 export function annualBalance(input: {
-  joiningDate: string;
   today: string;
   requests: ReadonlyArray<Pick<LeaveRequest, "leave_type" | "status" | "start_date" | "days">>;
   adjustments: ReadonlyArray<Pick<LeaveAdjustment, "days">>;
@@ -114,15 +100,13 @@ export function annualBalance(input: {
   const pending = annual
     .filter((request) => request.status === "pending")
     .reduce((sum, request) => sum + Number(request.days), 0);
-  const adjustments = input.adjustments.reduce((sum, adjustment) => sum + Number(adjustment.days), 0);
-  const accrued = annualLeaveAccrued(input.joiningDate, input.today);
+  const given = input.adjustments.reduce((sum, adjustment) => sum + Number(adjustment.days), 0);
   return {
-    accrued: round(accrued),
-    adjustments: round(adjustments),
+    given: round(given),
     taken: round(taken),
     booked: round(booked),
     pending: round(pending),
-    balance: round(accrued + adjustments - taken - booked)
+    balance: round(given - taken - booked)
   };
 }
 

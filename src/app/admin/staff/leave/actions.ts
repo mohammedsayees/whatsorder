@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { sendRiderWhatsApp } from "@/lib/rider-whatsapp";
-import { STAFF_MANAGEMENT_ROLES } from "@/lib/staff";
+import { STAFF_MANAGEMENT_ROLES, STAFF_SALARY_ROLES } from "@/lib/staff";
 import { staffToday } from "@/lib/staff-data";
 import { LEAVE_COLUMNS, hasOverlappingLeave } from "@/lib/staff-leave-data";
 import {
@@ -264,17 +264,17 @@ export async function cancelApprovedLeaveAction(formData: FormData) {
   revalidateLeave(request.staff_id);
 }
 
-/** Add or remove annual leave days from a balance, with a reason. */
+/** Owner only: give (or take back) annual leave days for one staff member, with a reason. */
 export async function addLeaveAdjustmentAction(_previous: LeaveFormState, formData: FormData): Promise<LeaveFormState> {
-  const session = await managers();
+  const session = await requireRestaurantRole([...STAFF_SALARY_ROLES]);
   const staffId = field(formData, "staff_id", 80);
   if (!UUID_PATTERN.test(staffId)) return { error: "Choose a staff member." };
   const days = Number(field(formData, "days", 8));
   if (!Number.isFinite(days) || days === 0 || Math.abs(days) > 366 || Math.round(days * 2) !== days * 2) {
-    return { error: "Enter the days to add (e.g. 5) or remove (e.g. -2), in half days." };
+    return { error: "Enter the days to give (e.g. 14) or take back (e.g. -2), in half days." };
   }
   const reason = field(formData, "reason", 300);
-  if (!reason) return { error: "Add a reason, e.g. “Opening balance” or “Carried over from 2026”." };
+  if (!reason) return { error: "Add a reason, e.g. “2027 annual leave”." };
   const member = await loadMember(session.restaurantId, staffId);
   if (!member) return { error: "Staff member not found." };
 
@@ -288,5 +288,7 @@ export async function addLeaveAdjustmentAction(_previous: LeaveFormState, formDa
   });
   if (error) return { error: "The adjustment could not be saved. Please try again." };
   revalidateLeave(staffId);
-  return { success: `${days > 0 ? "Added" : "Removed"} ${formatDays(Math.abs(days))} for ${member.full_name}.` };
+  return {
+    success: `${days > 0 ? "Gave" : "Took back"} ${formatDays(Math.abs(days))} of annual leave ${days > 0 ? "to" : "from"} ${member.full_name}.`
+  };
 }

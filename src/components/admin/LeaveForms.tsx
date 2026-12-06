@@ -140,19 +140,19 @@ export function RecordLeaveForm({ staff, today }: { staff: StaffOption[]; today:
   );
 }
 
-/** Add or remove annual leave days (opening balance, carry-forward, corrections). */
+/** Owner only: give or take back annual leave days for one person. */
 export function LeaveAdjustmentForm({ staff }: { staff: StaffOption[] }) {
   const [state, formAction, pending] = useActionState(addLeaveAdjustmentAction, initialState);
   return (
     <form action={formAction} className="grid gap-3 sm:grid-cols-[1fr_7rem_1fr_auto] sm:items-end">
       <StaffSelect staff={staff} />
       <label className="text-xs font-bold text-stone-600">
-        Days (+ / −)
-        <input className={inputClass} name="days" placeholder="e.g. 12" required step={0.5} type="number" />
+        Days (− to take back)
+        <input className={inputClass} name="days" placeholder="e.g. 14" required step={0.5} type="number" />
       </label>
       <label className="text-xs font-bold text-stone-600">
         Reason
-        <input className={inputClass} maxLength={300} name="reason" placeholder="Opening balance" required />
+        <input className={inputClass} maxLength={300} name="reason" placeholder="2027 annual leave" required />
       </label>
       <button className={`${buttonClass} border border-stone-200 bg-white`} disabled={pending} type="submit">
         {pending ? <Loader2 className="animate-spin" size={14} /> : null} Save

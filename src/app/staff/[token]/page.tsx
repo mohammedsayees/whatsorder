@@ -94,7 +94,6 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
   const linesFor = (week: (typeof roster)[number]) => dayLines(week.weekStart, week.entries, leaveDates);
   const todayLine = roster.flatMap(linesFor).find((line) => line.date === today);
   const balance = annualBalance({
-    joiningDate: staff.joining_date,
     today,
     requests: leaveRequests,
     adjustments: leaveAdjustments
@@ -163,11 +162,14 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
         <h2 className="flex items-center gap-2 font-black">
           <Plane size={18} /> My leave
         </h2>
-        <p className="mt-2 text-sm">
-          Annual leave left: <span className="font-black">{formatDays(balance.balance)}</span>
-          {balance.booked ? <span className="text-stone-600"> ({formatDays(balance.booked)} booked)</span> : null}
-        </p>
-        <p className="text-xs text-stone-500">An estimate. Ask your manager if it looks wrong.</p>
+        {balance.given || balance.taken || balance.booked ? (
+          <p className="mt-2 text-sm">
+            Annual leave left: <span className="font-black">{formatDays(balance.balance)}</span>
+            {balance.booked ? <span className="text-stone-600"> ({formatDays(balance.booked)} booked)</span> : null}
+          </p>
+        ) : (
+          <p className="mt-2 text-sm text-stone-600">No annual leave days set yet. You can still ask for leave.</p>
+        )}
         {myLeave.length > 0 ? (
           <ul className="mt-3 divide-y divide-stone-100 text-sm">
             {myLeave.map((request) => (

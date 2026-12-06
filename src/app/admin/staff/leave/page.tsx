@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { cancelApprovedLeaveAction } from "@/app/admin/staff/leave/actions";
 import { LeaveAdjustmentForm, LeaveDecisionForm, RecordLeaveForm } from "@/components/admin/LeaveForms";
-import { STAFF_MANAGEMENT_ROLES } from "@/lib/staff";
+import { STAFF_MANAGEMENT_ROLES, canViewStaffSalaries } from "@/lib/staff";
 import { getStaffDirectory, staffToday } from "@/lib/staff-data";
 import {
   LEAVE_STATUS_LABELS,
@@ -41,6 +41,7 @@ export default async function StaffLeavePage() {
   ]);
   const names = new Map(staff.map((member) => [member.id, member.full_name]));
   const current = staff.filter((member) => member.status !== "left");
+  const canGiveLeave = canViewStaffSalaries(session.role);
 
   const pending = requests
     .filter((request) => request.status === "pending")
@@ -119,8 +120,7 @@ export default async function StaffLeavePage() {
           <thead className="text-xs uppercase tracking-wide text-stone-500">
             <tr>
               <th className="py-2 pr-3">Staff</th>
-              <th className="py-2 pr-3">Annual earned</th>
-              <th className="py-2 pr-3">Adjusted</th>
+              <th className="py-2 pr-3">Annual given</th>
               <th className="py-2 pr-3">Taken</th>
               <th className="py-2 pr-3">Booked</th>
               <th className="py-2 pr-3">Annual left</th>
@@ -131,7 +131,6 @@ export default async function StaffLeavePage() {
             {current.map((member) => {
               const own = requests.filter((request) => request.staff_id === member.id);
               const balance = annualBalance({
-                joiningDate: member.joining_date,
                 today,
                 requests: own,
                 adjustments: adjustments.filter((adjustment) => adjustment.staff_id === member.id)
@@ -145,8 +144,7 @@ export default async function StaffLeavePage() {
                       {member.full_name}
                     </Link>
                   </td>
-                  <td className="py-2 pr-3">{balance.accrued}</td>
-                  <td className="py-2 pr-3">{balance.adjustments > 0 ? `+${balance.adjustments}` : balance.adjustments}</td>
+                  <td className="py-2 pr-3">{balance.given || <span className="text-stone-400">None</span>}</td>
                   <td className="py-2 pr-3">{balance.taken}</td>
                   <td className="py-2 pr-3">
                     {balance.booked}
@@ -169,16 +167,20 @@ export default async function StaffLeavePage() {
           </tbody>
         </table>
         <p className="mt-3 text-xs text-stone-500">
-          Estimates based on a common reading of UAE labour law: no annual leave in the first 6 months, then 2 days a
-          month in the first year and 30 days a year after that. Sick leave: 15 days full pay, 30 half pay, then 45
-          unpaid a year. Carry-forward and part-time rules aren&apos;t applied — check with your PRO and use adjustments
-          to set the right balance.
+          Annual leave isn&apos;t added automatically. Each person has only the days the owner gives them. Sick leave
+          for reference: 15 days full pay, 30 half pay, then 45 unpaid a year.
         </p>
-        <div className="mt-4 border-t border-stone-100 pt-4">
-          <h3 className="text-sm font-black">Adjust a balance</h3>
-          <p className="mb-2 text-xs text-stone-500">Use this for opening balances when you start, carry-forward or corrections.</p>
-          <LeaveAdjustmentForm staff={current} />
-        </div>
+        {canGiveLeave ? (
+          <div className="mt-4 border-t border-stone-100 pt-4">
+            <h3 className="text-sm font-black">Give annual leave</h3>
+            <p className="mb-2 text-xs text-stone-500">
+              Set days for each person separately. Enter a negative number to take days back.
+            </p>
+            <LeaveAdjustmentForm staff={current} />
+          </div>
+        ) : (
+          <p className="mt-3 text-xs font-bold text-stone-500">Only the owner can give annual leave days.</p>
+        )}
       </section>
 
       <section aria-label="Record leave" className={card}>

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   annualBalance,
-  annualLeaveAccrued,
   approvedLeaveByDate,
   calendarDays,
   dateRangesOverlap,
@@ -36,19 +35,9 @@ const context: Parameters<typeof validateLeaveRequest>[1] = {
   byStaff: true
 };
 
-describe("annual leave accrual", () => {
-  it("follows the 6-month / first-year / 30-a-year pattern", () => {
-    expect(annualLeaveAccrued("2026-07-01", "2026-12-06")).toBe(0);
-    expect(annualLeaveAccrued("2026-06-01", "2026-12-06")).toBe(12);
-    expect(annualLeaveAccrued("2026-01-01", "2026-12-06")).toBe(22);
-    expect(annualLeaveAccrued("2025-12-06", "2026-12-06")).toBe(24);
-    expect(annualLeaveAccrued("2024-12-06", "2026-12-06")).toBe(54);
-    expect(annualLeaveAccrued("2027-01-01", "2026-12-06")).toBe(0);
-  });
-
-  it("computes a balance from accrual, adjustments, taken and booked leave", () => {
+describe("annual leave balance", () => {
+  it("is only the days the owner gave, minus taken and booked leave", () => {
     const balance = annualBalance({
-      joiningDate: "2024-12-06",
       today: "2026-12-06",
       requests: [
         request({ start_date: "2026-03-01", days: 10 }),
@@ -57,9 +46,13 @@ describe("annual leave accrual", () => {
         request({ status: "rejected", days: 9 }),
         request({ leave_type: "sick", days: 4 })
       ],
-      adjustments: [{ days: 6 }, { days: -1.5 }]
+      adjustments: [{ days: 30 }, { days: -1.5 }]
     });
-    expect(balance).toEqual({ accrued: 54, adjustments: 4.5, taken: 10, booked: 5, pending: 2, balance: 43.5 });
+    expect(balance).toEqual({ given: 28.5, taken: 10, booked: 5, pending: 2, balance: 13.5 });
+  });
+
+  it("is zero when the owner hasn't given any days", () => {
+    expect(annualBalance({ today: "2026-12-06", requests: [], adjustments: [] }).balance).toBe(0);
   });
 });
 
