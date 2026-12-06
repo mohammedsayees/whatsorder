@@ -179,3 +179,18 @@ describe("dayAttendance", () => {
     expect(summary).toMatchObject({ daysWorked: 2, absences: 1, lateDays: 1, lateMinutes: 30, flaggedPunches: 2 });
   });
 });
+
+describe("leave in attendance", () => {
+  it("shows approved leave instead of absent, and counts leave days", () => {
+    const day = dayAttendance({
+      date: "2026-12-07",
+      utcOffset: DUBAI,
+      nowIso: "2026-12-07T14:00:00.000Z",
+      entries: [morning],
+      sessions: [],
+      leaveType: "sick"
+    });
+    expect(day.status).toBe("on_leave");
+    expect(summarizeDays([day])).toMatchObject({ absences: 0, leaveDays: 1 });
+  });
+});

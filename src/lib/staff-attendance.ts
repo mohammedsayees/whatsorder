@@ -6,6 +6,7 @@
 // fixed UTC offsets, so converting with the profile's utcOffset is exact.
 
 import { haversineKm } from "@/lib/geo";
+import type { LeaveType } from "@/lib/staff-leave";
 import { parseClock, shiftSpan, type RosterEntry } from "@/lib/staff-roster";
 
 export const DEFAULT_ATTENDANCE_RADIUS_M = 100;
@@ -140,7 +141,15 @@ export function sessionMinutes(session: Pick<AttendanceSession, "clock_in_at" | 
   return Math.max(0, minutesBetween(session.clock_in_at, nowIso));
 }
 
-export type DayStatus = "day_off" | "upcoming" | "absent" | "working" | "present" | "not_rostered" | "none";
+export type DayStatus =
+  | "day_off"
+  | "on_leave"
+  | "upcoming"
+  | "absent"
+  | "working"
+  | "present"
+  | "not_rostered"
+  | "none";
 
 export type DayAttendance = {
   status: DayStatus;
@@ -165,6 +174,8 @@ export function dayAttendance(input: {
   sessions: ReadonlyArray<AttendanceSession>;
   nowIso: string;
   utcOffset: string;
+  /** Approved leave on this date, if any. */
+  leaveType?: LeaveType | null;
 }): DayAttendance {
   const { date, nowIso, utcOffset } = input;
   const midnight = Date.parse(localToIso(date, "00:00", utcOffset) ?? "");
@@ -212,6 +223,7 @@ export function dayAttendance(input: {
   let status: DayStatus;
   if (sessions.some((session) => !session.clock_out_at && !isStaleOpenSession(session, nowIso))) status = "working";
   else if (sessions.length) status = shifts.length ? "present" : "not_rostered";
+  else if (input.leaveType) status = "on_leave";
   else if (dayOff) status = "day_off";
   else if (!shifts.length) status = "none";
   else {
@@ -230,6 +242,7 @@ export type AttendanceSummary = {
   lateMinutes: number;
   earlyLeaves: number;
   absences: number;
+  leaveDays: number;
   missingClockOuts: number;
   flaggedPunches: number;
 };
@@ -244,6 +257,7 @@ export function summarizeDays(days: ReadonlyArray<DayAttendance>): AttendanceSum
       lateMinutes: sum.lateMinutes + day.lateMinutes,
       earlyLeaves: sum.earlyLeaves + (day.earlyLeaveMinutes > 0 ? 1 : 0),
       absences: sum.absences + (day.status === "absent" ? 1 : 0),
+      leaveDays: sum.leaveDays + (day.status === "on_leave" ? 1 : 0),
       missingClockOuts: sum.missingClockOuts + (day.missingClockOut ? 1 : 0),
       flaggedPunches: sum.flaggedPunches + day.flaggedPunches
     }),
@@ -255,6 +269,7 @@ export function summarizeDays(days: ReadonlyArray<DayAttendance>): AttendanceSum
       lateMinutes: 0,
       earlyLeaves: 0,
       absences: 0,
+      leaveDays: 0,
       missingClockOuts: 0,
       flaggedPunches: 0
     }

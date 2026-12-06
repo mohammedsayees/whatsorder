@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { CalendarDays, FileText, Plane, ReceiptText } from "lucide-react";
+import { cancelLeaveRequestAction } from "@/app/staff/[token]/leave-actions";
 import { ActivateStaffLink } from "@/components/staff/ActivateStaffLink";
 import { ClockCard } from "@/components/staff/ClockCard";
+import { LeaveRequestForm } from "@/components/staff/LeaveRequestForm";
 import { getOpenSession } from "@/lib/staff-attendance-data";
 import { formatRestaurantDate, formatRestaurantTime, getRestaurantDateKey } from "@/lib/date-time";
 import {
@@ -14,7 +16,16 @@ import {
   serviceLengthLabel
 } from "@/lib/staff";
 import { STAFF_DEVICE_COOKIE, getStaffPortalView } from "@/lib/staff-portal-data";
-import { addDays, dayLines, mondayOf, weekRangeLabel } from "@/lib/staff-roster";
+import { addDays, dayLines, mondayOf, shortDate, weekRangeLabel } from "@/lib/staff-roster";
+import {
+  LEAVE_STATUS_LABELS,
+  LEAVE_TYPE_LABELS,
+  annualBalance,
+  approvedLeaveByDate,
+  formatDays,
+  type LeaveRequest
+} from "@/lib/staff-leave";
+import { getLeaveAdjustments, getLeaveRequests } from "@/lib/staff-leave-data";
 import { getPublishedRosterForStaff } from "@/lib/staff-roster-data";
 
 // Private page a staff member opens from the WhatsApp link (no login).
@@ -25,10 +36,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false }
 };
 
-const upcoming = [
-  { icon: Plane, label: "Leave requests and balance" },
-  { icon: ReceiptText, label: "Payslips" }
-];
+const upcoming = [{ icon: ReceiptText, label: "Payslips" }];
 
 export default async function StaffPortalPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -70,17 +78,31 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
   const thisWeek = mondayOf(today);
   let roster: Awaited<ReturnType<typeof getPublishedRosterForStaff>> = [];
   let openSession: Awaited<ReturnType<typeof getOpenSession>> = null;
+  let leaveRequests: LeaveRequest[] = [];
+  let leaveAdjustments: Awaited<ReturnType<typeof getLeaveAdjustments>> = [];
   try {
-    [roster, openSession] = await Promise.all([
+    [roster, openSession, leaveRequests, leaveAdjustments] = await Promise.all([
       getPublishedRosterForStaff(restaurant.id, staff.id, [thisWeek, addDays(thisWeek, 7)]),
-      getOpenSession(restaurant.id, staff.id)
+      getOpenSession(restaurant.id, staff.id),
+      getLeaveRequests(restaurant.id, staff.id),
+      getLeaveAdjustments(restaurant.id, staff.id)
     ]);
   } catch {
     roster = [];
   }
-  const todayLine = roster
-    .flatMap((week) => dayLines(week.weekStart, week.entries))
-    .find((line) => line.date === today);
+  const leaveDates = approvedLeaveByDate(leaveRequests, thisWeek, addDays(thisWeek, 13)).get(staff.id);
+  const linesFor = (week: (typeof roster)[number]) => dayLines(week.weekStart, week.entries, leaveDates);
+  const todayLine = roster.flatMap(linesFor).find((line) => line.date === today);
+  const balance = annualBalance({
+    joiningDate: staff.joining_date,
+    today,
+    requests: leaveRequests,
+    adjustments: leaveAdjustments
+  });
+  const myLeave = leaveRequests
+    .filter((request) => request.end_date >= addDays(today, -60) && request.status !== "cancelled")
+    .sort((a, b) => b.start_date.localeCompare(a.start_date))
+    .slice(0, 8);
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col px-5 py-8">
@@ -122,7 +144,7 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
                 {week.weekStart === thisWeek ? "This week" : "Next week"} · {weekRangeLabel(week.weekStart)}
               </p>
               <ul className="mt-1 divide-y divide-stone-100 text-sm">
-                {dayLines(week.weekStart, week.entries).map((line) => (
+                {linesFor(week).map((line) => (
                   <li
                     className={`flex justify-between gap-3 py-1.5 ${line.date === today ? "font-black text-leaf" : ""}`}
                     key={line.date}
@@ -135,6 +157,58 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
             </div>
           ))
         )}
+      </section>
+
+      <section className="mt-4 rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
+        <h2 className="flex items-center gap-2 font-black">
+          <Plane size={18} /> My leave
+        </h2>
+        <p className="mt-2 text-sm">
+          Annual leave left: <span className="font-black">{formatDays(balance.balance)}</span>
+          {balance.booked ? <span className="text-stone-600"> ({formatDays(balance.booked)} booked)</span> : null}
+        </p>
+        <p className="text-xs text-stone-500">An estimate. Ask your manager if it looks wrong.</p>
+        {myLeave.length > 0 ? (
+          <ul className="mt-3 divide-y divide-stone-100 text-sm">
+            {myLeave.map((request) => (
+              <li className="py-2" key={request.id}>
+                <div className="flex justify-between gap-3">
+                  <span className="font-bold">
+                    {LEAVE_TYPE_LABELS[request.leave_type]} ·{" "}
+                    {request.start_date === request.end_date
+                      ? shortDate(request.start_date)
+                      : `${shortDate(request.start_date)} – ${shortDate(request.end_date)}`}
+                  </span>
+                  <span
+                    className={`shrink-0 text-xs font-black ${
+                      request.status === "approved"
+                        ? "text-leaf"
+                        : request.status === "rejected"
+                          ? "text-rose-700"
+                          : "text-amber-700"
+                    }`}
+                  >
+                    {LEAVE_STATUS_LABELS[request.status]}
+                  </span>
+                </div>
+                <p className="text-xs text-stone-500">
+                  {formatDays(request.days)}
+                  {request.decision_note ? ` · ${request.decision_note}` : ""}
+                </p>
+                {request.status === "pending" ? (
+                  <form action={cancelLeaveRequestAction}>
+                    <input name="token" type="hidden" value={token} />
+                    <input name="request_id" type="hidden" value={request.id} />
+                    <button className="focus-ring mt-1 rounded text-xs font-bold text-rose-700 underline" type="submit">
+                      Cancel request
+                    </button>
+                  </form>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <LeaveRequestForm today={today} token={token} />
       </section>
 
       <section className="mt-4 rounded-lg border border-stone-200 bg-white p-4 shadow-sm">

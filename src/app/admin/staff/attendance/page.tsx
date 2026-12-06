@@ -36,6 +36,8 @@ import {
   worksOn
 } from "@/lib/staff-roster";
 import { getRosterEntries, getRosterStaff } from "@/lib/staff-roster-data";
+import { approvedLeaveByDate } from "@/lib/staff-leave";
+import { getApprovedLeave } from "@/lib/staff-leave-data";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 
 export const dynamic = "force-dynamic";
@@ -52,6 +54,7 @@ const STATUS_BADGE: Record<DayAttendance["status"], { label: string; tone: strin
   absent: { label: "Absent", tone: "bg-rose-50 text-rose-700" },
   upcoming: { label: "Shift later", tone: "bg-stone-100 text-stone-600" },
   day_off: { label: "Day off", tone: "bg-stone-100 text-stone-600" },
+  on_leave: { label: "On leave", tone: "bg-sky-50 text-sky-800" },
   not_rostered: { label: "Not on roster", tone: "bg-amber-100 text-amber-900" },
   none: null
 };
@@ -90,14 +93,16 @@ export default async function StaffAttendancePage({
   const to = weekView ? addDays(weekStart, 6) : date;
   const nowIso = new Date().toISOString();
 
-  const [staff, entries, sessions, openSessions, cafeInfo, corrections] = await Promise.all([
+  const [staff, entries, sessions, openSessions, cafeInfo, corrections, leave] = await Promise.all([
     getRosterStaff(session.restaurantId, weekStart),
     getRosterEntries(session.restaurantId, from, to),
     getAttendanceSessions(session.restaurantId, from, to),
     getOpenSessions(session.restaurantId),
     getCafeLocation(session.restaurantId),
-    getRecentCorrections(session.restaurantId)
+    getRecentCorrections(session.restaurantId),
+    getApprovedLeave(session.restaurantId, from, to)
   ]);
+  const leaveByStaff = approvedLeaveByDate(leave, from, to);
   const names = new Map(staff.map((member) => [member.id, member.full_name]));
   const dates = weekView ? weekDates(weekStart) : [date];
   const relevant = staff.filter(
@@ -111,7 +116,8 @@ export default async function StaffAttendancePage({
       entries: entries.filter((entry) => entry.staff_id === staffId && entry.work_date === day),
       sessions: sessions.filter((s) => s.staff_id === staffId && s.work_date === day),
       nowIso,
-      utcOffset
+      utcOffset,
+      leaveType: leaveByStaff.get(staffId)?.get(day) ?? null
     });
   const time = (iso: string) => formatRestaurantTime(iso, restaurant);
   const step = weekView ? 7 : 1;
@@ -200,6 +206,7 @@ export default async function StaffAttendancePage({
                 <th className="px-3 py-2">Late</th>
                 <th className="px-3 py-2">Left early</th>
                 <th className="px-3 py-2">Absent</th>
+                <th className="px-3 py-2">Leave</th>
                 <th className="px-3 py-2">To check</th>
               </tr>
             </thead>
@@ -220,6 +227,7 @@ export default async function StaffAttendancePage({
                       {summary.earlyLeaves || "–"}
                     </td>
                     <td className={`px-3 py-2 ${summary.absences ? "font-bold text-rose-700" : ""}`}>{summary.absences || "–"}</td>
+                    <td className="px-3 py-2">{summary.leaveDays || "–"}</td>
                     <td className={`px-3 py-2 ${toCheck ? "font-bold text-amber-800" : ""}`}>{toCheck || "–"}</td>
                   </tr>
                 );

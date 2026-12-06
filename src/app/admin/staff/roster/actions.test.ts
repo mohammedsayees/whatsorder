@@ -4,12 +4,14 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { sendRiderWhatsApp } from "@/lib/rider-whatsapp";
 import { getRosterEntries, getRosterStaff } from "@/lib/staff-roster-data";
+import { getApprovedLeave } from "@/lib/staff-leave-data";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ getSupabaseAdmin: vi.fn() }));
 vi.mock("@/lib/super-admin-auth", () => ({ requireRestaurantRole: vi.fn() }));
 vi.mock("@/lib/rider-whatsapp", () => ({ sendRiderWhatsApp: vi.fn() }));
+vi.mock("@/lib/staff-leave-data", () => ({ getApprovedLeave: vi.fn(async () => []) }));
 vi.mock("@/lib/staff-roster-data", () => ({
   ROSTER_ENTRY_COLUMNS: "*",
   getRosterEntries: vi.fn(),
@@ -94,6 +96,7 @@ function form(values: Record<string, string>) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(getApprovedLeave).mockResolvedValue([]);
   vi.mocked(requireRestaurantRole).mockResolvedValue({
     restaurantId,
     userId: "user-1",
@@ -163,6 +166,37 @@ describe("addRosterShiftAction", () => {
     });
     vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
     expect((await addRosterShiftAction({}, form(custom))).error).toContain("not employed");
+    expect(calls.some((call) => call.op === "insert")).toBe(false);
+  });
+});
+
+describe("leave on the roster", () => {
+  it("blocks shifts on approved leave days", async () => {
+    const { admin, calls } = fakeAdmin({ "staff_members.select": { data: member(ali, "Ali Khan") } });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(getApprovedLeave).mockResolvedValue([
+      {
+        id: "l1",
+        staff_id: ali,
+        leave_type: "annual",
+        start_date: "2026-12-08",
+        end_date: "2026-12-10",
+        days: 3,
+        reason: null,
+        status: "approved",
+        requested_via: "staff_link",
+        decided_at: "2026-12-01T00:00:00Z",
+        decision_note: null,
+        created_at: "2026-12-01T00:00:00Z"
+      }
+    ]);
+
+    const result = await addRosterShiftAction(
+      {},
+      form({ staff_id: ali, work_date: "2026-12-09", template_id: "custom", start_time: "07:00", end_time: "15:00" })
+    );
+
+    expect(result.error).toContain("annual leave");
     expect(calls.some((call) => call.op === "insert")).toBe(false);
   });
 });

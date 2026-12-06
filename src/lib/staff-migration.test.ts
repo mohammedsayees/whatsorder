@@ -94,3 +94,24 @@ describe("staff attendance migration", () => {
     expect(attendance).toContain("reason text not null check (char_length(trim(reason)) between 1 and 300)");
   });
 });
+
+describe("staff leave migration", () => {
+  const leave = readFileSync(
+    join(process.cwd(), "supabase/migrations/20261228090000_staff_leave.sql"),
+    "utf8"
+  ).toLowerCase();
+
+  it("keeps leave tenant-scoped with service-role-only writes", () => {
+    expect(leave.match(/references public\.staff_members\(id, restaurant_id\)/g)).toHaveLength(2);
+    expect(leave).not.toMatch(/for\s+(insert|update|delete|all)\s+to\s+(authenticated|anon)/);
+    expect(leave).not.toMatch(/grant\s+(all|insert|update|delete)[^;]*to\s+(authenticated|anon)/);
+    expect(leave.match(/array\['restaurant_admin', 'owner', 'manager'\]/g)).toHaveLength(2);
+    expect(leave).toContain("raise exception 'leave tables must not have write policies");
+  });
+
+  it("requires a decision time for decided requests and a reason for adjustments", () => {
+    expect(leave).toContain("staff_leave_requests_decided");
+    expect(leave).toContain("check (end_date >= start_date");
+    expect(leave).toContain("reason text not null check (char_length(trim(reason)) between 1 and 300)");
+  });
+});

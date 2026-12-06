@@ -28,6 +28,9 @@ import {
   serviceLengthLabel
 } from "@/lib/staff";
 import { getStaffMemberDetail, staffToday } from "@/lib/staff-data";
+import { LEAVE_TYPE_LABELS, annualBalance, formatDays, sickDaysInYear } from "@/lib/staff-leave";
+import { getLeaveAdjustments, getLeaveRequests } from "@/lib/staff-leave-data";
+import { shortDate } from "@/lib/staff-roster";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 
 export const dynamic = "force-dynamic";
@@ -56,7 +59,11 @@ export default async function AdminStaffMemberPage({
 
   const restaurant = session.restaurant;
   const salaryVisible = canViewStaffSalaries(session.role);
-  const detail = await getStaffMemberDetail(session.restaurantId, id, { includeCompensation: salaryVisible });
+  const [detail, leaveRequests, leaveAdjustments] = await Promise.all([
+    getStaffMemberDetail(session.restaurantId, id, { includeCompensation: salaryVisible }),
+    getLeaveRequests(session.restaurantId, id),
+    getLeaveAdjustments(session.restaurantId, id)
+  ]);
   if (!detail) notFound();
 
   const { member, documents, link, compensation } = detail;
@@ -64,6 +71,16 @@ export default async function AdminStaffMemberPage({
   const dateLabel = (value: string) => formatRestaurantDate(`${value}T12:00:00Z`, restaurant);
   const money = (value: number) => formatCurrency(value, restaurant);
   const currency = restaurant.currency_code ?? "AED";
+  const leaveBalance = annualBalance({
+    joiningDate: member.joining_date,
+    today,
+    requests: leaveRequests,
+    adjustments: leaveAdjustments
+  });
+  const sickThisYear = sickDaysInYear(leaveRequests, Number(today.slice(0, 4)));
+  const nextLeave = leaveRequests
+    .filter((request) => (request.status === "approved" || request.status === "pending") && request.end_date >= today)
+    .sort((a, b) => a.start_date.localeCompare(b.start_date))[0];
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-6 pb-28 sm:px-6 lg:px-8">
@@ -133,6 +150,41 @@ export default async function AdminStaffMemberPage({
             ) : null}
           </>
         )}
+      </section>
+
+      <section aria-label="Leave" className={cardClass}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-black">Leave</h2>
+          <Link className="text-sm font-bold text-leaf underline" href="/admin/staff/leave">
+            Manage leave
+          </Link>
+        </div>
+        <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+          <div>
+            <dt className="text-xs font-bold uppercase text-stone-500">Annual left</dt>
+            <dd className={`font-black ${leaveBalance.balance < 0 ? "text-rose-700" : ""}`}>{formatDays(leaveBalance.balance)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-bold uppercase text-stone-500">Taken</dt>
+            <dd className="font-black">{formatDays(leaveBalance.taken)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-bold uppercase text-stone-500">Booked</dt>
+            <dd className="font-black">{formatDays(leaveBalance.booked)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-bold uppercase text-stone-500">Sick this year</dt>
+            <dd className="font-black">{formatDays(sickThisYear)}</dd>
+          </div>
+        </dl>
+        {nextLeave ? (
+          <p className="mt-3 text-sm text-stone-600">
+            {nextLeave.status === "pending" ? "Asked for" : "Next"}: {LEAVE_TYPE_LABELS[nextLeave.leave_type]},{" "}
+            {nextLeave.start_date === nextLeave.end_date
+              ? shortDate(nextLeave.start_date)
+              : `${shortDate(nextLeave.start_date)} – ${shortDate(nextLeave.end_date)}`}
+          </p>
+        ) : null}
       </section>
 
       <section aria-label="Documents" className={cardClass}>

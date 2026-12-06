@@ -27,6 +27,8 @@ import {
   worksOn
 } from "@/lib/staff-roster";
 import { getRosterWeek } from "@/lib/staff-roster-data";
+import { LEAVE_TYPE_LABELS, approvedLeaveByDate } from "@/lib/staff-leave";
+import { getApprovedLeave } from "@/lib/staff-leave-data";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 
 export const dynamic = "force-dynamic";
@@ -42,7 +44,11 @@ export default async function StaffRosterPage({ searchParams }: { searchParams: 
   const today = staffToday(restaurant);
   const weekStart = resolveWeekStart(query.week, today);
   const dates = weekDates(weekStart);
-  const { staff, entries, templates, publication } = await getRosterWeek(session.restaurantId, weekStart);
+  const [{ staff, entries, templates, publication }, leave] = await Promise.all([
+    getRosterWeek(session.restaurantId, weekStart),
+    getApprovedLeave(session.restaurantId, weekStart, addDays(weekStart, 6))
+  ]);
+  const leaveByStaff = approvedLeaveByDate(leave, weekStart, addDays(weekStart, 6));
   const totals = weeklyMinutesByStaff(entries);
   const visibleStaff = staff.filter(
     (member) => member.status !== "left" || entries.some((entry) => entry.staff_id === member.id)
@@ -135,8 +141,14 @@ export default async function StaffRosterPage({ searchParams }: { searchParams: 
                         entries.filter((entry) => entry.staff_id === member.id && entry.work_date === date)
                       );
                       const employed = worksOn(member, date);
+                      const leaveType = leaveByStaff.get(member.id)?.get(date);
                       return (
                         <td className={`px-1.5 py-2 ${date === today ? "bg-mint/40" : ""}`} key={date}>
+                          {leaveType ? (
+                            <p className="rounded-md bg-sky-50 px-2 py-1 text-xs font-bold text-sky-800">
+                              {LEAVE_TYPE_LABELS[leaveType]}
+                            </p>
+                          ) : null}
                           <ul className="grid gap-1">
                             {day.map((entry) => (
                               <li
@@ -165,7 +177,7 @@ export default async function StaffRosterPage({ searchParams }: { searchParams: 
                               </li>
                             ))}
                           </ul>
-                          {employed && member.status !== "left" ? (
+                          {employed && member.status !== "left" && !leaveType ? (
                             <div className="mt-1">
                               <RosterCellEditor
                                 dayLabel={`${WEEKDAY_LABELS[index]} ${shortDate(date)}`}

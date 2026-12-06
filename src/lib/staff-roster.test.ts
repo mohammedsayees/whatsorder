@@ -141,3 +141,11 @@ describe("weekly totals and messages", () => {
     expect(message).toContain("Sun 13 Dec: Not scheduled");
   });
 });
+
+describe("leave in day lines", () => {
+  it("shows leave instead of shifts", () => {
+    const lines = dayLines("2026-12-07", [entry({})], new Map([["2026-12-07", "annual" as const]]));
+    expect(lines[0].text).toBe("On leave (Annual leave)");
+    expect(lines[1].text).toBe("Not scheduled");
+  });
+});

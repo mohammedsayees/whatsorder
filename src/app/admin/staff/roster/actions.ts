@@ -16,6 +16,8 @@ import {
   type ShiftTemplate
 } from "@/lib/staff-roster";
 import { ROSTER_ENTRY_COLUMNS, getRosterEntries, getRosterStaff } from "@/lib/staff-roster-data";
+import { LEAVE_TYPE_LABELS, approvedLeaveByDate } from "@/lib/staff-leave";
+import { getApprovedLeave } from "@/lib/staff-leave-data";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
@@ -70,6 +72,12 @@ async function loadMember(restaurantId: string, staffId: string) {
     .maybeSingle();
   if (error || !data) return null;
   return data as { id: string; full_name: string; status: string; joining_date: string; leaving_date: string | null };
+}
+
+/** The approved leave type on that date, if the person is on leave. */
+async function leaveOn(restaurantId: string, staffId: string, workDate: string) {
+  const leave = await getApprovedLeave(restaurantId, workDate, workDate, staffId);
+  return approvedLeaveByDate(leave, workDate, workDate).get(staffId)?.get(workDate) ?? null;
 }
 
 async function dayEntries(restaurantId: string, staffId: string, workDate: string) {
@@ -176,6 +184,8 @@ export async function addRosterShiftAction(
   const member = await loadMember(session.restaurantId, staffId);
   if (!member) return { error: "Staff member not found." };
   if (!worksOn(member, workDate)) return { error: `${member.full_name} is not employed on that date.` };
+  const onLeave = await leaveOn(session.restaurantId, staffId, workDate);
+  if (onLeave) return { error: `${member.full_name} is on ${LEAVE_TYPE_LABELS[onLeave].toLowerCase()} that day.` };
 
   const existing = await dayEntries(session.restaurantId, staffId, workDate);
   if (existing.some((entry) => entry.entry_kind === "day_off")) {
@@ -218,6 +228,7 @@ export async function setRosterDayOffAction(formData: FormData) {
 
   const member = await loadMember(session.restaurantId, staffId);
   if (!member || !worksOn(member, workDate)) return;
+  if (await leaveOn(session.restaurantId, staffId, workDate)) return;
 
   const removed = await admin
     .from("staff_roster_entries")
@@ -277,17 +288,22 @@ export async function copyPreviousWeekAction(
   if (!weekStart) return { error: "Refresh the roster and try again." };
   const previousStart = addDays(weekStart, -7);
 
-  const [staff, previous, current] = await Promise.all([
+  const [staff, previous, current, leave] = await Promise.all([
     getRosterStaff(session.restaurantId, weekStart),
     getRosterEntries(session.restaurantId, previousStart, addDays(previousStart, 6)),
-    getRosterEntries(session.restaurantId, weekStart, addDays(weekStart, 6))
+    getRosterEntries(session.restaurantId, weekStart, addDays(weekStart, 6)),
+    getApprovedLeave(session.restaurantId, weekStart, addDays(weekStart, 6))
   ]);
+  const onLeave = approvedLeaveByDate(leave, weekStart, addDays(weekStart, 6));
   const busy = new Set(current.map((entry) => entry.staff_id));
   const members = new Map(staff.map((member) => [member.id, member]));
   const rows = previous
     .filter((entry) => !busy.has(entry.staff_id))
     .map((entry) => ({ entry, member: members.get(entry.staff_id), workDate: addDays(entry.work_date, 7) }))
-    .filter(({ member, workDate }) => member && member.status !== "left" && worksOn(member, workDate))
+    .filter(
+      ({ entry, member, workDate }) =>
+        member && member.status !== "left" && worksOn(member, workDate) && !onLeave.get(entry.staff_id)?.has(workDate)
+    )
     .map(({ entry, workDate }) => ({
       restaurant_id: session.restaurantId,
       staff_id: entry.staff_id,
@@ -327,11 +343,15 @@ export async function fillDaysOffAction(
   const weekStart = weekStartFrom(formData);
   if (!weekStart) return { error: "Refresh the roster and try again." };
 
-  const [staff, current] = await Promise.all([
+  const [staff, current, leave] = await Promise.all([
     getRosterStaff(session.restaurantId, weekStart),
-    getRosterEntries(session.restaurantId, weekStart, addDays(weekStart, 6))
+    getRosterEntries(session.restaurantId, weekStart, addDays(weekStart, 6)),
+    getApprovedLeave(session.restaurantId, weekStart, addDays(weekStart, 6))
   ]);
   const taken = new Set(current.map((entry) => `${entry.staff_id}:${entry.work_date}`));
+  for (const [staffId, dates] of approvedLeaveByDate(leave, weekStart, addDays(weekStart, 6))) {
+    for (const date of dates.keys()) taken.add(`${staffId}:${date}`);
+  }
   const rows = staff
     .filter((member) => member.status !== "left" && member.weekly_day_off)
     .map((member) => ({ member, workDate: addDays(weekStart, (member.weekly_day_off as number) - 1) }))
@@ -374,9 +394,10 @@ export async function publishRosterWeekAction(
   if (!admin) return { error: "The roster is unavailable." };
   if (!weekStart) return { error: "Refresh the roster and try again." };
 
-  const [staff, entries, existing] = await Promise.all([
+  const [staff, entries, leave, existing] = await Promise.all([
     getRosterStaff(session.restaurantId, weekStart),
     getRosterEntries(session.restaurantId, weekStart, addDays(weekStart, 6)),
+    getApprovedLeave(session.restaurantId, weekStart, addDays(weekStart, 6)),
     admin
       .from("staff_roster_weeks")
       .select("week_start")
@@ -400,8 +421,11 @@ export async function publishRosterWeekAction(
   revalidateRoster();
 
   const updated = Boolean(existing.data);
+  const leaveByStaff = approvedLeaveByDate(leave, weekStart, addDays(weekStart, 6));
   const scheduled = staff.filter(
-    (member) => member.status !== "left" && entries.some((entry) => entry.staff_id === member.id)
+    (member) =>
+      member.status !== "left" &&
+      (entries.some((entry) => entry.staff_id === member.id) || leaveByStaff.has(member.id))
   );
   const sent: string[] = [];
   const manual: { name: string; whatsAppUrl: string }[] = [];
@@ -413,7 +437,8 @@ export async function publishRosterWeekAction(
       restaurantName: session.restaurant.name,
       weekStart,
       entries: entries.filter((entry) => entry.staff_id === member.id && dates.has(entry.work_date)),
-      updated
+      updated,
+      leave: leaveByStaff.get(member.id)
     });
     let delivered = false;
     try {

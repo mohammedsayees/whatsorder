@@ -11,6 +11,7 @@ import { DailySummaryCard } from "@/components/admin/DailySummaryCard";
 import { DashboardAttentionStrip } from "@/components/admin/DashboardAttentionStrip";
 import { OnboardingProgressCard } from "@/components/admin/OnboardingProgressCard";
 import { StaffDocumentNotice } from "@/components/admin/StaffDocumentNotice";
+import { StaffLeaveNotice } from "@/components/admin/StaffLeaveNotice";
 import { TrialEndingNotice } from "@/components/admin/TrialEndingNotice";
 import {
   DashboardTrendCard,
@@ -94,6 +95,7 @@ export default async function AdminDashboardPage({
       ) : null}
       {canViewBilling(role) ? <TrialEndingNotice restaurantId={restaurant.id} /> : null}
       {canManageStaff(role) ? <StaffDocumentNotice restaurant={restaurant} /> : null}
+      {canManageStaff(role) ? <StaffLeaveNotice restaurantId={restaurant.id} /> : null}
       {query.signed_in === "whatsapp" ? <AddToHomeScreenTip /> : null}
       {query.welcome ? (
         <section className="mt-5 rounded-lg border border-emerald-200 bg-emerald-50 px-5 py-4 text-emerald-900">

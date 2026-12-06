@@ -4,6 +4,7 @@
 // is not after its start runs past midnight.
 
 import { parseDateKey } from "@/lib/staff";
+import { LEAVE_TYPE_LABELS, type LeaveType } from "@/lib/staff-leave";
 
 export const WEEKLY_HOURS_LIMIT = 48;
 export const MAX_BREAK_MINUTES = 240;
@@ -217,12 +218,15 @@ export function weeklyMinutesByStaff(entries: ReadonlyArray<RosterEntry>): Map<s
 /** One line per day for the WhatsApp message and the staff page. */
 export function dayLines(
   weekStart: string,
-  entries: ReadonlyArray<Pick<RosterEntry, "work_date" | "entry_kind" | "start_time" | "end_time" | "note">>
+  entries: ReadonlyArray<Pick<RosterEntry, "work_date" | "entry_kind" | "start_time" | "end_time" | "note">>,
+  leave?: ReadonlyMap<string, LeaveType>
 ): { date: string; label: string; text: string }[] {
   return weekDates(weekStart).map((date, index) => {
     const day = sortEntries(entries.filter((entry) => entry.work_date === date));
+    const leaveType = leave?.get(date);
     let text: string;
-    if (day.length === 0) text = "Not scheduled";
+    if (leaveType) text = `On leave (${LEAVE_TYPE_LABELS[leaveType]})`;
+    else if (day.length === 0) text = "Not scheduled";
     else if (day.some((entry) => entry.entry_kind === "day_off")) text = "Day off";
     else text = day.map((entry) => formatShiftTimes(entry.start_time, entry.end_time)).join(" & ");
     const notes = day.map((entry) => entry.note?.trim()).filter(Boolean);
@@ -237,12 +241,13 @@ export function buildRosterMessage(input: {
   weekStart: string;
   entries: ReadonlyArray<Pick<RosterEntry, "work_date" | "entry_kind" | "start_time" | "end_time" | "note">>;
   updated: boolean;
+  leave?: ReadonlyMap<string, LeaveType>;
 }): string {
   const firstName = input.staffName.trim().split(/\s+/)[0] || input.staffName;
   return [
     `Hi ${firstName}, your ${input.updated ? "updated " : ""}duty roster at ${input.restaurantName} for ${weekRangeLabel(input.weekStart)}:`,
     "",
-    ...dayLines(input.weekStart, input.entries).map((line) => `${line.label}: ${line.text}`),
+    ...dayLines(input.weekStart, input.entries, input.leave).map((line) => `${line.label}: ${line.text}`),
     "",
     "You can also see it on your staff page."
   ].join("\n");
