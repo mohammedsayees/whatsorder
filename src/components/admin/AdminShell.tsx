@@ -34,6 +34,7 @@ const navItems: {
   { href: "/admin/menu", label: "Menu", icon: "menu", staff: true },
   { href: "/admin/customers", label: "Customers", icon: "customers", staff: false },
   { href: "/admin/chats", label: "WhatsApp", icon: "chats", staff: false },
+  { href: "/admin/staff", label: "Staff", icon: "staff", staff: false },
   { href: "/admin/jobs", label: "Team · Jobs", icon: "jobs", staff: false },
   { href: "/admin/marketing", label: "Marketing", icon: "marketing", staff: false },
   { href: "/admin/reports", label: "Reports", icon: "reports", staff: false },

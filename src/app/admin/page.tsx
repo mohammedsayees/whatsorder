@@ -10,6 +10,8 @@ import { CommissionKeptCard } from "@/components/admin/CommissionKeptCard";
 import { DailySummaryCard } from "@/components/admin/DailySummaryCard";
 import { DashboardAttentionStrip } from "@/components/admin/DashboardAttentionStrip";
 import { OnboardingProgressCard } from "@/components/admin/OnboardingProgressCard";
+import { StaffDocumentNotice } from "@/components/admin/StaffDocumentNotice";
+import { StaffLeaveNotice } from "@/components/admin/StaffLeaveNotice";
 import { TrialEndingNotice } from "@/components/admin/TrialEndingNotice";
 import {
   DashboardTrendCard,
@@ -20,6 +22,7 @@ import {
 } from "@/lib/data";
 import type { DashboardTrendRange } from "@/lib/types";
 import { canViewBilling } from "@/lib/owner-billing";
+import { canManageStaff } from "@/lib/staff";
 import { requireRestaurantAdmin } from "@/lib/super-admin-auth";
 import { getOnboardingProgress } from "@/lib/onboarding-progress";
 import { recordOnboardingEvent } from "@/lib/onboarding-events";
@@ -91,6 +94,8 @@ export default async function AdminDashboardPage({
         </section>
       ) : null}
       {canViewBilling(role) ? <TrialEndingNotice restaurantId={restaurant.id} /> : null}
+      {canManageStaff(role) ? <StaffDocumentNotice restaurant={restaurant} /> : null}
+      {canManageStaff(role) ? <StaffLeaveNotice restaurantId={restaurant.id} /> : null}
       {query.signed_in === "whatsapp" ? <AddToHomeScreenTip /> : null}
       {query.welcome ? (
         <section className="mt-5 rounded-lg border border-emerald-200 bg-emerald-50 px-5 py-4 text-emerald-900">

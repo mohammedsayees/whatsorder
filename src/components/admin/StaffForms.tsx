@@ -1,0 +1,360 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { Check, Copy, Loader2, Send } from "lucide-react";
+import {
+  addStaffDocumentAction,
+  createStaffMemberAction,
+  saveStaffCompensationAction,
+  sendStaffLinkAction,
+  updateStaffMemberAction,
+  type StaffFormState,
+  type StaffLinkState
+} from "@/app/admin/staff/actions";
+import {
+  EMPLOYMENT_TYPES,
+  EMPLOYMENT_TYPE_LABELS,
+  PAY_BASES,
+  PAY_BASIS_LABELS,
+  STAFF_DOCUMENT_LABELS,
+  STAFF_DOCUMENT_TYPES,
+  STAFF_STATUSES,
+  STAFF_STATUS_LABELS,
+  type StaffCompensation,
+  type StaffMember
+} from "@/lib/staff";
+import { WEEKDAY_NAMES } from "@/lib/staff-roster";
+
+const initialState: StaffFormState = {};
+const initialLinkState: StaffLinkState = {};
+
+export const staffInputClass =
+  "focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2 text-sm font-semibold";
+const labelClass = "text-xs font-bold text-stone-700";
+const buttonClass =
+  "focus-ring inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-black disabled:opacity-60";
+
+function Feedback({ state }: { state: StaffFormState }) {
+  if (state.error) {
+    return (
+      <p className="text-sm font-semibold text-rose-700" role="alert">
+        {state.error}
+      </p>
+    );
+  }
+  return state.success ? (
+    <p className="text-sm font-semibold text-leaf" role="status">
+      {state.success}
+    </p>
+  ) : null;
+}
+
+function SubmitButton({ pending, children }: { pending: boolean; children: React.ReactNode }) {
+  return (
+    <button className={`${buttonClass} bg-stone-900 text-white`} disabled={pending} type="submit">
+      {pending ? <Loader2 className="animate-spin" size={16} /> : null}
+      {children}
+    </button>
+  );
+}
+
+function Field({
+  label,
+  children,
+  hint
+}: {
+  label: string;
+  children: React.ReactNode;
+  hint?: string;
+}) {
+  return (
+    <label className={labelClass}>
+      {label}
+      {children}
+      {hint ? <span className="mt-1 block text-[11px] font-normal text-stone-500">{hint}</span> : null}
+    </label>
+  );
+}
+
+function ProfileFields({ member }: { member?: StaffMember }) {
+  return (
+    <>
+      <Field label="Full name">
+        <input className={staffInputClass} defaultValue={member?.full_name} maxLength={120} name="full_name" required />
+      </Field>
+      <Field label="WhatsApp number" hint="Their private staff link is sent here.">
+        <input
+          className={staffInputClass}
+          defaultValue={member?.phone}
+          inputMode="tel"
+          maxLength={30}
+          name="phone"
+          placeholder="05x xxx xxxx"
+          required
+        />
+      </Field>
+      <Field label="Job title">
+        <input
+          className={staffInputClass}
+          defaultValue={member?.job_title ?? ""}
+          maxLength={80}
+          name="job_title"
+          placeholder="Barista, cook, cashier…"
+        />
+      </Field>
+      <Field label="Employment">
+        <select className={staffInputClass} defaultValue={member?.employment_type ?? "full_time"} name="employment_type">
+          {EMPLOYMENT_TYPES.map((type) => (
+            <option key={type} value={type}>
+              {EMPLOYMENT_TYPE_LABELS[type]}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Joining date">
+        <input className={staffInputClass} defaultValue={member?.joining_date} name="joining_date" required type="date" />
+      </Field>
+      <Field label="Usual day off" hint="Used to fill days off on the roster.">
+        <select className={staffInputClass} defaultValue={member?.weekly_day_off ?? ""} name="weekly_day_off">
+          <option value="">None / varies</option>
+          {WEEKDAY_NAMES.map((name, index) => (
+            <option key={name} value={index + 1}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Probation ends (optional)">
+        <input
+          className={staffInputClass}
+          defaultValue={member?.probation_end_date ?? ""}
+          name="probation_end_date"
+          type="date"
+        />
+      </Field>
+    </>
+  );
+}
+
+export function AddStaffForm() {
+  const [state, formAction, pending] = useActionState(createStaffMemberAction, initialState);
+  return (
+    <form action={formAction} className="grid gap-3 sm:grid-cols-2">
+      <ProfileFields />
+      <Field label="Notes (optional)">
+        <input className={staffInputClass} maxLength={1000} name="notes" />
+      </Field>
+      <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+        <SubmitButton pending={pending}>Add staff member</SubmitButton>
+        <Feedback state={state} />
+      </div>
+    </form>
+  );
+}
+
+export function StaffProfileForm({ member }: { member: StaffMember }) {
+  const [state, formAction, pending] = useActionState(updateStaffMemberAction, initialState);
+  return (
+    <form action={formAction} className="grid gap-3 sm:grid-cols-2">
+      <input name="staff_id" type="hidden" value={member.id} />
+      <ProfileFields member={member} />
+      <Field label="Status">
+        <select className={staffInputClass} defaultValue={member.status} name="status">
+          {STAFF_STATUSES.map((status) => (
+            <option key={status} value={status}>
+              {STAFF_STATUS_LABELS[status]}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Last working day" hint="Needed when status is Left. Their staff link stops working.">
+        <input className={staffInputClass} defaultValue={member.leaving_date ?? ""} name="leaving_date" type="date" />
+      </Field>
+      <div className="sm:col-span-2">
+        <Field label="Notes">
+          <textarea className={staffInputClass} defaultValue={member.notes ?? ""} maxLength={1000} name="notes" rows={2} />
+        </Field>
+      </div>
+      <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+        <SubmitButton pending={pending}>Save changes</SubmitButton>
+        <Feedback state={state} />
+      </div>
+    </form>
+  );
+}
+
+export function AddStaffDocumentForm({ staffId }: { staffId: string }) {
+  const [state, formAction, pending] = useActionState(addStaffDocumentAction, initialState);
+  const [type, setType] = useState<string>("emirates_id");
+  return (
+    <form action={formAction} className="grid gap-3 rounded-lg bg-stone-50 p-3 sm:grid-cols-2" key={state.success}>
+      <input name="staff_id" type="hidden" value={staffId} />
+      <Field label="Document">
+        <select className={staffInputClass} name="document_type" onChange={(event) => setType(event.target.value)} value={type}>
+          {STAFF_DOCUMENT_TYPES.map((docType) => (
+            <option key={docType} value={docType}>
+              {STAFF_DOCUMENT_LABELS[docType]}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {type === "other" ? (
+        <Field label="Document name">
+          <input className={staffInputClass} maxLength={80} name="document_label" required />
+        </Field>
+      ) : (
+        <Field label="Number (optional)">
+          <input className={staffInputClass} maxLength={60} name="document_number" />
+        </Field>
+      )}
+      {type === "other" ? (
+        <Field label="Number (optional)">
+          <input className={staffInputClass} maxLength={60} name="document_number" />
+        </Field>
+      ) : null}
+      <Field label="Issued on (optional)">
+        <input className={staffInputClass} name="issued_on" type="date" />
+      </Field>
+      <Field label="Expires on" hint="You'll be alerted 30 days before.">
+        <input className={staffInputClass} name="expires_on" type="date" />
+      </Field>
+      <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+        <SubmitButton pending={pending}>Add document</SubmitButton>
+        <Feedback state={state} />
+      </div>
+    </form>
+  );
+}
+
+export function StaffCompensationForm({
+  staffId,
+  compensation,
+  currency
+}: {
+  staffId: string;
+  compensation: StaffCompensation | null;
+  currency: string;
+}) {
+  const [state, formAction, pending] = useActionState(saveStaffCompensationAction, initialState);
+  const amount = (value: number | undefined) => (value ? String(value) : "");
+  return (
+    <form action={formAction} className="grid gap-3 sm:grid-cols-2">
+      <input name="staff_id" type="hidden" value={staffId} />
+      <Field label="Paid">
+        <select className={staffInputClass} defaultValue={compensation?.pay_basis ?? "monthly"} name="pay_basis">
+          {PAY_BASES.map((basis) => (
+            <option key={basis} value={basis}>
+              {PAY_BASIS_LABELS[basis]}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label={`Basic salary (${currency})`}>
+        <input className={staffInputClass} defaultValue={amount(compensation?.basic_amount)} inputMode="decimal" name="basic_amount" />
+      </Field>
+      <Field label={`Housing allowance (${currency})`}>
+        <input
+          className={staffInputClass}
+          defaultValue={amount(compensation?.housing_allowance)}
+          inputMode="decimal"
+          name="housing_allowance"
+        />
+      </Field>
+      <Field label={`Transport allowance (${currency})`}>
+        <input
+          className={staffInputClass}
+          defaultValue={amount(compensation?.transport_allowance)}
+          inputMode="decimal"
+          name="transport_allowance"
+        />
+      </Field>
+      <Field label={`Other allowance (${currency})`}>
+        <input className={staffInputClass} defaultValue={amount(compensation?.other_allowance)} inputMode="decimal" name="other_allowance" />
+      </Field>
+      <Field label="Effective from (optional)">
+        <input className={staffInputClass} defaultValue={compensation?.effective_from ?? ""} name="effective_from" type="date" />
+      </Field>
+      <Field label="Bank (optional)">
+        <input className={staffInputClass} defaultValue={compensation?.bank_name ?? ""} maxLength={80} name="bank_name" />
+      </Field>
+      <Field label="IBAN (optional)" hint="For WPS salary transfers later.">
+        <input
+          autoComplete="off"
+          className={staffInputClass}
+          defaultValue={compensation?.iban ?? ""}
+          maxLength={60}
+          name="iban"
+          placeholder="AE07 0331 2345 6789 0123 456"
+        />
+      </Field>
+      <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+        <SubmitButton pending={pending}>Save salary</SubmitButton>
+        <Feedback state={state} />
+      </div>
+    </form>
+  );
+}
+
+function CopyButton({ value }: { value: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      className={`${buttonClass} border border-stone-200 bg-white`}
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(value);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        } catch {
+          setCopied(false);
+        }
+      }}
+      type="button"
+    >
+      {copied ? <Check size={16} /> : <Copy size={16} />}
+      {copied ? "Copied" : "Copy link"}
+    </button>
+  );
+}
+
+export function SendStaffLinkForm({ staffId, hasLink }: { staffId: string; hasLink: boolean }) {
+  const [state, formAction, pending] = useActionState(sendStaffLinkAction, initialLinkState);
+  return (
+    <div className="grid gap-3">
+      <form
+        action={formAction}
+        onSubmit={(event) => {
+          if (hasLink && !window.confirm("Send a new link? The old link and the phone it is on will stop working.")) {
+            event.preventDefault();
+          }
+        }}
+      >
+        <input name="staff_id" type="hidden" value={staffId} />
+        <button className={`${buttonClass} bg-leaf text-white`} disabled={pending} type="submit">
+          {pending ? <Loader2 className="animate-spin" size={16} /> : <Send size={16} />}
+          {hasLink ? "Send a new link" : "Send link on WhatsApp"}
+        </button>
+      </form>
+      <Feedback state={state} />
+      {state.manualUrl ? (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+          <p className="text-xs font-bold text-amber-900">Share this link with them (shown only once):</p>
+          <p className="mt-1 break-all font-mono text-xs">{state.manualUrl}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <CopyButton value={state.manualUrl} />
+            {state.manualWhatsAppUrl ? (
+              <a
+                className={`${buttonClass} bg-leaf text-white`}
+                href={state.manualWhatsAppUrl}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                <Send size={16} /> Open in WhatsApp
+              </a>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
