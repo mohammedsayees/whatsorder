@@ -1,0 +1,284 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { getRestaurantLocalization } from "@/lib/localization";
+import { STAFF_MANAGEMENT_ROLES } from "@/lib/staff";
+import {
+  fromLocalInputValue,
+  isoToLocal,
+  parseReportedPosition,
+  rangesOverlap,
+  type AttendanceSession
+} from "@/lib/staff-attendance";
+import { SESSION_COLUMNS } from "@/lib/staff-attendance-data";
+import { worksOn } from "@/lib/staff-roster";
+import { requireRestaurantRole } from "@/lib/super-admin-auth";
+import { getSupabaseAdmin } from "@/lib/supabase";
+
+// Manager attendance writes. Every change to a punch needs a reason and is
+// written to staff_attendance_corrections. All queries are scoped by the
+// session's restaurant_id.
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type AttendanceFormState = { error?: string; success?: string };
+
+function field(formData: FormData, key: string, maxLength: number) {
+  return String(formData.get(key) ?? "").trim().slice(0, maxLength);
+}
+
+function managers() {
+  return requireRestaurantRole([...STAFF_MANAGEMENT_ROLES]);
+}
+
+function revalidateAttendance() {
+  revalidatePath("/admin/staff/attendance");
+}
+
+export async function saveAttendanceSettingsAction(
+  _previous: AttendanceFormState,
+  formData: FormData
+): Promise<AttendanceFormState> {
+  const session = await managers();
+  const admin = getSupabaseAdmin();
+  if (!admin) return { error: "Attendance is unavailable." };
+
+  const latitudeRaw = field(formData, "latitude", 30);
+  const longitudeRaw = field(formData, "longitude", 30);
+  let point: { latitude: number; longitude: number } | null = null;
+  if (latitudeRaw || longitudeRaw) {
+    const parsed = parseReportedPosition({ latitude: latitudeRaw, longitude: longitudeRaw, accuracy: "" });
+    if (!parsed) return { error: "Enter a valid latitude and longitude, or use this phone's location." };
+    point = { latitude: parsed.latitude, longitude: parsed.longitude };
+  }
+  const radius = Number(field(formData, "radius_m", 6) || "100");
+  if (!Number.isInteger(radius) || radius < 25 || radius > 2000) {
+    return { error: "The radius must be between 25 and 2000 metres." };
+  }
+
+  const { error } = await admin.from("staff_attendance_settings").upsert(
+    {
+      restaurant_id: session.restaurantId,
+      latitude: point?.latitude ?? null,
+      longitude: point?.longitude ?? null,
+      radius_m: radius,
+      updated_by_user_id: session.userId,
+      updated_at: new Date().toISOString()
+    },
+    { onConflict: "restaurant_id" }
+  );
+  if (error) return { error: "The cafe location could not be saved. Please try again." };
+  revalidateAttendance();
+  return { success: "Cafe location saved." };
+}
+
+async function staffSessions(restaurantId: string, staffId: string, aroundIso: string) {
+  // Sessions starting within 2 days either side are enough to find overlaps.
+  const from = new Date(Date.parse(aroundIso) - 2 * 86_400_000).toISOString();
+  const to = new Date(Date.parse(aroundIso) + 2 * 86_400_000).toISOString();
+  const { data, error } = await (getSupabaseAdmin() as NonNullable<ReturnType<typeof getSupabaseAdmin>>)
+    .from("staff_attendance_sessions")
+    .select(SESSION_COLUMNS)
+    .eq("restaurant_id", restaurantId)
+    .eq("staff_id", staffId)
+    .gte("clock_in_at", from)
+    .lte("clock_in_at", to);
+  if (error) throw new Error("Attendance could not be loaded.");
+  return (data ?? []) as AttendanceSession[];
+}
+
+function readTimes(formData: FormData, utcOffset: string) {
+  const inRaw = field(formData, "clock_in", 20);
+  const outRaw = field(formData, "clock_out", 20);
+  const clockIn = fromLocalInputValue(inRaw, utcOffset);
+  const clockOut = outRaw ? fromLocalInputValue(outRaw, utcOffset) : null;
+  if (!clockIn) return { error: "Enter the clock-in date and time." } as const;
+  if (outRaw && !clockOut) return { error: "Enter a valid clock-out time." } as const;
+  if (clockOut && Date.parse(clockOut) <= Date.parse(clockIn)) {
+    return { error: "Clock-out must be after clock-in." } as const;
+  }
+  const now = Date.now() + 60_000;
+  if (Date.parse(clockIn) > now || (clockOut && Date.parse(clockOut) > now)) {
+    return { error: "Times can't be in the future." } as const;
+  }
+  return { clockIn, clockOut } as const;
+}
+
+/** Record attendance the staff member forgot to punch (or punch for them). */
+export async function addAttendanceSessionAction(
+  _previous: AttendanceFormState,
+  formData: FormData
+): Promise<AttendanceFormState> {
+  const session = await managers();
+  const admin = getSupabaseAdmin();
+  if (!admin) return { error: "Attendance is unavailable." };
+  const { utcOffset } = getRestaurantLocalization(session.restaurant);
+
+  const staffId = field(formData, "staff_id", 80);
+  const reason = field(formData, "reason", 300);
+  if (!UUID_PATTERN.test(staffId)) return { error: "Choose a staff member." };
+  if (!reason) return { error: "Give a reason, like 'Forgot to clock in'." };
+  const times = readTimes(formData, utcOffset);
+  if ("error" in times) return { error: times.error };
+
+  const { data: member } = await admin
+    .from("staff_members")
+    .select("id,joining_date,leaving_date")
+    .eq("id", staffId)
+    .eq("restaurant_id", session.restaurantId)
+    .maybeSingle();
+  if (!member) return { error: "Staff member not found." };
+  const workDate = isoToLocal(times.clockIn, utcOffset).date;
+  if (!worksOn(member as { joining_date: string; leaving_date: string | null }, workDate)) {
+    return { error: "They weren't employed on that date." };
+  }
+
+  const existing = await staffSessions(session.restaurantId, staffId, times.clockIn);
+  if (existing.some((other) => rangesOverlap({ start: times.clockIn, end: times.clockOut }, { start: other.clock_in_at, end: other.clock_out_at }))) {
+    return { error: "This overlaps attendance already recorded for them." };
+  }
+
+  const { data, error } = await admin
+    .from("staff_attendance_sessions")
+    .insert({
+      restaurant_id: session.restaurantId,
+      staff_id: staffId,
+      work_date: workDate,
+      clock_in_at: times.clockIn,
+      clock_out_at: times.clockOut,
+      in_source: "manager",
+      out_source: times.clockOut ? "manager" : null
+    })
+    .select("id")
+    .single();
+  if (error || !data) {
+    return {
+      error: error?.code === "23505" ? "They are already clocked in. Fix that session instead." : "Couldn't save. Please try again."
+    };
+  }
+  await admin.from("staff_attendance_corrections").insert({
+    restaurant_id: session.restaurantId,
+    staff_id: staffId,
+    session_id: data.id,
+    action: "added",
+    new_clock_in_at: times.clockIn,
+    new_clock_out_at: times.clockOut,
+    reason,
+    corrected_by_user_id: session.userId
+  });
+
+  revalidateAttendance();
+  return { success: "Attendance added." };
+}
+
+/** Change a session's times (including clocking out someone who forgot). */
+export async function editAttendanceSessionAction(
+  _previous: AttendanceFormState,
+  formData: FormData
+): Promise<AttendanceFormState> {
+  const session = await managers();
+  const admin = getSupabaseAdmin();
+  if (!admin) return { error: "Attendance is unavailable." };
+  const { utcOffset } = getRestaurantLocalization(session.restaurant);
+
+  const sessionId = field(formData, "session_id", 80);
+  const reason = field(formData, "reason", 300);
+  if (!UUID_PATTERN.test(sessionId)) return { error: "Refresh and try again." };
+  if (!reason) return { error: "Give a reason for the change." };
+  const times = readTimes(formData, utcOffset);
+  if ("error" in times) return { error: times.error };
+
+  const { data: current } = await admin
+    .from("staff_attendance_sessions")
+    .select(SESSION_COLUMNS)
+    .eq("id", sessionId)
+    .eq("restaurant_id", session.restaurantId)
+    .maybeSingle();
+  const before = current as AttendanceSession | null;
+  if (!before) return { error: "That attendance record no longer exists." };
+  if (before.clock_out_at && !times.clockOut) {
+    return { error: "Enter the clock-out time. A finished session can't be reopened." };
+  }
+  if (before.clock_in_at === times.clockIn && before.clock_out_at === times.clockOut) {
+    return { error: "Nothing changed." };
+  }
+
+  const existing = await staffSessions(session.restaurantId, before.staff_id, times.clockIn);
+  if (
+    existing.some(
+      (other) =>
+        other.id !== sessionId &&
+        rangesOverlap({ start: times.clockIn, end: times.clockOut }, { start: other.clock_in_at, end: other.clock_out_at })
+    )
+  ) {
+    return { error: "This overlaps other attendance recorded for them." };
+  }
+
+  const clockingOut = !before.clock_out_at && Boolean(times.clockOut);
+  const { error } = await admin
+    .from("staff_attendance_sessions")
+    .update({
+      clock_in_at: times.clockIn,
+      clock_out_at: times.clockOut,
+      work_date: isoToLocal(times.clockIn, utcOffset).date,
+      out_source: times.clockOut ? (before.clock_out_at === times.clockOut ? before.out_source : "manager") : null
+    })
+    .eq("id", sessionId)
+    .eq("restaurant_id", session.restaurantId);
+  if (error) return { error: "Couldn't save. Please try again." };
+
+  await admin.from("staff_attendance_corrections").insert({
+    restaurant_id: session.restaurantId,
+    staff_id: before.staff_id,
+    session_id: sessionId,
+    action: clockingOut && before.clock_in_at === times.clockIn ? "clocked_out" : "edited",
+    old_clock_in_at: before.clock_in_at,
+    old_clock_out_at: before.clock_out_at,
+    new_clock_in_at: times.clockIn,
+    new_clock_out_at: times.clockOut,
+    reason,
+    corrected_by_user_id: session.userId
+  });
+
+  revalidateAttendance();
+  return { success: "Saved." };
+}
+
+export async function removeAttendanceSessionAction(
+  _previous: AttendanceFormState,
+  formData: FormData
+): Promise<AttendanceFormState> {
+  const session = await managers();
+  const admin = getSupabaseAdmin();
+  if (!admin) return { error: "Attendance is unavailable." };
+  const sessionId = field(formData, "session_id", 80);
+  const reason = field(formData, "reason", 300);
+  if (!UUID_PATTERN.test(sessionId)) return { error: "Refresh and try again." };
+  if (!reason) return { error: "Give a reason for removing it." };
+
+  const { data, error } = await admin
+    .from("staff_attendance_sessions")
+    .delete()
+    .eq("id", sessionId)
+    .eq("restaurant_id", session.restaurantId)
+    .select("id,staff_id,clock_in_at,clock_out_at");
+  if (error) return { error: "Couldn't remove it. Please try again." };
+  const removed = (data ?? [])[0] as
+    | { id: string; staff_id: string; clock_in_at: string; clock_out_at: string | null }
+    | undefined;
+  if (!removed) return { error: "That attendance record no longer exists." };
+
+  await admin.from("staff_attendance_corrections").insert({
+    restaurant_id: session.restaurantId,
+    staff_id: removed.staff_id,
+    session_id: removed.id,
+    action: "removed",
+    old_clock_in_at: removed.clock_in_at,
+    old_clock_out_at: removed.clock_out_at,
+    reason,
+    corrected_by_user_id: session.userId
+  });
+
+  revalidateAttendance();
+  return { success: "Removed." };
+}

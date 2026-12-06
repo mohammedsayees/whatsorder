@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import { CalendarDays, Clock, FileText, Plane, ReceiptText } from "lucide-react";
+import { CalendarDays, FileText, Plane, ReceiptText } from "lucide-react";
 import { ActivateStaffLink } from "@/components/staff/ActivateStaffLink";
-import { formatRestaurantDate, getRestaurantDateKey } from "@/lib/date-time";
+import { ClockCard } from "@/components/staff/ClockCard";
+import { getOpenSession } from "@/lib/staff-attendance-data";
+import { formatRestaurantDate, formatRestaurantTime, getRestaurantDateKey } from "@/lib/date-time";
 import {
   EMPLOYMENT_TYPE_LABELS,
   documentDisplayName,
@@ -24,7 +26,6 @@ export const metadata: Metadata = {
 };
 
 const upcoming = [
-  { icon: Clock, label: "Clock in and out" },
   { icon: Plane, label: "Leave requests and balance" },
   { icon: ReceiptText, label: "Payslips" }
 ];
@@ -68,11 +69,18 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
   const today = getRestaurantDateKey(new Date(), restaurant);
   const thisWeek = mondayOf(today);
   let roster: Awaited<ReturnType<typeof getPublishedRosterForStaff>> = [];
+  let openSession: Awaited<ReturnType<typeof getOpenSession>> = null;
   try {
-    roster = await getPublishedRosterForStaff(restaurant.id, staff.id, [thisWeek, addDays(thisWeek, 7)]);
+    [roster, openSession] = await Promise.all([
+      getPublishedRosterForStaff(restaurant.id, staff.id, [thisWeek, addDays(thisWeek, 7)]),
+      getOpenSession(restaurant.id, staff.id)
+    ]);
   } catch {
     roster = [];
   }
+  const todayLine = roster
+    .flatMap((week) => dayLines(week.weekStart, week.entries))
+    .find((line) => line.date === today);
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col px-5 py-8">
@@ -82,7 +90,13 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
         {[staff.job_title, EMPLOYMENT_TYPE_LABELS[staff.employment_type]].filter(Boolean).join(" · ")}
       </p>
 
-      <section className="mt-6 rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
+      <ClockCard
+        clockedInSince={openSession ? formatRestaurantTime(openSession.clock_in_at, restaurant) : null}
+        todayRoster={todayLine && todayLine.text !== "Not scheduled" ? todayLine.text : null}
+        token={token}
+      />
+
+      <section className="mt-4 rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
         <dl className="grid grid-cols-2 gap-3 text-sm">
           <div>
             <dt className="text-xs font-bold uppercase text-stone-500">Joined</dt>

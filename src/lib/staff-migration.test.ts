@@ -73,3 +73,24 @@ describe("staff roster migration", () => {
     expect(roster).toContain("check (extract(isodow from week_start) = 1)");
   });
 });
+
+describe("staff attendance migration", () => {
+  const attendance = readFileSync(
+    join(process.cwd(), "supabase/migrations/20261227090000_staff_attendance.sql"),
+    "utf8"
+  ).toLowerCase();
+
+  it("keeps attendance tenant-scoped with service-role-only writes", () => {
+    expect(attendance.match(/references public\.staff_members\(id, restaurant_id\)/g)).toHaveLength(2);
+    expect(attendance).not.toMatch(/for\s+(insert|update|delete|all)\s+to\s+(authenticated|anon)/);
+    expect(attendance).not.toMatch(/grant\s+(all|insert|update|delete)[^;]*to\s+(authenticated|anon)/);
+    expect(attendance.match(/array\['restaurant_admin', 'owner', 'manager'\]/g)).toHaveLength(3);
+    expect(attendance).toContain("raise exception 'attendance tables must not have write policies");
+  });
+
+  it("allows only one open session per person and requires a reason for corrections", () => {
+    expect(attendance).toContain("staff_attendance_sessions_one_open");
+    expect(attendance).toContain("where clock_out_at is null");
+    expect(attendance).toContain("reason text not null check (char_length(trim(reason)) between 1 and 300)");
+  });
+});

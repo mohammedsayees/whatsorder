@@ -186,3 +186,29 @@ export async function bindStaffPortalDevice(token: string, deviceHash: string): 
   if (error) throw new Error("bind failed");
   return data && data.length > 0 ? "bound" : "other_device";
 }
+
+/**
+ * The staff member behind a link, only when this browser is the phone the
+ * link is locked to and they still work here. Used by every staff-side write
+ * (clock in/out), so a forwarded link can never punch for someone.
+ */
+export async function resolveStaffForDevice(
+  token: string,
+  deviceSecret: string | null | undefined
+): Promise<{ restaurantId: string; staffId: string; fullName: string } | null> {
+  const deviceHash = hashStaffDeviceSecret(deviceSecret);
+  if (!deviceHash) return null;
+  const link = await findLink(token);
+  if (!link || !link.device_hash || link.device_hash !== deviceHash) return null;
+  const admin = getSupabaseAdmin();
+  if (!admin) throw new Error("unavailable");
+  const { data, error } = await admin
+    .from("staff_members")
+    .select("id,full_name,status")
+    .eq("id", link.staff_id)
+    .eq("restaurant_id", link.restaurant_id)
+    .maybeSingle();
+  if (error) throw new Error("lookup failed");
+  if (!data || data.status === "left") return null;
+  return { restaurantId: link.restaurant_id, staffId: link.staff_id, fullName: data.full_name as string };
+}

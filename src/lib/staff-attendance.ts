@@ -1,0 +1,272 @@
+// Staff clock in / clock out (staff/admin path). Pure helpers shared by the
+// staff page, the dashboard and tests.
+//
+// Times: sessions are stored as instants (timestamptz); the roster uses local
+// dates and wall-clock times. Restaurant zones (Asia/Dubai, Asia/Kolkata) have
+// fixed UTC offsets, so converting with the profile's utcOffset is exact.
+
+import { haversineKm } from "@/lib/geo";
+import { parseClock, shiftSpan, type RosterEntry } from "@/lib/staff-roster";
+
+export const DEFAULT_ATTENDANCE_RADIUS_M = 100;
+/** A reported position this imprecise can't confirm where the phone is. */
+export const LOW_ACCURACY_M = 150;
+/** Minutes of slack before a clock-in counts as late or a clock-out as early. */
+export const ATTENDANCE_GRACE_MINUTES = 5;
+/** An open session older than this is treated as a forgotten clock-out. */
+export const STALE_OPEN_SESSION_HOURS = 16;
+
+export type LocationStatus = "inside" | "outside" | "low_accuracy" | "unavailable" | "not_configured";
+
+export const LOCATION_STATUS_LABELS: Record<LocationStatus, string> = {
+  inside: "At the cafe",
+  outside: "Outside the cafe",
+  low_accuracy: "Location unclear",
+  unavailable: "No location",
+  not_configured: "Location not checked"
+};
+
+/** Statuses the manager should look at. */
+export function isFlaggedLocation(status: LocationStatus | null | undefined): boolean {
+  return status === "outside" || status === "low_accuracy" || status === "unavailable";
+}
+
+export type ReportedPosition = { latitude: number; longitude: number; accuracyM: number | null };
+
+/** Validate what the browser sent; null when missing or nonsense. */
+export function parseReportedPosition(raw: {
+  latitude: string;
+  longitude: string;
+  accuracy: string;
+}): ReportedPosition | null {
+  if (!raw.latitude.trim() || !raw.longitude.trim()) return null;
+  const latitude = Number(raw.latitude);
+  const longitude = Number(raw.longitude);
+  const accuracy = raw.accuracy.trim() ? Number(raw.accuracy) : null;
+  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) return null;
+  if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) return null;
+  if (accuracy !== null && (!Number.isFinite(accuracy) || accuracy < 0)) return null;
+  return { latitude, longitude, accuracyM: accuracy === null ? null : Math.min(accuracy, 100_000) };
+}
+
+export type CafeLocation = { latitude: number; longitude: number; radiusM: number } | null;
+
+export function classifyLocation(
+  cafe: CafeLocation,
+  position: ReportedPosition | null
+): { status: LocationStatus; distanceM: number | null } {
+  if (!cafe) return { status: "not_configured", distanceM: null };
+  if (!position) return { status: "unavailable", distanceM: null };
+  const distanceM = Math.round(
+    haversineKm(cafe.latitude, cafe.longitude, position.latitude, position.longitude) * 1000
+  );
+  if (distanceM <= cafe.radiusM) return { status: "inside", distanceM };
+  if (position.accuracyM !== null && position.accuracyM > LOW_ACCURACY_M) {
+    return { status: "low_accuracy", distanceM };
+  }
+  return { status: "outside", distanceM };
+}
+
+// ---------------------------------------------------------------------------
+// Local time conversion (fixed-offset zones)
+// ---------------------------------------------------------------------------
+
+function offsetMinutes(utcOffset: string): number {
+  const match = /^([+-])(\d{2}):(\d{2})$/.exec(utcOffset);
+  if (!match) return 0;
+  const minutes = Number(match[2]) * 60 + Number(match[3]);
+  return match[1] === "-" ? -minutes : minutes;
+}
+
+/** The instant for a local date and "HH:MM" (plus whole days). */
+export function localToIso(dateKey: string, clock: string, utcOffset: string, plusDays = 0): string | null {
+  const minutes = parseClock(clock);
+  if (minutes === null || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return null;
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const ms = Date.UTC(y, m - 1, d + plusDays, 0, minutes) - offsetMinutes(utcOffset) * 60_000;
+  return new Date(ms).toISOString();
+}
+
+/** Local date and "HH:MM" for an instant. */
+export function isoToLocal(iso: string, utcOffset: string): { date: string; clock: string } {
+  const shifted = new Date(Date.parse(iso) + offsetMinutes(utcOffset) * 60_000).toISOString();
+  return { date: shifted.slice(0, 10), clock: shifted.slice(11, 16) };
+}
+
+/** Value for an <input type="datetime-local">. */
+export function toLocalInputValue(iso: string | null, utcOffset: string): string {
+  if (!iso) return "";
+  const { date, clock } = isoToLocal(iso, utcOffset);
+  return `${date}T${clock}`;
+}
+
+/** Parse an <input type="datetime-local"> value as restaurant local time. */
+export function fromLocalInputValue(value: string, utcOffset: string): string | null {
+  const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2})?$/.exec(value.trim());
+  if (!match) return null;
+  return localToIso(match[1], match[2], utcOffset);
+}
+
+export function minutesBetween(fromIso: string, toIso: string): number {
+  return Math.round((Date.parse(toIso) - Date.parse(fromIso)) / 60_000);
+}
+
+// ---------------------------------------------------------------------------
+// Sessions vs roster
+// ---------------------------------------------------------------------------
+
+export type AttendanceSession = {
+  id: string;
+  staff_id: string;
+  work_date: string;
+  clock_in_at: string;
+  clock_out_at: string | null;
+  in_source: "staff_link" | "manager";
+  out_source: "staff_link" | "manager" | null;
+  in_location_status: LocationStatus | null;
+  in_distance_m: number | null;
+  out_location_status: LocationStatus | null;
+  out_distance_m: number | null;
+};
+
+export function isStaleOpenSession(session: Pick<AttendanceSession, "clock_in_at" | "clock_out_at">, nowIso: string) {
+  return !session.clock_out_at && minutesBetween(session.clock_in_at, nowIso) > STALE_OPEN_SESSION_HOURS * 60;
+}
+
+/** Minutes worked; open sessions count up to now (but not past the stale cut-off). */
+export function sessionMinutes(session: Pick<AttendanceSession, "clock_in_at" | "clock_out_at">, nowIso: string) {
+  if (session.clock_out_at) return Math.max(0, minutesBetween(session.clock_in_at, session.clock_out_at));
+  if (isStaleOpenSession(session, nowIso)) return 0;
+  return Math.max(0, minutesBetween(session.clock_in_at, nowIso));
+}
+
+export type DayStatus = "day_off" | "upcoming" | "absent" | "working" | "present" | "not_rostered" | "none";
+
+export type DayAttendance = {
+  status: DayStatus;
+  /** Minutes after the first shift's start (beyond the grace period). */
+  lateMinutes: number;
+  /** Minutes before the last shift's end (beyond the grace period). */
+  earlyLeaveMinutes: number;
+  workedMinutes: number;
+  /** Rostered paid minutes (breaks excluded). */
+  rosteredMinutes: number;
+  missingClockOut: boolean;
+  flaggedPunches: number;
+};
+
+/**
+ * Compare one person's roster and sessions for one local date.
+ * `shifts` are that day's roster entries; `sessions` those with this work_date.
+ */
+export function dayAttendance(input: {
+  date: string;
+  entries: ReadonlyArray<Pick<RosterEntry, "entry_kind" | "start_time" | "end_time" | "break_minutes">>;
+  sessions: ReadonlyArray<AttendanceSession>;
+  nowIso: string;
+  utcOffset: string;
+}): DayAttendance {
+  const { date, nowIso, utcOffset } = input;
+  const midnight = Date.parse(localToIso(date, "00:00", utcOffset) ?? "");
+  const at = (minutes: number) => new Date(midnight + minutes * 60_000).toISOString();
+  const shifts = Number.isNaN(midnight)
+    ? []
+    : input.entries
+        .filter((entry) => entry.entry_kind === "shift" && entry.start_time && entry.end_time)
+        .map((entry) => ({ entry, span: shiftSpan(entry.start_time as string, entry.end_time as string) }))
+        .filter((item): item is { entry: (typeof item)["entry"]; span: { start: number; end: number } } =>
+          Boolean(item.span)
+        )
+        .map(({ entry, span }) => ({
+          startIso: at(span.start),
+          endIso: at(span.end),
+          paid: Math.max(0, span.end - span.start - entry.break_minutes)
+        }))
+        .sort((a, b) => a.startIso.localeCompare(b.startIso));
+  const sessions = [...input.sessions].sort((a, b) => a.clock_in_at.localeCompare(b.clock_in_at));
+  const dayOff = input.entries.some((entry) => entry.entry_kind === "day_off");
+
+  const workedMinutes = sessions.reduce((sum, session) => sum + sessionMinutes(session, nowIso), 0);
+  const rosteredMinutes = shifts.reduce((sum, shift) => sum + shift.paid, 0);
+  const missingClockOut = sessions.some((session) => isStaleOpenSession(session, nowIso));
+  const flaggedPunches = sessions.reduce(
+    (sum, session) =>
+      sum +
+      (isFlaggedLocation(session.in_location_status) ? 1 : 0) +
+      (isFlaggedLocation(session.out_location_status) ? 1 : 0),
+    0
+  );
+
+  let lateMinutes = 0;
+  let earlyLeaveMinutes = 0;
+  if (shifts.length && sessions.length) {
+    const late = minutesBetween(shifts[0].startIso, sessions[0].clock_in_at);
+    if (late > ATTENDANCE_GRACE_MINUTES) lateMinutes = late;
+    const lastOut = sessions[sessions.length - 1].clock_out_at;
+    if (lastOut) {
+      const early = minutesBetween(lastOut, shifts[shifts.length - 1].endIso);
+      if (early > ATTENDANCE_GRACE_MINUTES) earlyLeaveMinutes = early;
+    }
+  }
+
+  let status: DayStatus;
+  if (sessions.some((session) => !session.clock_out_at && !isStaleOpenSession(session, nowIso))) status = "working";
+  else if (sessions.length) status = shifts.length ? "present" : "not_rostered";
+  else if (dayOff) status = "day_off";
+  else if (!shifts.length) status = "none";
+  else {
+    const graceEnd = Date.parse(shifts[0].startIso) + ATTENDANCE_GRACE_MINUTES * 60_000;
+    status = Date.parse(nowIso) > graceEnd ? "absent" : "upcoming";
+  }
+
+  return { status, lateMinutes, earlyLeaveMinutes, workedMinutes, rosteredMinutes, missingClockOut, flaggedPunches };
+}
+
+export type AttendanceSummary = {
+  daysWorked: number;
+  workedMinutes: number;
+  rosteredMinutes: number;
+  lateDays: number;
+  lateMinutes: number;
+  earlyLeaves: number;
+  absences: number;
+  missingClockOuts: number;
+  flaggedPunches: number;
+};
+
+export function summarizeDays(days: ReadonlyArray<DayAttendance>): AttendanceSummary {
+  return days.reduce<AttendanceSummary>(
+    (sum, day) => ({
+      daysWorked: sum.daysWorked + (day.status === "present" || day.status === "working" || day.status === "not_rostered" ? 1 : 0),
+      workedMinutes: sum.workedMinutes + day.workedMinutes,
+      rosteredMinutes: sum.rosteredMinutes + day.rosteredMinutes,
+      lateDays: sum.lateDays + (day.lateMinutes > 0 ? 1 : 0),
+      lateMinutes: sum.lateMinutes + day.lateMinutes,
+      earlyLeaves: sum.earlyLeaves + (day.earlyLeaveMinutes > 0 ? 1 : 0),
+      absences: sum.absences + (day.status === "absent" ? 1 : 0),
+      missingClockOuts: sum.missingClockOuts + (day.missingClockOut ? 1 : 0),
+      flaggedPunches: sum.flaggedPunches + day.flaggedPunches
+    }),
+    {
+      daysWorked: 0,
+      workedMinutes: 0,
+      rosteredMinutes: 0,
+      lateDays: 0,
+      lateMinutes: 0,
+      earlyLeaves: 0,
+      absences: 0,
+      missingClockOuts: 0,
+      flaggedPunches: 0
+    }
+  );
+}
+
+/** Whether two time ranges overlap; a missing end means still open (no end yet). */
+export function rangesOverlap(
+  a: { start: string; end: string | null },
+  b: { start: string; end: string | null }
+): boolean {
+  const aEnd = a.end ? Date.parse(a.end) : Number.POSITIVE_INFINITY;
+  const bEnd = b.end ? Date.parse(b.end) : Number.POSITIVE_INFINITY;
+  return Date.parse(a.start) < bEnd && Date.parse(b.start) < aEnd;
+}
