@@ -6,8 +6,7 @@ import {
   parsePayrollMonth,
   payslipReadyMessage,
   payslipTotals,
-  shiftMonth,
-  sickBandsForMonth
+  shiftMonth
 } from "@/lib/staff-payroll";
 
 const november = parsePayrollMonth("2026-11")!;
@@ -45,12 +44,6 @@ describe("leave in a month", () => {
     expect(leaveDaysInRange({ start_date: "2026-11-05", end_date: "2026-11-07", days: 2.5 }, "2026-11-01", "2026-11-30")).toBe(2.5);
     expect(leaveDaysInRange({ start_date: "2026-12-01", end_date: "2026-12-02", days: 2 }, "2026-11-01", "2026-11-30")).toBe(0);
   });
-
-  it("splits sick days into bands using days used earlier in the year", () => {
-    expect(sickBandsForMonth(0, 5)).toEqual({ full: 5, half: 0, unpaid: 0 });
-    expect(sickBandsForMonth(12, 6)).toEqual({ full: 3, half: 3, unpaid: 0 });
-    expect(sickBandsForMonth(40, 10)).toEqual({ full: 0, half: 5, unpaid: 5 });
-  });
 });
 
 describe("calculatePayslip", () => {
@@ -84,7 +77,7 @@ describe("calculatePayslip", () => {
     ).toBeNull();
   });
 
-  it("deducts unpaid leave and sick leave beyond full pay", () => {
+  it("deducts unpaid leave and sick leave (both unpaid), but not annual leave", () => {
     const slip = calculatePayslip({
       month: november,
       member,
@@ -101,10 +94,10 @@ describe("calculatePayslip", () => {
     const deductions = slip.lines.filter((line) => line.type === "deduction");
     expect(deductions.map((line) => [line.label, line.amount_fils])).toEqual([
       ["Unpaid leave (2 days)", 20000],
-      ["Sick leave at half pay (2 days)", 10000]
+      ["Sick leave, unpaid (3 days)", 30000]
     ]);
-    expect(slip.details).toMatchObject({ unpaidLeaveDays: 2, sickFullPayDays: 1, sickHalfPayDays: 2, sickUnpaidDays: 0 });
-    expect(slip.netFils).toBe(270000);
+    expect(slip.details).toMatchObject({ unpaidLeaveDays: 2, sickLeaveDays: 3 });
+    expect(slip.netFils).toBe(250000);
   });
 
   it("pays hourly and daily staff from completed attendance", () => {

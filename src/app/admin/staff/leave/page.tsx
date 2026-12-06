@@ -11,7 +11,6 @@ import {
   annualBalance,
   formatDays,
   sickDaysInYear,
-  sickPayBands,
   type LeaveRequest
 } from "@/lib/staff-leave";
 import { getLeaveAdjustments, getLeaveRequests } from "@/lib/staff-leave-data";
@@ -136,7 +135,6 @@ export default async function StaffLeavePage() {
                 adjustments: adjustments.filter((adjustment) => adjustment.staff_id === member.id)
               });
               const sick = sickDaysInYear(own, year);
-              const bands = sickPayBands(sick);
               return (
                 <tr key={member.id}>
                   <td className="py-2 pr-3 font-black">
@@ -153,13 +151,6 @@ export default async function StaffLeavePage() {
                   <td className={`py-2 pr-3 font-black ${balance.balance < 0 ? "text-rose-700" : ""}`}>{balance.balance}</td>
                   <td className="py-2 pr-3">
                     {sick}
-                    {bands.half || bands.unpaid ? (
-                      <span className="block text-xs text-amber-800">
-                        {bands.half ? `${bands.half} half pay` : ""}
-                        {bands.half && bands.unpaid ? ", " : ""}
-                        {bands.unpaid ? `${bands.unpaid} unpaid` : ""}
-                      </span>
-                    ) : null}
                   </td>
                 </tr>
               );
@@ -168,7 +159,7 @@ export default async function StaffLeavePage() {
         </table>
         <p className="mt-3 text-xs text-stone-500">
           Annual leave isn&apos;t added automatically. Each person has only the days the owner gives them. Sick leave
-          for reference: 15 days full pay, 30 half pay, then 45 unpaid a year.
+          is unpaid and is deducted in payroll like unpaid leave.
         </p>
         {canGiveLeave ? (
           <div className="mt-4 border-t border-stone-100 pt-4">

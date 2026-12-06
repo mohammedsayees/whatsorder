@@ -6,10 +6,7 @@
 //   * Monthly pay: each salary part is pro-rated by calendar days employed in
 //     the month (joining or leaving mid-month). Day rate = monthly gross ÷
 //     days in the month.
-//   * Unpaid leave: deducted at the day rate.
-//   * Sick leave, by days already used this calendar year: the first 15 days
-//     are full pay, the next 30 half pay (half a day's pay deducted), then
-//     unpaid (a full day deducted).
+//   * Unpaid leave and sick leave are both unpaid: deducted at the day rate.
 //   * Daily pay: days with a completed attendance record × day rate.
 //   * Hourly pay: completed attendance hours × hourly rate.
 //   * Allowances are monthly amounts for every pay basis, pro-rated by days
@@ -18,8 +15,7 @@
 import { daysUntil } from "@/lib/staff";
 import type { PayBasis, StaffCompensation } from "@/lib/staff";
 import type { LeaveRequest } from "@/lib/staff-leave";
-import { SICK_FULL_PAY_DAYS, SICK_HALF_PAY_DAYS, calendarDays } from "@/lib/staff-leave";
-import { addDays } from "@/lib/staff-roster";
+import { calendarDays } from "@/lib/staff-leave";
 
 export type PayrollStatus = "draft" | "finalized" | "paid";
 
@@ -44,9 +40,7 @@ export type PayslipDetails = {
   employedDays: number;
   dailyRateFils: number | null;
   unpaidLeaveDays: number;
-  sickFullPayDays: number;
-  sickHalfPayDays: number;
-  sickUnpaidDays: number;
+  sickLeaveDays: number;
   daysWorked: number | null;
   workedMinutes: number | null;
   /** Attendance still open (not clocked out) in the month, not counted. */
@@ -134,16 +128,6 @@ function sumLeave(
     .reduce((sum, request) => sum + leaveDaysInRange(request, from, to), 0);
 }
 
-/** Split this month's sick days into pay bands, given days used earlier in the year. */
-export function sickBandsForMonth(usedBefore: number, thisMonth: number) {
-  const fullLeft = Math.max(0, SICK_FULL_PAY_DAYS - usedBefore);
-  const full = Math.min(thisMonth, fullLeft);
-  const afterFull = thisMonth - full;
-  const halfUsed = Math.max(0, usedBefore - SICK_FULL_PAY_DAYS);
-  const half = Math.min(afterFull, Math.max(0, SICK_HALF_PAY_DAYS - halfUsed));
-  return { full, half, unpaid: afterFull - half };
-}
-
 export function payslipTotals(lines: ReadonlyArray<Pick<PayslipLine, "amount_fils" | "type">>) {
   const gross = lines.filter((line) => line.type === "earning").reduce((sum, line) => sum + line.amount_fils, 0);
   const deductions = lines.filter((line) => line.type === "deduction").reduce((sum, line) => sum + line.amount_fils, 0);
@@ -169,7 +153,7 @@ export function calculatePayslip(input: {
     StaffCompensation,
     "pay_basis" | "basic_amount" | "housing_allowance" | "transport_allowance" | "other_allowance"
   >;
-  /** This person's approved and other leave (the whole year, for sick bands). */
+  /** This person's leave (only approved leave in the month counts). */
   leave: ReadonlyArray<Pick<LeaveRequest, "leave_type" | "status" | "start_date" | "end_date" | "days">>;
   /** This person's attendance with work_date in the month. */
   sessions: ReadonlyArray<{ work_date: string; clock_in_at: string; clock_out_at: string | null }>;
@@ -226,18 +210,15 @@ export function calculatePayslip(input: {
 
   // Leave deductions only apply to monthly pay: daily and hourly staff are
   // paid for the days and hours they actually worked.
-  const yearStart = `${month.start.slice(0, 4)}-01-01`;
-  const unpaidLeaveDays = basis === "monthly" ? sumLeave(input.leave, "unpaid", from, to) : 0;
-  const sickBefore = sumLeave(input.leave, "sick", yearStart, addDays(from, -1));
-  const sickThisMonth = sumLeave(input.leave, "sick", from, to);
-  const bands = sickBandsForMonth(sickBefore, sickThisMonth);
+  const unpaidLeaveDays = sumLeave(input.leave, "unpaid", from, to);
+  const sickLeaveDays = sumLeave(input.leave, "sick", from, to);
+  const plural = (days: number) => `${days} day${days === 1 ? "" : "s"}`;
 
   if (basis === "monthly") {
     const grossMonthlyFils = basicFils + allowances.reduce((sum, [, , fils]) => sum + fils, 0);
     dailyRateFils = Math.round(grossMonthlyFils / month.days);
-    deduction("unpaid_leave", `Unpaid leave (${unpaidLeaveDays} day${unpaidLeaveDays === 1 ? "" : "s"})`, Math.round(dailyRateFils * unpaidLeaveDays));
-    deduction("sick_half", `Sick leave at half pay (${bands.half} day${bands.half === 1 ? "" : "s"})`, Math.round((dailyRateFils * bands.half) / 2));
-    deduction("sick_unpaid", `Unpaid sick leave (${bands.unpaid} day${bands.unpaid === 1 ? "" : "s"})`, Math.round(dailyRateFils * bands.unpaid));
+    deduction("unpaid_leave", `Unpaid leave (${plural(unpaidLeaveDays)})`, Math.round(dailyRateFils * unpaidLeaveDays));
+    deduction("sick_leave", `Sick leave, unpaid (${plural(sickLeaveDays)})`, Math.round(dailyRateFils * sickLeaveDays));
   }
 
   // Calculated deductions never take pay below zero.
@@ -259,9 +240,7 @@ export function calculatePayslip(input: {
       employedDays,
       dailyRateFils,
       unpaidLeaveDays,
-      sickFullPayDays: bands.full,
-      sickHalfPayDays: bands.half,
-      sickUnpaidDays: bands.unpaid,
+      sickLeaveDays,
       daysWorked,
       workedMinutes,
       openSessions

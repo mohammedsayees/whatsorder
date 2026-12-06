@@ -183,7 +183,6 @@ export async function buildPayrollCandidates(
   manualLinesFor: (staffId: string) => PayslipLine[] = () => []
 ): Promise<{ candidates: PayrollCandidate[]; missingSalary: PayrollMember[] }> {
   const admin = requireAdmin();
-  const yearStart = `${month.start.slice(0, 4)}-01-01`;
   const [staffResult, compensationResult, leaveResult, sessionResult] = await Promise.all([
     admin
       .from("staff_members")
@@ -202,7 +201,7 @@ export async function buildPayrollCandidates(
       .eq("restaurant_id", restaurantId)
       .eq("status", "approved")
       .lte("start_date", month.end)
-      .gte("end_date", yearStart)
+      .gte("end_date", month.start)
       .limit(5000),
     admin
       .from("staff_attendance_sessions")

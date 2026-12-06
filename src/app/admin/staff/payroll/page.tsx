@@ -208,8 +208,8 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
 
       <p className="mt-4 text-xs text-stone-500">
         How pay is calculated: monthly salaries are pro-rated by days employed in the month; unpaid leave is deducted at
-        a day&apos;s pay (monthly salary ÷ days in the month); sick leave is full pay for the first 15 days of the year,
-        half pay for the next 30, then unpaid. Daily and hourly pay use completed attendance. Payroll isn&apos;t added to
+        a day&apos;s pay (monthly salary ÷ days in the month), and so is sick leave (sick leave is unpaid). Daily and
+        hourly pay use completed attendance. Payroll isn&apos;t added to
         Finance automatically — if you track salaries there, record the total as a Salaries bill.
       </p>
 

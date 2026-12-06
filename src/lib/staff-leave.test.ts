@@ -7,7 +7,6 @@ import {
   formatDays,
   leaveDecisionMessage,
   sickDaysInYear,
-  sickPayBands,
   validateLeaveRequest,
   type LeaveRequest
 } from "@/lib/staff-leave";
@@ -68,13 +67,6 @@ describe("sick leave", () => {
         2026
       )
     ).toBe(4);
-  });
-
-  it("splits sick days into pay bands", () => {
-    expect(sickPayBands(10)).toMatchObject({ full: 10, half: 0, unpaid: 0, fullRemaining: 5 });
-    expect(sickPayBands(20)).toMatchObject({ full: 15, half: 5, unpaid: 0 });
-    expect(sickPayBands(50)).toMatchObject({ full: 15, half: 30, unpaid: 5, overLimit: false });
-    expect(sickPayBands(95).overLimit).toBe(true);
   });
 });
 

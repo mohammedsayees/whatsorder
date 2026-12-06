@@ -4,8 +4,8 @@
 //
 // Annual leave is not earned automatically: each person's annual leave is the
 // days the owner gives them (staff_leave_adjustments, owner-only), minus the
-// approved annual leave they take. Sick leave bands (for reference): 15 days
-// full pay, 30 half pay, 45 unpaid per year.
+// approved annual leave they take. Sick leave is unpaid (deducted in payroll
+// like unpaid leave).
 
 import { daysUntil, parseDateKey } from "@/lib/staff";
 
@@ -63,10 +63,6 @@ export const MAX_LEAVE_DAYS = 366;
 /** Staff can ask for leave that started up to this many days ago (e.g. sick leave). */
 export const STAFF_BACKDATE_DAYS = 30;
 
-export const SICK_FULL_PAY_DAYS = 15;
-export const SICK_HALF_PAY_DAYS = 30;
-export const SICK_UNPAID_DAYS = 45;
-
 export function calendarDays(start: string, end: string): number {
   return daysUntil(end, start) + 1;
 }
@@ -121,20 +117,6 @@ export function sickDaysInYear(
         request.leave_type === "sick" && request.status === "approved" && request.start_date.startsWith(`${year}-`)
     )
     .reduce((sum, request) => sum + Number(request.days), 0);
-}
-
-/** How used sick days fall into the full-pay, half-pay and unpaid bands. */
-export function sickPayBands(usedDays: number) {
-  const full = Math.min(usedDays, SICK_FULL_PAY_DAYS);
-  const half = Math.min(Math.max(usedDays - SICK_FULL_PAY_DAYS, 0), SICK_HALF_PAY_DAYS);
-  const unpaid = Math.max(usedDays - SICK_FULL_PAY_DAYS - SICK_HALF_PAY_DAYS, 0);
-  return {
-    full,
-    half,
-    unpaid,
-    fullRemaining: SICK_FULL_PAY_DAYS - full,
-    overLimit: unpaid > SICK_UNPAID_DAYS
-  };
 }
 
 export function dateRangesOverlap(

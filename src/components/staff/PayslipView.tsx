@@ -101,10 +101,10 @@ export function PayslipView({
             <dd>{Math.round((details.workedMinutes / 60) * 100) / 100}</dd>
           </div>
         ) : null}
-        {details.sickFullPayDays + details.sickHalfPayDays + details.sickUnpaidDays > 0 ? (
+        {details.sickLeaveDays > 0 ? (
           <div>
             <dt className="font-bold uppercase text-stone-500">Sick days</dt>
-            <dd>{details.sickFullPayDays + details.sickHalfPayDays + details.sickUnpaidDays}</dd>
+            <dd>{details.sickLeaveDays}</dd>
           </div>
         ) : null}
         <div>
