@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { CalendarDays, FileText, Plane, ReceiptText } from "lucide-react";
 import { cancelLeaveRequestAction } from "@/app/staff/[token]/leave-actions";
 import { ActivateStaffLink } from "@/components/staff/ActivateStaffLink";
@@ -26,6 +27,9 @@ import {
   type LeaveRequest
 } from "@/lib/staff-leave";
 import { getLeaveAdjustments, getLeaveRequests } from "@/lib/staff-leave-data";
+import { formatCurrency } from "@/lib/currency";
+import { PAYROLL_STATUS_LABELS, fromFils, monthKeyOf, monthLabel } from "@/lib/staff-payroll";
+import { getReleasedPayslipsForStaff } from "@/lib/staff-payroll-data";
 import { getPublishedRosterForStaff } from "@/lib/staff-roster-data";
 
 // Private page a staff member opens from the WhatsApp link (no login).
@@ -35,8 +39,6 @@ export const metadata: Metadata = {
   title: "My staff page",
   robots: { index: false, follow: false }
 };
-
-const upcoming = [{ icon: ReceiptText, label: "Payslips" }];
 
 export default async function StaffPortalPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -80,12 +82,14 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
   let openSession: Awaited<ReturnType<typeof getOpenSession>> = null;
   let leaveRequests: LeaveRequest[] = [];
   let leaveAdjustments: Awaited<ReturnType<typeof getLeaveAdjustments>> = [];
+  let payslips: Awaited<ReturnType<typeof getReleasedPayslipsForStaff>> = [];
   try {
-    [roster, openSession, leaveRequests, leaveAdjustments] = await Promise.all([
+    [roster, openSession, leaveRequests, leaveAdjustments, payslips] = await Promise.all([
       getPublishedRosterForStaff(restaurant.id, staff.id, [thisWeek, addDays(thisWeek, 7)]),
       getOpenSession(restaurant.id, staff.id),
       getLeaveRequests(restaurant.id, staff.id),
-      getLeaveAdjustments(restaurant.id, staff.id)
+      getLeaveAdjustments(restaurant.id, staff.id),
+      getReleasedPayslipsForStaff(restaurant.id, staff.id)
     ]);
   } catch {
     roster = [];
@@ -241,15 +245,30 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
         <p className="mt-2 text-xs text-stone-500">If a document is about to expire, please renew it and tell your manager.</p>
       </section>
 
-      <section className="mt-4 rounded-lg bg-stone-50 p-4">
-        <h2 className="text-sm font-black text-stone-700">Coming to this page soon</h2>
-        <ul className="mt-2 grid gap-2 text-sm text-stone-600">
-          {upcoming.map(({ icon: Icon, label }) => (
-            <li className="flex items-center gap-2" key={label}>
-              <Icon size={16} /> {label}
-            </li>
-          ))}
-        </ul>
+      <section className="mt-4 rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
+        <h2 className="flex items-center gap-2 font-black">
+          <ReceiptText size={18} /> My payslips
+        </h2>
+        {payslips.length === 0 ? (
+          <p className="mt-2 text-sm text-stone-600">Your payslips will appear here each month.</p>
+        ) : (
+          <ul className="mt-2 divide-y divide-stone-100 text-sm">
+            {payslips.map(({ payslip, run }) => (
+              <li key={payslip.id}>
+                <Link
+                  className="focus-ring flex items-center justify-between gap-3 py-2"
+                  href={`/staff/${token}/payslips/${payslip.id}`}
+                >
+                  <span className="font-bold">{monthLabel(monthKeyOf(run.period_month))}</span>
+                  <span className="text-right">
+                    <span className="font-black">{formatCurrency(fromFils(payslip.net_fils), restaurant)}</span>
+                    <span className="block text-xs text-stone-500">{PAYROLL_STATUS_LABELS[run.status]}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <p className="mt-6 text-center text-xs text-stone-400">Keep this link private. Save it to your home screen for quick access.</p>

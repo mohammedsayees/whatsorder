@@ -115,3 +115,26 @@ describe("staff leave migration", () => {
     expect(leave).toContain("reason text not null check (char_length(trim(reason)) between 1 and 300)");
   });
 });
+
+describe("staff payroll migration", () => {
+  const payroll = readFileSync(
+    join(process.cwd(), "supabase/migrations/20261229090000_staff_payroll.sql"),
+    "utf8"
+  ).toLowerCase();
+
+  it("keeps payroll owner-only with service-role-only writes", () => {
+    expect(payroll.match(/array\['restaurant_admin', 'owner'\]\)/g)).toHaveLength(2);
+    expect(payroll).not.toContain("'manager'");
+    expect(payroll).not.toMatch(/using \([^;]*is_super_admin/);
+    expect(payroll).not.toMatch(/for\s+(insert|update|delete|all)\s+to\s+(authenticated|anon)/);
+    expect(payroll).not.toMatch(/grant\s+(all|insert|update|delete)[^;]*to\s+(authenticated|anon)/);
+    expect(payroll).toContain("raise exception 'payroll must stay owner-only");
+  });
+
+  it("keeps payslips tenant-consistent and their totals balanced", () => {
+    expect(payroll).toContain("references public.staff_payroll_runs(id, restaurant_id)");
+    expect(payroll).toContain("references public.staff_members(id, restaurant_id)");
+    expect(payroll).toContain("check (gross_fils - deductions_fils = net_fils)");
+    expect(payroll).toContain("unique (restaurant_id, period_month)");
+  });
+});
