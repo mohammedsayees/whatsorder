@@ -1,0 +1,54 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const migration = readFileSync(
+  join(process.cwd(), "supabase/migrations/20261225090000_staff_management_phase1.sql"),
+  "utf8"
+).toLowerCase();
+
+function policyBody(name: string) {
+  const start = migration.indexOf(`create policy ${name}`);
+  expect(start).toBeGreaterThan(-1);
+  return migration.slice(start, migration.indexOf(";", start));
+}
+
+describe("staff management migration", () => {
+  it("scopes every table to a restaurant with tenant-consistent foreign keys", () => {
+    for (const table of ["staff_members", "staff_documents", "staff_compensation", "staff_portal_links"]) {
+      const start = migration.indexOf(`create table if not exists public.${table}`);
+      const body = migration.slice(start, migration.indexOf(");\n", start));
+      expect(body).toContain("restaurant_id uuid not null references public.restaurants(id)");
+    }
+    expect(migration.match(/references public\.staff_members\(id, restaurant_id\)/g)).toHaveLength(3);
+    expect(migration).toContain("references public.delivery_riders(id, restaurant_id)");
+  });
+
+  it("never grants anon/authenticated writes", () => {
+    expect(migration).not.toMatch(/for\s+(insert|update|delete|all)\s+to\s+(authenticated|anon)/);
+    expect(migration).not.toMatch(/grant\s+(all|insert|update|delete)[^;]*to\s+(authenticated|anon)/);
+    expect(migration).toContain("raise exception 'staff tables must not have write policies");
+  });
+
+  it("limits salaries to owners and keeps managers and super admins out", () => {
+    const policy = policyBody("staff_compensation_owner_read");
+    expect(policy).toContain("array['restaurant_admin', 'owner']");
+    expect(policy).not.toContain("manager");
+    expect(policy).not.toContain("is_super_admin");
+  });
+
+  it("keeps profiles and documents away from the staff dashboard role", () => {
+    for (const name of ["staff_members_management_read", "staff_documents_management_read"]) {
+      const policy = policyBody(name);
+      expect(policy).toContain("array['restaurant_admin', 'owner', 'manager']");
+      expect(policy).not.toContain("'staff'");
+    }
+  });
+
+  it("stores the private link only as hashes and exposes it to no JWT", () => {
+    expect(migration).toContain("token_hash text not null check (token_hash ~ '^[0-9a-f]{64}$')");
+    expect(migration).not.toMatch(/create policy \w+\s+on public\.staff_portal_links/);
+    const grantSelect = migration.slice(migration.indexOf("grant select on table"));
+    expect(grantSelect.slice(0, grantSelect.indexOf(";"))).not.toContain("staff_portal_links");
+  });
+});

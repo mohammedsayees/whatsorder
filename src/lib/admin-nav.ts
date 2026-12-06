@@ -81,7 +81,8 @@ export const POS_SECTION_HREFS = [
   "/admin/shifts",
   "/admin/business-days",
   "/admin/customers",
-  "/admin/jobs"
+  "/admin/jobs",
+  "/admin/staff"
 ] as const;
 
 const GROWTH_SECTION_FLAGS: Record<string, NavLockFlag> = {
