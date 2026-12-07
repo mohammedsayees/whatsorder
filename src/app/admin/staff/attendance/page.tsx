@@ -5,6 +5,7 @@ import {
   AddAttendanceForm,
   AttendanceSessionEditor,
   CafeLocationForm,
+  ClockRequestDecisionForm,
   LateRulesForm
 } from "@/components/admin/AttendanceForms";
 import { formatRestaurantShortDateTime, formatRestaurantTime } from "@/lib/date-time";
@@ -16,6 +17,7 @@ import {
   dayAttendance,
   isFlaggedLocation,
   isStaleOpenSession,
+  isoToLocal,
   summarizeDays,
   toLocalInputValue,
   type AttendanceSession,
@@ -26,6 +28,7 @@ import {
   getAttendanceSessions,
   getCafeLocation,
   getLateRules,
+  getPendingClockRequests,
   getOpenSessions,
   getRecentCorrections
 } from "@/lib/staff-attendance-data";
@@ -101,7 +104,9 @@ export default async function StaffAttendancePage({
   const to = weekView ? addDays(weekStart, 6) : date;
   const nowIso = new Date().toISOString();
 
-  const [staff, entries, sessions, openSessions, cafeInfo, corrections, leave, lateRules] = await Promise.all([
+  const statsFrom = addDays(today, -13);
+  const [staff, entries, sessions, openSessions, cafeInfo, corrections, leave, lateRules, clockRequests, recentSessions] =
+    await Promise.all([
     getRosterStaff(session.restaurantId, weekStart),
     getRosterEntries(session.restaurantId, from, to),
     getAttendanceSessions(session.restaurantId, from, to),
@@ -109,8 +114,20 @@ export default async function StaffAttendancePage({
     getCafeLocation(session.restaurantId),
     getRecentCorrections(session.restaurantId),
     getApprovedLeave(session.restaurantId, from, to),
-    getLateRules(session.restaurantId)
+    getLateRules(session.restaurantId),
+    getPendingClockRequests(session.restaurantId),
+    getAttendanceSessions(session.restaurantId, statsFrom, today)
   ]);
+  const staffPunches = recentSessions.flatMap((s) => [
+    s.in_source === "staff_link" ? s.in_location_status : null,
+    s.out_source === "staff_link" ? s.out_location_status : null
+  ]).filter((status): status is NonNullable<typeof status> => status !== null);
+  const punchStats = {
+    total: staffPunches.length,
+    inside: staffPunches.filter((status) => status === "inside").length,
+    noLocation: staffPunches.filter((status) => status === "unavailable").length,
+    away: staffPunches.filter((status) => status === "outside" || status === "low_accuracy").length
+  };
   const leaveByStaff = approvedLeaveByDate(leave, from, to);
   const names = new Map(staff.map((member) => [member.id, member.full_name]));
   const dates = weekView ? weekDates(weekStart) : [date];
@@ -147,6 +164,35 @@ export default async function StaffAttendancePage({
           Set the cafe location below so clock-ins can be checked against it. Until then punches are recorded without a
           location check.
         </p>
+      ) : null}
+
+      {clockRequests.length > 0 ? (
+        <section aria-label="Clock requests" className="mt-6 rounded-lg border border-amber-300 bg-amber-50 p-5 shadow-sm">
+          <h2 className="text-lg font-black">Asked to be clocked in or out ({clockRequests.length})</h2>
+          <p className="mt-1 text-sm text-stone-700">
+            Their phone wasn&apos;t at the cafe (or didn&apos;t share a location). Approving records the punch at the time
+            they asked.
+          </p>
+          <ul className="mt-3 divide-y divide-amber-200">
+            {clockRequests.map((request) => (
+              <li className="flex flex-wrap items-center justify-between gap-3 py-3" key={request.id}>
+                <div className="text-sm">
+                  <p className="font-black">
+                    {names.get(request.staff_id) ?? "Staff"} · clock {request.intent} at {time(request.requested_at)}
+                    {isoToLocal(request.requested_at, utcOffset).date !== today
+                      ? ` (${shortDate(isoToLocal(request.requested_at, utcOffset).date)})`
+                      : ""}
+                  </p>
+                  <p className="text-stone-700">
+                    <LocationBadge distance={request.distance_m} status={request.location_status} />
+                    {request.note ? <span className="ml-1">“{request.note}”</span> : null}
+                  </p>
+                </div>
+                <ClockRequestDecisionForm requestId={request.id} />
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       <section aria-label="Clocked in now" className={cardClass}>
@@ -350,17 +396,30 @@ export default async function StaffAttendancePage({
       <section aria-label="Cafe location" className={cardClass}>
         <h2 className="text-lg font-black">Cafe location</h2>
         <p className="mt-1 text-sm text-stone-600">
-          Clock-ins further than the radius from this point are flagged above (not blocked).{" "}
+          {cafeInfo.mode === "require"
+            ? "Staff can only clock in or out within the radius of this point; otherwise they ask a manager to approve the punch."
+            : "Clock-ins further than the radius from this point are flagged above (not blocked)."}{" "}
           {cafeInfo.source === "restaurant"
             ? "Currently using the restaurant's address pin; set a point here to override it."
             : cafeInfo.source === "custom"
               ? "Using the point set here."
               : null}
         </p>
+        {punchStats.total > 0 ? (
+          <p className="mt-2 text-sm font-bold text-stone-700">
+            Last 14 days: {punchStats.inside} of {punchStats.total} staff punches at the cafe
+            {punchStats.noLocation ? `, ${punchStats.noLocation} without a location` : ""}
+            {punchStats.away ? `, ${punchStats.away} away or unclear` : ""}.
+            {cafeInfo.mode === "flag" && punchStats.noLocation > 0
+              ? " Before requiring the cafe, ask staff to open their link in Chrome or Safari (not inside WhatsApp) and allow location."
+              : ""}
+          </p>
+        ) : null}
         <div className="mt-4">
           <CafeLocationForm
             latitude={cafeInfo.custom?.latitude ?? null}
             longitude={cafeInfo.custom?.longitude ?? null}
+            mode={cafeInfo.mode}
             radiusM={cafeInfo.radiusM}
           />
         </div>

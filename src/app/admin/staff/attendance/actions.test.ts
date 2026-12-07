@@ -10,6 +10,7 @@ vi.mock("@/lib/super-admin-auth", () => ({ requireRestaurantRole: vi.fn() }));
 
 import {
   addAttendanceSessionAction,
+  decideClockRequestAction,
   editAttendanceSessionAction,
   removeAttendanceSessionAction,
   saveAttendanceSettingsAction,
@@ -36,7 +37,7 @@ function fakeAdmin(results: Record<string, { data?: unknown; error?: unknown }> 
         return builder;
       };
     }
-    for (const passthrough of ["select", "gte", "lte"]) builder[passthrough] = () => builder;
+    for (const passthrough of ["select", "gte", "lte", "lt", "is"]) builder[passthrough] = () => builder;
     builder.eq = (column: string, value: unknown) => {
       call.filters.push([column, value]);
       return builder;
@@ -257,5 +258,128 @@ describe("saveLateRulesAction", () => {
     const result = await saveLateRulesAction({}, form({ ...values, deduction_days: "0.2" }));
     expect(result.error).toBeTruthy();
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("clock location mode", () => {
+  it("saves 'must be at the cafe', but only when the cafe location is known", async () => {
+    const { admin, calls } = fakeAdmin({ "restaurants.select": { data: { latitude: null, longitude: null } } });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    const noPin = await saveAttendanceSettingsAction({}, form({ radius_m: "100", clock_location_mode: "require" }));
+    expect(noPin.error).toContain("Set the cafe location");
+    expect(calls.some((call) => call.op === "upsert")).toBe(false);
+
+    const saved = await saveAttendanceSettingsAction(
+      {},
+      form({ latitude: "25.2", longitude: "55.27", radius_m: "150", clock_location_mode: "require" })
+    );
+    expect(saved.success).toContain("have to be at the cafe");
+    expect(calls.find((call) => call.op === "upsert")?.args[0]).toMatchObject({
+      restaurant_id: restaurantId,
+      radius_m: 150,
+      clock_location_mode: "require"
+    });
+  });
+});
+
+describe("decideClockRequestAction", () => {
+  const requestId = "93000000-0000-4000-8000-000000000001";
+  const request = {
+    id: requestId,
+    staff_id: staffId,
+    intent: "in",
+    requested_at: "2026-12-07T05:02:00.000Z",
+    session_id: null,
+    latitude: 25.21,
+    longitude: 55.27,
+    accuracy_m: 20,
+    distance_m: 1100,
+    location_status: "outside",
+    note: "GPS issue",
+    status: "pending"
+  };
+
+  it("approving a clock-in records it at the time they asked and logs a correction", async () => {
+    const { admin, calls } = fakeAdmin({
+      "staff_clock_requests.select": { data: request },
+      "staff_clock_requests.update": { data: [{ id: requestId }] },
+      "staff_attendance_sessions.insert": { data: { id: sessionId } }
+    });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+
+    const result = await decideClockRequestAction({}, form({ request_id: requestId, decision: "approve" }));
+    expect(result.success).toContain("clocked in");
+    const claim = calls.find((call) => call.table === "staff_clock_requests" && call.op === "update");
+    expect(claim?.args[0]).toMatchObject({ status: "approved", decided_by_user_id: "user-1" });
+    expect(claim?.filters).toEqual(expect.arrayContaining([["restaurant_id", restaurantId], ["status", "pending"]]));
+    expect(calls.find((call) => call.table === "staff_attendance_sessions" && call.op === "insert")?.args[0]).toMatchObject({
+      restaurant_id: restaurantId,
+      staff_id: staffId,
+      work_date: "2026-12-07",
+      clock_in_at: request.requested_at,
+      in_source: "manager",
+      in_location_status: "outside",
+      in_distance_m: 1100
+    });
+    expect(calls.find((call) => call.table === "staff_attendance_corrections")?.args[0]).toMatchObject({
+      action: "added",
+      reason: "Approved clock-in request (outside the cafe, 1100 m away)"
+    });
+  });
+
+  it("approving a clock-out closes the open shift; a closed shift puts the request back", async () => {
+    const outRequest = { ...request, intent: "out", session_id: sessionId };
+    const { admin, calls } = fakeAdmin({
+      "staff_clock_requests.select": { data: outRequest },
+      "staff_clock_requests.update": { data: [{ id: requestId }] },
+      "staff_attendance_sessions.update": { data: [{ id: sessionId, clock_in_at: "2026-12-07T01:00:00.000Z" }] }
+    });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    expect((await decideClockRequestAction({}, form({ request_id: requestId, decision: "approve" }))).success).toContain(
+      "clocked out"
+    );
+    const close = calls.find((call) => call.table === "staff_attendance_sessions");
+    expect(close?.args[0]).toMatchObject({ clock_out_at: outRequest.requested_at, out_source: "manager" });
+    expect(close?.filters).toEqual(expect.arrayContaining([["id", sessionId], ["restaurant_id", restaurantId]]));
+
+    const closed = fakeAdmin({
+      "staff_clock_requests.select": { data: outRequest },
+      "staff_clock_requests.update": { data: [{ id: requestId }] },
+      "staff_attendance_sessions.update": { data: [] }
+    });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(closed.admin as never);
+    expect((await decideClockRequestAction({}, form({ request_id: requestId, decision: "approve" }))).error).toContain(
+      "no longer open"
+    );
+    const updates = closed.calls.filter((call) => call.table === "staff_clock_requests" && call.op === "update");
+    expect(updates.at(-1)?.args[0]).toMatchObject({ status: "pending", decided_at: null });
+  });
+
+  it("won't approve a clock-in that overlaps recorded attendance", async () => {
+    const { admin, calls } = fakeAdmin({
+      "staff_clock_requests.select": { data: request },
+      "staff_attendance_sessions.list": {
+        data: [{ ...existing, clock_in_at: "2026-12-07T04:00:00.000Z", clock_out_at: "2026-12-07T12:00:00.000Z" }]
+      }
+    });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    expect((await decideClockRequestAction({}, form({ request_id: requestId, decision: "approve" }))).error).toContain("overlaps");
+    expect(calls.some((call) => call.op === "update" || call.op === "insert")).toBe(false);
+  });
+
+  it("rejects without touching attendance, and refuses requests already handled", async () => {
+    const { admin, calls } = fakeAdmin({
+      "staff_clock_requests.select": { data: request },
+      "staff_clock_requests.update": { data: [{ id: requestId }] }
+    });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    expect((await decideClockRequestAction({}, form({ request_id: requestId, decision: "reject" }))).success).toBe("Rejected.");
+    expect(calls.some((call) => call.table === "staff_attendance_sessions")).toBe(false);
+
+    const handled = fakeAdmin({ "staff_clock_requests.select": { data: { ...request, status: "approved" } } });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(handled.admin as never);
+    expect((await decideClockRequestAction({}, form({ request_id: requestId, decision: "approve" }))).error).toContain(
+      "already handled"
+    );
   });
 });

@@ -8,10 +8,15 @@ import { getRestaurantLocalization } from "@/lib/localization";
 import {
   ATTENDANCE_GRACE_MINUTES,
   LOCATION_STATUS_LABELS,
+  blockedClockMessage,
   classifyLocation,
+  clockLocationDecision,
+  clockRequestAlert,
   isFlaggedLocation,
   isoToLocal,
-  parseReportedPosition
+  parseLocationError,
+  parseReportedPosition,
+  type ClockBlockReason
 } from "@/lib/staff-attendance";
 import { getAttendanceSessions, getCafeLocation, getLateRules, getOpenSession } from "@/lib/staff-attendance-data";
 import { firstShiftStartIso, hasAlertTargets, lateAlertMessage, lateMinutesAt, lateWarningText } from "@/lib/staff-late";
@@ -21,7 +26,15 @@ import { STAFF_DEVICE_COOKIE, STAFF_TOKEN_PATTERN, resolveStaffForDevice } from 
 import { getSupabaseAdmin } from "@/lib/supabase";
 import type { RestaurantLocalization } from "@/lib/types";
 
-export type ClockState = { error?: string; success?: string; warning?: string };
+export type ClockState = {
+  error?: string;
+  success?: string;
+  warning?: string;
+  /** Set when the location rule refused the punch: the person can ask a manager. */
+  blocked?: { intent: "in" | "out"; reason: ClockBlockReason };
+};
+
+export type ClockRequestState = { error?: string; success?: string };
 
 function field(formData: FormData, key: string, maxLength: number) {
   return String(formData.get(key) ?? "").trim().slice(0, maxLength);
@@ -68,6 +81,24 @@ export async function clockAction(_previous: ClockState, formData: FormData): Pr
     accuracy: field(formData, "accuracy", 30)
   });
   const location = classifyLocation(cafeInfo.cafe, position);
+  const decision = clockLocationDecision({
+    mode: cafeInfo.mode === "require" ? "require" : "flag",
+    status: location.status,
+    distanceM: location.distanceM,
+    accuracyM: position?.accuracyM ?? null,
+    radiusM: cafeInfo.radiusM
+  });
+  if (!decision.allowed) {
+    return {
+      error: blockedClockMessage({
+        reason: decision.reason,
+        intent,
+        distanceM: location.distanceM,
+        locationError: parseLocationError(field(formData, "location_error", 20))
+      }),
+      blocked: { intent, reason: decision.reason }
+    };
+  }
   const now = new Date().toISOString();
   const prefix = intent === "in" ? "in" : "out";
   const punch = {
@@ -119,6 +150,14 @@ export async function clockAction(_previous: ClockState, formData: FormData): Pr
     if (!data || data.length === 0) return { error: "You're not clocked in." };
   }
 
+  // The punch went through, so any waiting "clock me in/out" request is moot.
+  await admin
+    .from("staff_clock_requests")
+    .update({ status: "cancelled" })
+    .eq("restaurant_id", staff.restaurantId)
+    .eq("staff_id", staff.staffId)
+    .eq("status", "pending");
+
   revalidatePath(`/staff/${token}`);
   const time = formatRestaurantTime(now, restaurant);
   const success = intent === "in" ? `Clocked in at ${time}.` : `Clocked out at ${time}.`;
@@ -135,6 +174,119 @@ export async function clockAction(_previous: ClockState, formData: FormData): Pr
     };
   }
   return lateWarning ? { success, warning: lateWarning } : { success };
+}
+
+/**
+ * When the location rule blocked a punch: ask a manager to clock this person
+ * in or out at this moment. Saves the request with where the phone said it
+ * was, and WhatsApps the owner's alert numbers/group.
+ */
+export async function requestClockAction(_previous: ClockRequestState, formData: FormData): Promise<ClockRequestState> {
+  const token = field(formData, "token", 80);
+  const intent = field(formData, "intent", 10);
+  const note = field(formData, "note", 200) || null;
+  if (!STAFF_TOKEN_PATTERN.test(token) || (intent !== "in" && intent !== "out")) {
+    return { error: "Refresh the page and try again." };
+  }
+  const jar = await cookies();
+  let staff: Awaited<ReturnType<typeof resolveStaffForDevice>>;
+  try {
+    staff = await resolveStaffForDevice(token, jar.get(STAFF_DEVICE_COOKIE)?.value);
+  } catch {
+    return { error: "Something went wrong. Please try again." };
+  }
+  if (!staff) return { error: "This link isn't active on this phone. Ask your manager." };
+  const admin = getSupabaseAdmin();
+  if (!admin) return { error: "Something went wrong. Please try again." };
+
+  let cafeInfo: Awaited<ReturnType<typeof getCafeLocation>>;
+  let open: Awaited<ReturnType<typeof getOpenSession>>;
+  try {
+    [cafeInfo, open] = await Promise.all([
+      getCafeLocation(staff.restaurantId),
+      getOpenSession(staff.restaurantId, staff.staffId)
+    ]);
+  } catch {
+    return { error: "Something went wrong. Please try again." };
+  }
+  if (intent === "in" && open) return { error: "You're already clocked in." };
+  if (intent === "out" && !open) return { error: "You're not clocked in." };
+
+  const position = parseReportedPosition({
+    latitude: field(formData, "latitude", 30),
+    longitude: field(formData, "longitude", 30),
+    accuracy: field(formData, "accuracy", 30)
+  });
+  const location = classifyLocation(cafeInfo.cafe, position);
+  const now = new Date().toISOString();
+  const { error } = await admin.from("staff_clock_requests").insert({
+    restaurant_id: staff.restaurantId,
+    staff_id: staff.staffId,
+    intent,
+    requested_at: now,
+    session_id: intent === "out" ? open?.id : null,
+    latitude: position?.latitude ?? null,
+    longitude: position?.longitude ?? null,
+    accuracy_m: position?.accuracyM ?? null,
+    distance_m: location.distanceM,
+    location_status: location.status,
+    note
+  });
+  if (error) {
+    return {
+      error: error.code === "23505" ? "You've already asked. Wait for your manager." : "Couldn't send the request. Please try again."
+    };
+  }
+
+  const { data: restaurantRow } = await admin
+    .from("restaurants")
+    .select("name,country_code,currency_code,locale,phone_country_code,time_zone")
+    .eq("id", staff.restaurantId)
+    .maybeSingle();
+  const restaurant = (restaurantRow ?? null) as (Partial<RestaurantLocalization> & { name?: string }) | null;
+  const time = formatRestaurantTime(now, restaurant);
+  const restaurantId = staff.restaurantId;
+  const message = clockRequestAlert({
+    staffName: staff.fullName,
+    restaurantName: restaurant?.name ?? "Staff",
+    intent,
+    time,
+    status: location.status,
+    distanceM: location.distanceM,
+    note
+  });
+  after(async () => {
+    try {
+      const rules = await getLateRules(restaurantId);
+      await sendStaffAlert({ restaurantId, rules, phoneCountryCode: restaurant?.phone_country_code, message });
+    } catch {
+      // Best effort: the request is on the attendance page either way.
+    }
+  });
+
+  revalidatePath(`/staff/${token}`);
+  revalidatePath("/admin/staff/attendance");
+  return { success: `Asked your manager to clock you ${intent} at ${time}. You'll see here when they approve.` };
+}
+
+/** Withdraw this person's waiting clock request. */
+export async function cancelClockRequestAction(formData: FormData): Promise<void> {
+  const token = field(formData, "token", 80);
+  const requestId = field(formData, "request_id", 80);
+  if (!STAFF_TOKEN_PATTERN.test(token)) return;
+  const jar = await cookies();
+  const staff = await resolveStaffForDevice(token, jar.get(STAFF_DEVICE_COOKIE)?.value).catch(() => null);
+  const admin = getSupabaseAdmin();
+  if (!staff || !admin) return;
+  await admin
+    .from("staff_clock_requests")
+    .update({ status: "cancelled" })
+    .eq("id", requestId)
+    .eq("restaurant_id", staff.restaurantId)
+    .eq("staff_id", staff.staffId)
+    .eq("status", "pending");
+  revalidatePath(`/staff/${token}`);
+  revalidatePath("/admin/staff/attendance");
 }
 
 /**

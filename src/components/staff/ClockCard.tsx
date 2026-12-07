@@ -1,55 +1,102 @@
 "use client";
 
-import { startTransition, useActionState, useState } from "react";
-import { Clock, Loader2, LogIn, LogOut } from "lucide-react";
-import { clockAction, type ClockState } from "@/app/staff/[token]/clock-actions";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { Clock, Loader2, LogIn, LogOut, MapPinOff } from "lucide-react";
+import {
+  cancelClockRequestAction,
+  clockAction,
+  requestClockAction,
+  type ClockRequestState,
+  type ClockState
+} from "@/app/staff/[token]/clock-actions";
 
 const initialState: ClockState = {};
+const initialRequestState: ClockRequestState = {};
+
+/** Browsers inside chat/social apps often can't share location. */
+const IN_APP_BROWSER = /WhatsApp|FBAN|FBAV|Instagram|Line\//i;
+
+type Position = { latitude: string; longitude: string; accuracy: string } | null;
 
 /**
  * Clock in/out. Asks the phone for its location once, at the tap, then sends
- * the punch; if location is refused or times out the punch still goes through
- * (and is flagged for the manager).
+ * the punch. When the restaurant requires being at the cafe and the punch is
+ * refused, the person can ask a manager to approve it instead.
  */
 export function ClockCard({
   token,
   clockedInSince,
-  todayRoster
+  todayRoster,
+  locationRequired,
+  pendingRequest,
+  rejectedRequest
 }: {
   token: string;
   /** Local time text, e.g. "7:02 AM", when clocked in. */
   clockedInSince: string | null;
   todayRoster: string | null;
+  locationRequired: boolean;
+  pendingRequest: { id: string; intent: "in" | "out"; time: string } | null;
+  /** A request a manager rejected today. */
+  rejectedRequest: { intent: "in" | "out"; time: string } | null;
 }) {
   const [state, formAction, pending] = useActionState(clockAction, initialState);
+  const [requestState, requestAction, requesting] = useActionState(requestClockAction, initialRequestState);
   const [locating, setLocating] = useState(false);
-  const busy = locating || pending;
+  const [inAppBrowser, setInAppBrowser] = useState(false);
+  const lastPosition = useRef<Position>(null);
+  const busy = locating || pending || requesting;
   const intent = clockedInSince ? "out" : "in";
+
+  useEffect(() => {
+    setInAppBrowser(IN_APP_BROWSER.test(navigator.userAgent));
+  }, []);
 
   function punch() {
     const data = new FormData();
     data.set("token", token);
     data.set("intent", intent);
-    const send = (position?: GeolocationPosition) => {
-      if (position) {
-        data.set("latitude", String(position.coords.latitude));
-        data.set("longitude", String(position.coords.longitude));
-        data.set("accuracy", String(position.coords.accuracy));
+    const send = (position?: GeolocationPosition, error?: string) => {
+      lastPosition.current = position
+        ? {
+            latitude: String(position.coords.latitude),
+            longitude: String(position.coords.longitude),
+            accuracy: String(position.coords.accuracy)
+          }
+        : null;
+      if (lastPosition.current) {
+        data.set("latitude", lastPosition.current.latitude);
+        data.set("longitude", lastPosition.current.longitude);
+        data.set("accuracy", lastPosition.current.accuracy);
       }
+      if (error) data.set("location_error", error);
       setLocating(false);
       startTransition(() => formAction(data));
     };
     setLocating(true);
     if (!("geolocation" in navigator)) {
-      send();
+      send(undefined, "unsupported");
       return;
     }
     navigator.geolocation.getCurrentPosition(
       (position) => send(position),
-      () => send(),
+      (error) => send(undefined, error.code === 1 ? "denied" : error.code === 3 ? "timeout" : "unavailable"),
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
   }
+
+  function askManager(formData: FormData) {
+    formData.set("token", token);
+    formData.set("intent", state.blocked?.intent ?? intent);
+    if (lastPosition.current) {
+      formData.set("latitude", lastPosition.current.latitude);
+      formData.set("longitude", lastPosition.current.longitude);
+      formData.set("accuracy", lastPosition.current.accuracy);
+    }
+    requestAction(formData);
+  }
+
+  const blocked = state.blocked && state.blocked.intent === intent && !requestState.success && !pendingRequest;
 
   return (
     <section className="mt-6 rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
@@ -57,6 +104,28 @@ export function ClockCard({
         <Clock size={18} /> {clockedInSince ? `Clocked in since ${clockedInSince}` : "Not clocked in"}
       </h2>
       <p className="mt-1 text-sm text-stone-600">{todayRoster ? `Today: ${todayRoster}` : "No shift on your roster today."}</p>
+
+      {inAppBrowser ? (
+        <p className="mt-3 flex gap-2 rounded-lg bg-amber-50 p-2 text-xs font-semibold text-amber-900">
+          <MapPinOff className="shrink-0" size={16} />
+          You opened this inside an app, which may not share your location. Open it in Chrome or Safari (menu → Open in
+          browser) and add it to your home screen.
+        </p>
+      ) : null}
+
+      {pendingRequest ? (
+        <div className="mt-4 rounded-lg bg-sky-50 p-3 text-sm font-semibold text-sky-900" role="status">
+          Waiting for your manager to clock you {pendingRequest.intent} at {pendingRequest.time}.
+          <form action={cancelClockRequestAction} className="mt-1">
+            <input name="token" type="hidden" value={token} />
+            <input name="request_id" type="hidden" value={pendingRequest.id} />
+            <button className="focus-ring rounded text-xs font-bold text-sky-900 underline" type="submit">
+              Cancel request
+            </button>
+          </form>
+        </div>
+      ) : null}
+
       <button
         className={`focus-ring mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-4 text-lg font-black text-white disabled:opacity-60 ${
           clockedInSince ? "bg-stone-900" : "bg-leaf"
@@ -68,7 +137,17 @@ export function ClockCard({
         {busy ? <Loader2 className="animate-spin" size={20} /> : clockedInSince ? <LogOut size={20} /> : <LogIn size={20} />}
         {locating ? "Checking location…" : clockedInSince ? "Clock out" : "Clock in"}
       </button>
-      <p className="mt-2 text-xs text-stone-500">Your location is checked once when you tap, to confirm you&apos;re at work.</p>
+      <p className="mt-2 text-xs text-stone-500">
+        {locationRequired
+          ? "You need to be at the cafe: your location is checked once when you tap."
+          : "Your location is checked once when you tap, to confirm you're at work."}
+      </p>
+
+      {rejectedRequest && rejectedRequest.intent === intent && !pendingRequest && !state.success ? (
+        <p className="mt-3 text-sm font-semibold text-rose-700">
+          Your manager didn&apos;t approve clocking you {rejectedRequest.intent} at {rejectedRequest.time}.
+        </p>
+      ) : null}
       {state.error ? (
         <p className="mt-3 text-sm font-semibold text-rose-700" role="alert">
           {state.error}
@@ -81,6 +160,36 @@ export function ClockCard({
       ) : null}
       {state.warning ? (
         <p className="mt-2 rounded-lg bg-amber-50 p-2 text-xs font-semibold text-amber-900">{state.warning}</p>
+      ) : null}
+
+      {blocked ? (
+        <form action={askManager} className="mt-3 grid gap-2 rounded-lg border border-stone-200 p-3">
+          <p className="text-sm font-bold">At work but can&apos;t {intent === "in" ? "clock in" : "clock out"}?</p>
+          <input
+            className="focus-ring rounded-lg border border-stone-200 px-2 py-2 text-sm"
+            maxLength={200}
+            name="note"
+            placeholder="What happened? (optional)"
+          />
+          <button
+            className="focus-ring inline-flex items-center justify-center gap-2 rounded-lg border border-stone-900 px-3 py-2 text-sm font-black disabled:opacity-60"
+            disabled={busy}
+            type="submit"
+          >
+            {requesting ? <Loader2 className="animate-spin" size={14} /> : null}
+            Ask my manager to clock me {intent}
+          </button>
+        </form>
+      ) : null}
+      {requestState.error ? (
+        <p className="mt-2 text-sm font-semibold text-rose-700" role="alert">
+          {requestState.error}
+        </p>
+      ) : null}
+      {requestState.success && !pendingRequest ? (
+        <p className="mt-2 text-sm font-semibold text-leaf" role="status">
+          {requestState.success}
+        </p>
       ) : null}
     </section>
   );

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  blockedClockMessage,
   classifyLocation,
+  clockLocationDecision,
+  clockRequestAlert,
   dayAttendance,
   fromLocalInputValue,
   isoToLocal,
@@ -192,5 +195,68 @@ describe("leave in attendance", () => {
     });
     expect(day.status).toBe("on_leave");
     expect(summarizeDays([day])).toMatchObject({ absences: 0, leaveDays: 1 });
+  });
+});
+
+describe("clockLocationDecision", () => {
+  const base = { mode: "require" as const, radiusM: 100 };
+
+  it("flag mode allows everything", () => {
+    expect(clockLocationDecision({ ...base, mode: "flag", status: "unavailable", distanceM: null, accuracyM: null })).toEqual({
+      allowed: true
+    });
+  });
+
+  it("require mode allows the cafe (or no cafe set) and blocks no location or outside", () => {
+    expect(clockLocationDecision({ ...base, status: "inside", distanceM: 40, accuracyM: 20 }).allowed).toBe(true);
+    expect(clockLocationDecision({ ...base, status: "not_configured", distanceM: null, accuracyM: null }).allowed).toBe(true);
+    expect(clockLocationDecision({ ...base, status: "unavailable", distanceM: null, accuracyM: null })).toEqual({
+      allowed: false,
+      reason: "no_location"
+    });
+    expect(clockLocationDecision({ ...base, status: "outside", distanceM: 400, accuracyM: 30 })).toEqual({
+      allowed: false,
+      reason: "outside"
+    });
+  });
+
+  it("gives an imprecise fix the benefit of the doubt only if it could be at the cafe", () => {
+    expect(clockLocationDecision({ ...base, status: "low_accuracy", distanceM: 250, accuracyM: 200 }).allowed).toBe(true);
+    expect(clockLocationDecision({ ...base, status: "low_accuracy", distanceM: 900, accuracyM: 300 })).toEqual({
+      allowed: false,
+      reason: "unclear"
+    });
+    expect(clockLocationDecision({ ...base, status: "low_accuracy", distanceM: 1500, accuracyM: 2000 })).toEqual({
+      allowed: false,
+      reason: "unclear"
+    });
+  });
+});
+
+describe("clock messages", () => {
+  it("tells staff why the punch was refused and how to fix it", () => {
+    expect(blockedClockMessage({ reason: "outside", intent: "in", distanceM: 2140, locationError: null })).toBe(
+      "You're about 2.1 km from the cafe. You can only clock in at the cafe."
+    );
+    expect(blockedClockMessage({ reason: "no_location", intent: "out", distanceM: null, locationError: "denied" })).toContain(
+      "open it in Chrome or Safari"
+    );
+    expect(blockedClockMessage({ reason: "no_location", intent: "in", distanceM: null, locationError: "timeout" })).toContain(
+      "didn't share a location in time"
+    );
+  });
+
+  it("alerts the owner with where the phone was", () => {
+    expect(
+      clockRequestAlert({
+        staffName: "Ali",
+        restaurantName: "Chai Xpress",
+        intent: "in",
+        time: "9:02 AM",
+        status: "unavailable",
+        distanceM: null,
+        note: null
+      })
+    ).toBe("🕒 Chai Xpress: Ali asked to be clocked in at 9:02 AM (location not shared). Approve or reject in Staff → Attendance.");
   });
 });

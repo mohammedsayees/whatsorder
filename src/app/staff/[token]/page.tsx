@@ -9,7 +9,12 @@ import { AdvanceRequestForm } from "@/components/staff/AdvanceRequestForm";
 import { ActivateStaffLink } from "@/components/staff/ActivateStaffLink";
 import { ClockCard } from "@/components/staff/ClockCard";
 import { LeaveRequestForm } from "@/components/staff/LeaveRequestForm";
-import { getOpenSession } from "@/lib/staff-attendance-data";
+import {
+  getCafeLocation,
+  getLatestDecidedClockRequest,
+  getOpenSession,
+  getPendingClockRequests
+} from "@/lib/staff-attendance-data";
 import { formatRestaurantDate, formatRestaurantTime, getRestaurantDateKey } from "@/lib/date-time";
 import {
   EMPLOYMENT_TYPE_LABELS,
@@ -91,6 +96,21 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
   let advances: SalaryAdvance[] = [];
   let repayments: AdvanceRepayment[] = [];
   let advanceRoom: Awaited<ReturnType<typeof getAdvanceRoom>> = null;
+  let locationRequired = false;
+  let pendingClock: Awaited<ReturnType<typeof getPendingClockRequests>>[number] | null = null;
+  let decidedClock: Awaited<ReturnType<typeof getLatestDecidedClockRequest>> = null;
+  try {
+    const [cafeInfo, pendingClocks, decided] = await Promise.all([
+      getCafeLocation(restaurant.id),
+      getPendingClockRequests(restaurant.id, staff.id),
+      getLatestDecidedClockRequest(restaurant.id, staff.id)
+    ]);
+    locationRequired = cafeInfo.mode === "require" && cafeInfo.cafe !== null;
+    pendingClock = pendingClocks[0] ?? null;
+    decidedClock = decided;
+  } catch {
+    pendingClock = null;
+  }
   try {
     [roster, openSession, leaveRequests, leaveAdjustments, payslips, advances, repayments] = await Promise.all([
       getPublishedRosterForStaff(restaurant.id, staff.id, [thisWeek, addDays(thisWeek, 7)]),
@@ -135,6 +155,17 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
 
       <ClockCard
         clockedInSince={openSession ? formatRestaurantTime(openSession.clock_in_at, restaurant) : null}
+        locationRequired={locationRequired}
+        pendingRequest={
+          pendingClock
+            ? { id: pendingClock.id, intent: pendingClock.intent, time: formatRestaurantTime(pendingClock.requested_at, restaurant) }
+            : null
+        }
+        rejectedRequest={
+          decidedClock?.status === "rejected" && getRestaurantDateKey(new Date(decidedClock.requested_at), restaurant) === today
+            ? { intent: decidedClock.intent, time: formatRestaurantTime(decidedClock.requested_at, restaurant) }
+            : null
+        }
         todayRoster={todayLine && todayLine.text !== "Not scheduled" ? todayLine.text : null}
         token={token}
       />

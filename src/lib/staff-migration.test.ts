@@ -215,3 +215,23 @@ describe("staff advance limit migration", () => {
     expect(sql).toContain("raise exception 'staff_attendance_settings must not have write policies'");
   });
 });
+
+describe("staff clock location rule migration", () => {
+  const sql = readFileSync(
+    join(process.cwd(), "supabase/migrations/20270103090000_staff_clock_location_rule.sql"),
+    "utf8"
+  ).toLowerCase();
+
+  it("defaults to flag-only and keeps requests tenant-consistent with one pending per person", () => {
+    expect(sql).toContain("add column if not exists clock_location_mode text not null default 'flag'");
+    expect(sql).toContain("references public.staff_members(id, restaurant_id)");
+    expect(sql).toContain("on public.staff_clock_requests(restaurant_id, staff_id)\nwhere status = 'pending'");
+  });
+
+  it("is management-read, service-role-write", () => {
+    expect(sql).toContain("array['restaurant_admin', 'owner', 'manager']");
+    expect(sql).not.toMatch(/for\s+(insert|update|delete|all)\s+to\s+(authenticated|anon)/);
+    expect(sql).not.toMatch(/grant\s+(all|insert|update|delete)[^;]*to\s+(authenticated|anon)/);
+    expect(sql).toContain("revoke all on table public.staff_clock_requests from public, anon, authenticated");
+  });
+});

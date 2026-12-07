@@ -3,8 +3,10 @@
 import { useActionState, useState, useTransition } from "react";
 import { Loader2, LocateFixed } from "lucide-react";
 import { MAX_ALERT_PHONES, type LateRules } from "@/lib/staff-late";
+import { CLOCK_LOCATION_MODES, CLOCK_LOCATION_MODE_LABELS, type ClockLocationMode } from "@/lib/staff-attendance";
 import {
   addAttendanceSessionAction,
+  decideClockRequestAction,
   editAttendanceSessionAction,
   loadWhatsAppGroupsAction,
   removeAttendanceSessionAction,
@@ -38,11 +40,13 @@ function Feedback({ state }: { state: AttendanceFormState }) {
 export function CafeLocationForm({
   latitude,
   longitude,
-  radiusM
+  radiusM,
+  mode
 }: {
   latitude: number | null;
   longitude: number | null;
   radiusM: number;
+  mode: ClockLocationMode;
 }) {
   const [state, formAction, pending] = useActionState(saveAttendanceSettingsAction, initialState);
   const [lat, setLat] = useState(latitude === null ? "" : String(latitude));
@@ -94,6 +98,16 @@ export function CafeLocationForm({
         {pending ? <Loader2 className="animate-spin" size={14} /> : null}
         Save
       </button>
+      <label className="text-xs font-bold sm:col-span-4">
+        Clocking in away from the cafe
+        <select className={inputClass} defaultValue={mode} name="clock_location_mode">
+          {CLOCK_LOCATION_MODES.map((value) => (
+            <option key={value} value={value}>
+              {CLOCK_LOCATION_MODE_LABELS[value]}
+            </option>
+          ))}
+        </select>
+      </label>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-4">
         <button className={`${buttonClass} border border-stone-200 bg-white`} disabled={locating} onClick={useHere} type="button">
           {locating ? <Loader2 className="animate-spin" size={14} /> : <LocateFixed size={14} />}
@@ -349,6 +363,30 @@ export function LateRulesForm({ rules }: { rules: LateRules }) {
         </button>
         <Feedback state={state} />
       </div>
+    </form>
+  );
+}
+
+/** Approve or reject a staff "clock me in/out" request. */
+export function ClockRequestDecisionForm({ requestId }: { requestId: string }) {
+  const [state, formAction, pending] = useActionState(decideClockRequestAction, initialState);
+  if (state.success) return <Feedback state={state} />;
+  return (
+    <form action={formAction} className="flex flex-wrap items-center gap-2">
+      <input name="request_id" type="hidden" value={requestId} />
+      <button className={`${buttonClass} bg-leaf text-white`} disabled={pending} name="decision" type="submit" value="approve">
+        {pending ? <Loader2 className="animate-spin" size={14} /> : null} Approve
+      </button>
+      <button
+        className={`${buttonClass} border border-stone-200 bg-white text-rose-700`}
+        disabled={pending}
+        name="decision"
+        type="submit"
+        value="reject"
+      >
+        Reject
+      </button>
+      <Feedback state={state} />
     </form>
   );
 }

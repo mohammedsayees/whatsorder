@@ -7,13 +7,14 @@ import { parseLateRules } from "@/lib/staff-late";
 import { normalizeCustomerPhone } from "@/lib/whatsapp";
 import { listWhatsAppWebGroups } from "@/lib/whatsapp-integration";
 import {
+  LOCATION_STATUS_LABELS,
   fromLocalInputValue,
   isoToLocal,
   parseReportedPosition,
   rangesOverlap,
   type AttendanceSession
 } from "@/lib/staff-attendance";
-import { SESSION_COLUMNS } from "@/lib/staff-attendance-data";
+import { CLOCK_REQUEST_COLUMNS, SESSION_COLUMNS, type ClockRequest } from "@/lib/staff-attendance-data";
 import { worksOn } from "@/lib/staff-roster";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -58,6 +59,17 @@ export async function saveAttendanceSettingsAction(
   if (!Number.isInteger(radius) || radius < 25 || radius > 2000) {
     return { error: "The radius must be between 25 and 2000 metres." };
   }
+  const mode = field(formData, "clock_location_mode", 10) === "require" ? "require" : "flag";
+  if (mode === "require" && !point) {
+    const { data: pin } = await admin
+      .from("restaurants")
+      .select("latitude,longitude")
+      .eq("id", session.restaurantId)
+      .maybeSingle();
+    if (pin?.latitude == null || pin?.longitude == null) {
+      return { error: "Set the cafe location before requiring staff to be at the cafe." };
+    }
+  }
 
   const { error } = await admin.from("staff_attendance_settings").upsert(
     {
@@ -65,6 +77,7 @@ export async function saveAttendanceSettingsAction(
       latitude: point?.latitude ?? null,
       longitude: point?.longitude ?? null,
       radius_m: radius,
+      clock_location_mode: mode,
       updated_by_user_id: session.userId,
       updated_at: new Date().toISOString()
     },
@@ -72,7 +85,12 @@ export async function saveAttendanceSettingsAction(
   );
   if (error) return { error: "The cafe location could not be saved. Please try again." };
   revalidateAttendance();
-  return { success: "Cafe location saved." };
+  return {
+    success:
+      mode === "require"
+        ? "Saved. Staff now have to be at the cafe to clock in or out."
+        : "Saved. Punches away from the cafe are flagged, not blocked."
+  };
 }
 
 /** Owner only: late-arrival alerts and the optional payroll deduction. */
@@ -350,4 +368,137 @@ export async function removeAttendanceSessionAction(
 
   revalidateAttendance();
   return { success: "Removed." };
+}
+
+/**
+ * Approve or reject a staff "clock me in/out" request (made when the location
+ * rule blocked their punch). Approving records the punch at the time they
+ * asked, marked as added by a manager, and logs a correction.
+ */
+export async function decideClockRequestAction(
+  _previous: AttendanceFormState,
+  formData: FormData
+): Promise<AttendanceFormState> {
+  const session = await managers();
+  const admin = getSupabaseAdmin();
+  if (!admin) return { error: "Attendance is unavailable." };
+  const { utcOffset } = getRestaurantLocalization(session.restaurant);
+  const requestId = field(formData, "request_id", 80);
+  const decision = field(formData, "decision", 10);
+  if (!UUID_PATTERN.test(requestId) || (decision !== "approve" && decision !== "reject")) {
+    return { error: "Refresh and try again." };
+  }
+
+  const { data } = await admin
+    .from("staff_clock_requests")
+    .select(CLOCK_REQUEST_COLUMNS)
+    .eq("id", requestId)
+    .eq("restaurant_id", session.restaurantId)
+    .maybeSingle();
+  const request = data as ClockRequest | null;
+  if (!request || request.status !== "pending") return { error: "This request was already handled." };
+  if (decision === "approve" && request.intent === "in") {
+    const nearby = await staffSessions(session.restaurantId, request.staff_id, request.requested_at);
+    if (nearby.some((other) => rangesOverlap({ start: request.requested_at, end: null }, { start: other.clock_in_at, end: other.clock_out_at }))) {
+      return { error: "This overlaps attendance already recorded for them. Reject it, or fix the day view." };
+    }
+  }
+
+  // Claim it first, so two managers can't both approve it.
+  const decidedAt = new Date().toISOString();
+  const { data: claimed, error: claimError } = await admin
+    .from("staff_clock_requests")
+    .update({
+      status: decision === "approve" ? "approved" : "rejected",
+      decided_by_user_id: session.userId,
+      decided_at: decidedAt
+    })
+    .eq("id", requestId)
+    .eq("restaurant_id", session.restaurantId)
+    .eq("status", "pending")
+    .select("id");
+  if (claimError) return { error: "Couldn't save. Please try again." };
+  if (!claimed || claimed.length === 0) return { error: "This request was already handled." };
+  if (decision === "reject") {
+    revalidateAttendance();
+    return { success: "Rejected." };
+  }
+
+  const reason = `Approved clock-${request.intent} request (${LOCATION_STATUS_LABELS[request.location_status].toLowerCase()}${
+    request.distance_m !== null ? `, ${Math.round(request.distance_m)} m away` : ""
+  })`;
+  const location = (prefix: "in" | "out") => ({
+    [`${prefix}_latitude`]: request.latitude,
+    [`${prefix}_longitude`]: request.longitude,
+    [`${prefix}_accuracy_m`]: request.accuracy_m,
+    [`${prefix}_distance_m`]: request.distance_m,
+    [`${prefix}_location_status`]: request.location_status
+  });
+  const undo = async () => {
+    await admin
+      .from("staff_clock_requests")
+      .update({ status: "pending", decided_by_user_id: null, decided_at: null })
+      .eq("id", requestId)
+      .eq("restaurant_id", session.restaurantId);
+  };
+
+  if (request.intent === "in") {
+    const { data: created, error } = await admin
+      .from("staff_attendance_sessions")
+      .insert({
+        restaurant_id: session.restaurantId,
+        staff_id: request.staff_id,
+        work_date: isoToLocal(request.requested_at, utcOffset).date,
+        clock_in_at: request.requested_at,
+        in_source: "manager",
+        ...location("in")
+      })
+      .select("id")
+      .single();
+    if (error || !created) {
+      await undo();
+      return {
+        error: error?.code === "23505" ? "They're already clocked in. Reject this request instead." : "Couldn't save. Please try again."
+      };
+    }
+    await admin.from("staff_clock_requests").update({ session_id: created.id }).eq("id", requestId).eq("restaurant_id", session.restaurantId);
+    await admin.from("staff_attendance_corrections").insert({
+      restaurant_id: session.restaurantId,
+      staff_id: request.staff_id,
+      session_id: created.id,
+      action: "added",
+      new_clock_in_at: request.requested_at,
+      reason,
+      corrected_by_user_id: session.userId
+    });
+  } else {
+    const { data: updated, error } = await admin
+      .from("staff_attendance_sessions")
+      .update({ clock_out_at: request.requested_at, out_source: "manager", ...location("out") })
+      .eq("id", request.session_id as string)
+      .eq("restaurant_id", session.restaurantId)
+      .eq("staff_id", request.staff_id)
+      .is("clock_out_at", null)
+      .lt("clock_in_at", request.requested_at)
+      .select("id,clock_in_at");
+    const closed = (updated ?? [])[0] as { id: string; clock_in_at: string } | undefined;
+    if (error || !closed) {
+      await undo();
+      return { error: "That shift is no longer open. Fix it in the day view and reject this request." };
+    }
+    await admin.from("staff_attendance_corrections").insert({
+      restaurant_id: session.restaurantId,
+      staff_id: request.staff_id,
+      session_id: closed.id,
+      action: "clocked_out",
+      old_clock_in_at: closed.clock_in_at,
+      new_clock_in_at: closed.clock_in_at,
+      new_clock_out_at: request.requested_at,
+      reason,
+      corrected_by_user_id: session.userId
+    });
+  }
+
+  revalidateAttendance();
+  return { success: request.intent === "in" ? "Approved: clocked in." : "Approved: clocked out." };
 }
