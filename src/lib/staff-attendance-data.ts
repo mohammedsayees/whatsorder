@@ -2,6 +2,7 @@ import "server-only";
 
 import type { AttendanceSession, CafeLocation } from "@/lib/staff-attendance";
 import { DEFAULT_ATTENDANCE_RADIUS_M } from "@/lib/staff-attendance";
+import { DEFAULT_LATE_RULES, type LateRules } from "@/lib/staff-late";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 // Attendance reads. Callers must already have checked the session's role or
@@ -24,6 +25,39 @@ export type CafeLocationInfo = {
   radiusM: number;
   custom: { latitude: number; longitude: number } | null;
 };
+
+type LateRulesRow = {
+  late_alert_phones: string[] | null;
+  late_alert_minutes: number | null;
+  late_deduction_enabled: boolean | null;
+  late_deduction_after_minutes: number | null;
+  late_deduction_count: number | null;
+  late_deduction_days: number | string | null;
+  late_deduction_repeats: boolean | null;
+};
+
+/** The owner's late-arrival rules (defaults when none are saved). */
+export async function getLateRules(restaurantId: string): Promise<LateRules> {
+  const { data, error } = await requireAdmin()
+    .from("staff_attendance_settings")
+    .select(
+      "late_alert_phones,late_alert_minutes,late_deduction_enabled,late_deduction_after_minutes,late_deduction_count,late_deduction_days,late_deduction_repeats"
+    )
+    .eq("restaurant_id", restaurantId)
+    .maybeSingle();
+  if (error) throw new Error("Late rules could not be loaded.");
+  const row = data as LateRulesRow | null;
+  if (!row) return { ...DEFAULT_LATE_RULES };
+  return {
+    alertPhones: row.late_alert_phones ?? [],
+    alertMinutes: Number(row.late_alert_minutes ?? DEFAULT_LATE_RULES.alertMinutes),
+    deductionEnabled: Boolean(row.late_deduction_enabled),
+    deductionAfterMinutes: Number(row.late_deduction_after_minutes ?? DEFAULT_LATE_RULES.deductionAfterMinutes),
+    deductionCount: Number(row.late_deduction_count ?? DEFAULT_LATE_RULES.deductionCount),
+    deductionDays: Number(row.late_deduction_days ?? DEFAULT_LATE_RULES.deductionDays),
+    deductionRepeats: row.late_deduction_repeats ?? DEFAULT_LATE_RULES.deductionRepeats
+  };
+}
 
 export async function getCafeLocation(restaurantId: string): Promise<CafeLocationInfo> {
   const admin = requireAdmin();

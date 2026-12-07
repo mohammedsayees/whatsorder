@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { getRestaurantLocalization } from "@/lib/localization";
-import { STAFF_MANAGEMENT_ROLES } from "@/lib/staff";
+import { STAFF_MANAGEMENT_ROLES, STAFF_SALARY_ROLES } from "@/lib/staff";
+import { parseLateRules } from "@/lib/staff-late";
+import { normalizeCustomerPhone } from "@/lib/whatsapp";
 import {
   fromLocalInputValue,
   isoToLocal,
@@ -70,6 +72,48 @@ export async function saveAttendanceSettingsAction(
   if (error) return { error: "The cafe location could not be saved. Please try again." };
   revalidateAttendance();
   return { success: "Cafe location saved." };
+}
+
+/** Owner only: late-arrival alerts and the optional payroll deduction. */
+export async function saveLateRulesAction(_previous: AttendanceFormState, formData: FormData): Promise<AttendanceFormState> {
+  const session = await requireRestaurantRole([...STAFF_SALARY_ROLES]);
+  const admin = getSupabaseAdmin();
+  if (!admin) return { error: "Attendance is unavailable." };
+  const countryCode = session.restaurant.phone_country_code ?? "971";
+  const parsed = parseLateRules(
+    {
+      phones: formData.getAll("alert_phone").map((value) => String(value).slice(0, 30)),
+      alertMinutes: field(formData, "alert_minutes", 4),
+      deductionEnabled: formData.get("deduction_enabled") === "on",
+      deductionAfterMinutes: field(formData, "deduction_after_minutes", 4),
+      deductionCount: field(formData, "deduction_count", 3),
+      deductionDays: field(formData, "deduction_days", 4),
+      deductionRepeats: formData.get("deduction_repeats") === "on"
+    },
+    (value) => normalizeCustomerPhone(value, countryCode)
+  );
+  if (!parsed.ok) return { error: parsed.error };
+  const rules = parsed.value;
+
+  const { error } = await admin.from("staff_attendance_settings").upsert(
+    {
+      restaurant_id: session.restaurantId,
+      late_alert_phones: rules.alertPhones,
+      late_alert_minutes: rules.alertMinutes,
+      late_deduction_enabled: rules.deductionEnabled,
+      late_deduction_after_minutes: rules.deductionAfterMinutes,
+      late_deduction_count: rules.deductionCount,
+      late_deduction_days: rules.deductionDays,
+      late_deduction_repeats: rules.deductionRepeats,
+      updated_by_user_id: session.userId,
+      updated_at: new Date().toISOString()
+    },
+    { onConflict: "restaurant_id" }
+  );
+  if (error) return { error: "The late rules could not be saved. Please try again." };
+  revalidateAttendance();
+  revalidatePath("/admin/staff/payroll");
+  return { success: "Late rules saved." };
 }
 
 async function staffSessions(restaurantId: string, staffId: string, aroundIso: string) {

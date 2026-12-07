@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
-import { AddAttendanceForm, AttendanceSessionEditor, CafeLocationForm } from "@/components/admin/AttendanceForms";
+import {
+  AddAttendanceForm,
+  AttendanceSessionEditor,
+  CafeLocationForm,
+  LateRulesForm
+} from "@/components/admin/AttendanceForms";
 import { formatRestaurantShortDateTime, formatRestaurantTime } from "@/lib/date-time";
 import { getRestaurantLocalization } from "@/lib/localization";
-import { STAFF_MANAGEMENT_ROLES, parseDateKey } from "@/lib/staff";
+import { STAFF_MANAGEMENT_ROLES, canViewStaffSalaries, parseDateKey } from "@/lib/staff";
 import {
+  ATTENDANCE_GRACE_MINUTES,
   LOCATION_STATUS_LABELS,
   dayAttendance,
   isFlaggedLocation,
@@ -19,6 +25,7 @@ import {
 import {
   getAttendanceSessions,
   getCafeLocation,
+  getLateRules,
   getOpenSessions,
   getRecentCorrections
 } from "@/lib/staff-attendance-data";
@@ -38,6 +45,7 @@ import {
 import { getRosterEntries, getRosterStaff } from "@/lib/staff-roster-data";
 import { approvedLeaveByDate } from "@/lib/staff-leave";
 import { getApprovedLeave } from "@/lib/staff-leave-data";
+import { describeDeductionRule } from "@/lib/staff-late";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 
 export const dynamic = "force-dynamic";
@@ -93,14 +101,15 @@ export default async function StaffAttendancePage({
   const to = weekView ? addDays(weekStart, 6) : date;
   const nowIso = new Date().toISOString();
 
-  const [staff, entries, sessions, openSessions, cafeInfo, corrections, leave] = await Promise.all([
+  const [staff, entries, sessions, openSessions, cafeInfo, corrections, leave, lateRules] = await Promise.all([
     getRosterStaff(session.restaurantId, weekStart),
     getRosterEntries(session.restaurantId, from, to),
     getAttendanceSessions(session.restaurantId, from, to),
     getOpenSessions(session.restaurantId),
     getCafeLocation(session.restaurantId),
     getRecentCorrections(session.restaurantId),
-    getApprovedLeave(session.restaurantId, from, to)
+    getApprovedLeave(session.restaurantId, from, to),
+    getLateRules(session.restaurantId)
   ]);
   const leaveByStaff = approvedLeaveByDate(leave, from, to);
   const names = new Map(staff.map((member) => [member.id, member.full_name]));
@@ -355,6 +364,24 @@ export default async function StaffAttendancePage({
             radiusM={cafeInfo.radiusM}
           />
         </div>
+      </section>
+
+      <section aria-label="Late rules" className={cardClass} id="late-rules">
+        <h2 className="text-lg font-black">Late rules</h2>
+        <p className="mt-1 text-sm text-stone-600">
+          Staff see a warning on their phone when they clock in more than {ATTENDANCE_GRACE_MINUTES} minutes after their
+          first shift starts.{" "}
+          {lateRules.deductionEnabled
+            ? `Payroll deducts ${describeDeductionRule(lateRules)}.`
+            : "Payroll deduction for late arrivals is off."}
+        </p>
+        {canViewStaffSalaries(session.role) ? (
+          <div className="mt-4">
+            <LateRulesForm rules={lateRules} />
+          </div>
+        ) : (
+          <p className="mt-2 text-xs font-bold text-stone-500">Only the owner can change these rules.</p>
+        )}
       </section>
 
       <section aria-label="Recent changes" className={cardClass}>

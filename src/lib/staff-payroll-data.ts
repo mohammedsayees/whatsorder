@@ -12,6 +12,8 @@ import {
   type PayslipLine
 } from "@/lib/staff-payroll";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { getLateRules } from "@/lib/staff-attendance-data";
+import { countLateArrivals, latePenaltyDays } from "@/lib/staff-late";
 
 // Payroll reads. Salary data: callers must have checked the owner roles
 // (STAFF_SALARY_ROLES), or resolved the staff link for this phone and only
@@ -180,10 +182,11 @@ export type PayrollCandidate = {
 export async function buildPayrollCandidates(
   restaurantId: string,
   month: PayrollMonth,
+  utcOffset: string,
   manualLinesFor: (staffId: string) => PayslipLine[] = () => []
 ): Promise<{ candidates: PayrollCandidate[]; missingSalary: PayrollMember[] }> {
   const admin = requireAdmin();
-  const [staffResult, compensationResult, leaveResult, sessionResult] = await Promise.all([
+  const [staffResult, compensationResult, leaveResult, sessionResult, rosterResult, lateRules] = await Promise.all([
     admin
       .from("staff_members")
       .select("id,full_name,job_title,joining_date,leaving_date,status")
@@ -209,9 +212,17 @@ export async function buildPayrollCandidates(
       .eq("restaurant_id", restaurantId)
       .gte("work_date", month.start)
       .lte("work_date", month.end)
-      .limit(10000)
+      .limit(10000),
+    admin
+      .from("staff_roster_entries")
+      .select("staff_id,work_date,entry_kind,start_time,end_time")
+      .eq("restaurant_id", restaurantId)
+      .gte("work_date", month.start)
+      .lte("work_date", month.end)
+      .limit(10000),
+    getLateRules(restaurantId)
   ]);
-  if (staffResult.error || compensationResult.error || leaveResult.error || sessionResult.error) {
+  if (staffResult.error || compensationResult.error || leaveResult.error || sessionResult.error || rosterResult.error) {
     throw new Error("Payroll data could not be loaded.");
   }
 
@@ -228,6 +239,26 @@ export async function buildPayrollCandidates(
     clock_in_at: string;
     clock_out_at: string | null;
   }>;
+
+  const roster = (rosterResult.data ?? []) as Array<{
+    staff_id: string;
+    work_date: string;
+    entry_kind: "shift" | "day_off";
+    start_time: string | null;
+    end_time: string | null;
+  }>;
+  const lateFor = (staffId: string) => {
+    if (!lateRules.deductionEnabled) return undefined;
+    const arrivals = countLateArrivals({
+      entries: roster.filter((entry) => entry.staff_id === staffId),
+      sessions: sessions.filter((session) => session.staff_id === staffId),
+      utcOffset,
+      afterMinutes: lateRules.deductionAfterMinutes,
+      from: month.start,
+      to: month.end
+    });
+    return { arrivals, penaltyDays: latePenaltyDays(arrivals, lateRules), afterMinutes: lateRules.deductionAfterMinutes };
+  };
 
   const candidates: PayrollCandidate[] = [];
   const missingSalary: PayrollMember[] = [];
@@ -252,7 +283,8 @@ export async function buildPayrollCandidates(
       },
       leave: leave.filter((request) => request.staff_id === member.id).map((request) => ({ ...request, days: Number(request.days) })),
       sessions: sessions.filter((session) => session.staff_id === member.id),
-      manualLines: manualLinesFor(member.id)
+      manualLines: manualLinesFor(member.id),
+      late: lateFor(member.id)
     });
     if (calculation) candidates.push({ member, compensation: pay, calculation });
   }

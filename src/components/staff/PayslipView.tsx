@@ -107,6 +107,12 @@ export function PayslipView({
             <dd>{details.sickLeaveDays}</dd>
           </div>
         ) : null}
+        {details.lateArrivals ? (
+          <div>
+            <dt className="font-bold uppercase text-stone-500">Late arrivals</dt>
+            <dd>{details.lateArrivals}</dd>
+          </div>
+        ) : null}
         <div>
           <dt className="font-bold uppercase text-stone-500">Paid to</dt>
           <dd>{payslip.iban_last4 ? `${payslip.bank_name ?? "Bank"} •••• ${payslip.iban_last4}` : "Cash / not set"}</dd>

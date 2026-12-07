@@ -2,16 +2,21 @@
 
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { formatRestaurantTime } from "@/lib/date-time";
 import { getRestaurantLocalization } from "@/lib/localization";
 import {
+  ATTENDANCE_GRACE_MINUTES,
   LOCATION_STATUS_LABELS,
   classifyLocation,
   isFlaggedLocation,
   isoToLocal,
   parseReportedPosition
 } from "@/lib/staff-attendance";
-import { getCafeLocation, getOpenSession } from "@/lib/staff-attendance-data";
+import { getAttendanceSessions, getCafeLocation, getLateRules, getOpenSession } from "@/lib/staff-attendance-data";
+import { firstShiftStartIso, lateAlertMessage, lateMinutesAt, lateWarningText } from "@/lib/staff-late";
+import { getRosterEntries } from "@/lib/staff-roster-data";
+import { sendRiderWhatsApp } from "@/lib/rider-whatsapp";
 import { STAFF_DEVICE_COOKIE, STAFF_TOKEN_PATTERN, resolveStaffForDevice } from "@/lib/staff-portal-data";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import type { RestaurantLocalization } from "@/lib/types";
@@ -50,11 +55,11 @@ export async function clockAction(_previous: ClockState, formData: FormData): Pr
     getCafeLocation(staff.restaurantId),
     admin
       .from("restaurants")
-      .select("country_code,currency_code,locale,phone_country_code,time_zone")
+      .select("name,country_code,currency_code,locale,phone_country_code,time_zone")
       .eq("id", staff.restaurantId)
       .maybeSingle()
   ]);
-  const restaurant = (restaurantResult.data ?? null) as Partial<RestaurantLocalization> | null;
+  const restaurant = (restaurantResult.data ?? null) as (Partial<RestaurantLocalization> & { name?: string }) | null;
   const { utcOffset } = getRestaurantLocalization(restaurant);
 
   const position = parseReportedPosition({
@@ -73,11 +78,13 @@ export async function clockAction(_previous: ClockState, formData: FormData): Pr
     [`${prefix}_location_status`]: location.status
   };
 
+  let lateWarning: string | null = null;
   if (intent === "in") {
+    const workDate = isoToLocal(now, utcOffset).date;
     const { error } = await admin.from("staff_attendance_sessions").insert({
       restaurant_id: staff.restaurantId,
       staff_id: staff.staffId,
-      work_date: isoToLocal(now, utcOffset).date,
+      work_date: workDate,
       clock_in_at: now,
       in_source: "staff_link",
       ...punch
@@ -87,6 +94,15 @@ export async function clockAction(_previous: ClockState, formData: FormData): Pr
         error: error.code === "23505" ? "You're already clocked in." : "Couldn't clock you in. Please try again."
       };
     }
+    lateWarning = await checkLateClockIn({
+      restaurantId: staff.restaurantId,
+      staffId: staff.staffId,
+      staffName: staff.fullName,
+      workDate,
+      nowIso: now,
+      utcOffset,
+      restaurant
+    });
   } else {
     const open = await getOpenSession(staff.restaurantId, staff.staffId);
     if (!open) return { error: "You're not clocked in." };
@@ -110,12 +126,74 @@ export async function clockAction(_previous: ClockState, formData: FormData): Pr
     return {
       success,
       warning:
-        location.status === "unavailable"
+        (lateWarning ? `${lateWarning} ` : "") +
+        (location.status === "unavailable"
           ? "Your location wasn't shared, so your manager will check this punch. Allow location for this page next time."
           : `${LOCATION_STATUS_LABELS[location.status]}${
               location.distanceM !== null ? ` (about ${location.distanceM} m away)` : ""
-            }. Your manager will check this punch.`
+            }. Your manager will check this punch.`)
     };
   }
-  return { success };
+  return lateWarning ? { success, warning: lateWarning } : { success };
+}
+
+/**
+ * After a clock-in: if it is the person's first clock-in of the day and comes
+ * after their first rostered shift started, return the warning for the staff
+ * member and (in the background) WhatsApp the owner's alert numbers. Never
+ * fails the punch.
+ */
+async function checkLateClockIn(input: {
+  restaurantId: string;
+  staffId: string;
+  staffName: string;
+  workDate: string;
+  nowIso: string;
+  utcOffset: string;
+  restaurant: (Partial<RestaurantLocalization> & { name?: string }) | null;
+}): Promise<string | null> {
+  try {
+    const [entries, sessions, rules] = await Promise.all([
+      getRosterEntries(input.restaurantId, input.workDate, input.workDate),
+      getAttendanceSessions(input.restaurantId, input.workDate, input.workDate, input.staffId),
+      getLateRules(input.restaurantId)
+    ]);
+    if (sessions.some((session) => session.clock_in_at < input.nowIso)) return null;
+    const shiftStart = firstShiftStartIso(
+      input.workDate,
+      entries.filter((entry) => entry.staff_id === input.staffId),
+      input.utcOffset
+    );
+    if (!shiftStart) return null;
+    const lateMinutes = lateMinutesAt(shiftStart, input.nowIso);
+    if (lateMinutes <= ATTENDANCE_GRACE_MINUTES) return null;
+    const shiftStartLabel = formatRestaurantTime(shiftStart, input.restaurant);
+
+    if (lateMinutes > rules.alertMinutes && rules.alertPhones.length > 0) {
+      const message = lateAlertMessage({
+        staffName: input.staffName,
+        restaurantName: input.restaurant?.name ?? "Staff",
+        lateMinutes,
+        clockIn: formatRestaurantTime(input.nowIso, input.restaurant),
+        shiftStart: shiftStartLabel
+      });
+      after(async () => {
+        for (const phone of rules.alertPhones) {
+          try {
+            await sendRiderWhatsApp({
+              restaurantId: input.restaurantId,
+              phone,
+              phoneCountryCode: input.restaurant?.phone_country_code,
+              message
+            });
+          } catch {
+            // Alerts are best effort; the attendance page still shows the late arrival.
+          }
+        }
+      });
+    }
+    return lateWarningText({ lateMinutes, shiftStart: shiftStartLabel, rules });
+  } catch {
+    return null;
+  }
 }

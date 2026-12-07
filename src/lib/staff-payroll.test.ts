@@ -144,6 +144,37 @@ describe("calculatePayslip", () => {
   });
 });
 
+describe("late arrival deduction", () => {
+  it("deducts the owner's late penalty at the day rate for monthly and daily pay, not hourly", () => {
+    const late = { arrivals: 3, penaltyDays: 0.5, afterMinutes: 15 };
+    const monthly = calculatePayslip({ month: november, member, compensation: salary, leave: [], sessions: [], late })!;
+    expect(monthly.lines.at(-1)).toMatchObject({ label: "Late arrivals (3 × over 15 min): half a day", amount_fils: 5000 });
+    expect(monthly.details).toMatchObject({ lateArrivals: 3, latePenaltyDays: 0.5 });
+
+    const sessions = [{ work_date: "2026-11-02", clock_in_at: "2026-11-02T03:00:00Z", clock_out_at: "2026-11-02T11:00:00Z" }];
+    const daily = calculatePayslip({
+      month: november,
+      member,
+      compensation: { ...salary, pay_basis: "daily", basic_amount: 100, housing_allowance: 0, transport_allowance: 0 },
+      leave: [],
+      sessions,
+      late
+    })!;
+    expect(daily.deductionsFils).toBe(5000);
+
+    const hourly = calculatePayslip({
+      month: november,
+      member,
+      compensation: { ...salary, pay_basis: "hourly", basic_amount: 20, housing_allowance: 0, transport_allowance: 0 },
+      leave: [],
+      sessions,
+      late
+    })!;
+    expect(hourly.deductionsFils).toBe(0);
+    expect(hourly.details.latePenaltyDays).toBe(0);
+  });
+});
+
 describe("payslipReadyMessage", () => {
   it("names the month without the amount", () => {
     const message = payslipReadyMessage({ staffName: "Ali Khan", restaurantName: "Chai Xpress", monthKey: "2026-11" });
