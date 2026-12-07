@@ -69,6 +69,118 @@ export function classifyLocation(
 }
 
 // ---------------------------------------------------------------------------
+// Location rule: flag doubtful punches, or require being at the cafe
+// ---------------------------------------------------------------------------
+
+/**
+ * "flag": every punch is saved; doubtful ones are flagged (the original rule).
+ * "require": staff can only clock in or out at the cafe; otherwise they ask a
+ * manager, who approves or rejects the punch.
+ */
+export const CLOCK_LOCATION_MODES = ["flag", "require"] as const;
+export type ClockLocationMode = (typeof CLOCK_LOCATION_MODES)[number];
+
+export const CLOCK_LOCATION_MODE_LABELS: Record<ClockLocationMode, string> = {
+  flag: "Flag only: always record, flag punches away from the cafe",
+  require: "Must be at the cafe: block punches away from the cafe"
+};
+
+/** Beyond this a GPS fix is too vague to give the benefit of the doubt. */
+export const MAX_UNCLEAR_ACCURACY_M = 1000;
+
+/** Why the browser had no position (sent by the staff page). */
+export type LocationErrorCode = "denied" | "unavailable" | "timeout" | "unsupported";
+
+export function parseLocationError(raw: string): LocationErrorCode | null {
+  return raw === "denied" || raw === "unavailable" || raw === "timeout" || raw === "unsupported" ? raw : null;
+}
+
+export type ClockBlockReason = "no_location" | "outside" | "unclear";
+
+/**
+ * Whether a punch may go through. In "require" mode: at the cafe, or an
+ * imprecise fix whose error circle still reaches the cafe (indoor GPS), is
+ * allowed; no location, clearly outside, or a hopelessly vague fix is
+ * blocked. Without a cafe point nothing can be checked, so it is allowed.
+ */
+export function clockLocationDecision(input: {
+  mode: ClockLocationMode;
+  status: LocationStatus;
+  distanceM: number | null;
+  accuracyM: number | null;
+  radiusM: number;
+}): { allowed: true } | { allowed: false; reason: ClockBlockReason } {
+  if (input.mode === "flag") return { allowed: true };
+  switch (input.status) {
+    case "inside":
+    case "not_configured":
+      return { allowed: true };
+    case "unavailable":
+      return { allowed: false, reason: "no_location" };
+    case "outside":
+      return { allowed: false, reason: "outside" };
+    case "low_accuracy": {
+      const accuracy = input.accuracyM ?? Infinity;
+      const distance = input.distanceM ?? Infinity;
+      return accuracy <= MAX_UNCLEAR_ACCURACY_M && distance - accuracy <= input.radiusM
+        ? { allowed: true }
+        : { allowed: false, reason: "unclear" };
+    }
+  }
+}
+
+function distanceText(distanceM: number | null): string {
+  if (distanceM === null) return "";
+  return distanceM >= 1000 ? `about ${(distanceM / 1000).toFixed(1)} km` : `about ${Math.round(distanceM)} m`;
+}
+
+/** What the staff member sees when a punch is blocked. */
+export function blockedClockMessage(input: {
+  reason: ClockBlockReason;
+  intent: "in" | "out";
+  distanceM: number | null;
+  locationError: LocationErrorCode | null;
+}): string {
+  const action = input.intent === "in" ? "clock in" : "clock out";
+  if (input.reason === "outside") {
+    return `You're ${distanceText(input.distanceM)} from the cafe. You can only ${action} at the cafe.`;
+  }
+  if (input.reason === "unclear") {
+    return `Your phone couldn't find where you are precisely enough. Step near a window or the door and try again.`;
+  }
+  if (input.locationError === "denied") {
+    return `Location is blocked for this page, and it's needed to ${action}. If you opened this from WhatsApp, open it in Chrome or Safari instead. Otherwise allow location for this site in your phone's settings, then try again.`;
+  }
+  if (input.locationError === "unsupported") {
+    return `This browser can't share your location. Open this page in Chrome or Safari to ${action}.`;
+  }
+  return `Your phone didn't share a location in time. Check that location is on, step near a window and try again.`;
+}
+
+/** WhatsApp alert to the owner when someone asks to be clocked in or out. */
+export function clockRequestAlert(input: {
+  staffName: string;
+  restaurantName: string;
+  intent: "in" | "out";
+  time: string;
+  status: LocationStatus;
+  distanceM: number | null;
+  note: string | null;
+}): string {
+  const where =
+    input.status === "unavailable"
+      ? "location not shared"
+      : input.status === "outside" || input.status === "low_accuracy"
+        ? `${distanceText(input.distanceM)} from the cafe`
+        : LOCATION_STATUS_LABELS[input.status].toLowerCase();
+  const lines = [
+    `🕒 ${input.restaurantName}: ${input.staffName} asked to be clocked ${input.intent} at ${input.time} (${where}). Approve or reject in Staff → Attendance.`
+  ];
+  if (input.note) lines.push(`Note: ${input.note}`);
+  return lines.join("\n");
+}
+
+// ---------------------------------------------------------------------------
 // Local time conversion (fixed-offset zones)
 // ---------------------------------------------------------------------------
 

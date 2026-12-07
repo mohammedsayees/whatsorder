@@ -29,7 +29,7 @@ vi.mock("@/lib/rider-whatsapp", () => ({ sendRiderWhatsApp: vi.fn() }));
 const afterTasks: Array<() => Promise<void>> = [];
 vi.mock("next/server", () => ({ after: (task: () => Promise<void>) => afterTasks.push(task) }));
 
-import { clockAction } from "./clock-actions";
+import { clockAction, requestClockAction } from "./clock-actions";
 
 const restaurantId = "23000000-0000-0000-0000-000000000001";
 const staffId = "63000000-0000-4000-8000-000000000001";
@@ -84,7 +84,8 @@ beforeEach(() => {
     cafe: { latitude: 25.2, longitude: 55.27, radiusM: 100 },
     source: "custom",
     radiusM: 100,
-    custom: { latitude: 25.2, longitude: 55.27 }
+    custom: { latitude: 25.2, longitude: 55.27 },
+    mode: "flag"
   });
 });
 
@@ -235,5 +236,100 @@ describe("clockAction", () => {
     vi.mocked(getOpenSession).mockResolvedValue(null);
     vi.mocked(getSupabaseAdmin).mockReturnValue(fakeAdmin().admin as never);
     expect((await clockAction({}, form({ intent: "out" }))).error).toBe("You're not clocked in.");
+  });
+});
+
+describe("location rule", () => {
+  const requireCafe = () =>
+    vi.mocked(getCafeLocation).mockResolvedValue({
+      cafe: { latitude: 25.2, longitude: 55.27, radiusM: 100 },
+      source: "custom",
+      radiusM: 100,
+      custom: { latitude: 25.2, longitude: 55.27 },
+      mode: "require"
+    });
+
+  it("flag mode still records punches away from the cafe, flagged", async () => {
+    const { admin, calls } = fakeAdmin();
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    const result = await clockAction({}, form({ intent: "in", ...staffRoom }));
+    expect(result.success).toBeDefined();
+    expect(result.warning).toContain("Your manager will check");
+    expect(calls.find((call) => call.op === "insert")?.args[0]).toMatchObject({ in_location_status: "outside" });
+  });
+
+  it("require mode refuses punches away from the cafe or without a location, and records nothing", async () => {
+    requireCafe();
+    const { admin, calls } = fakeAdmin();
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+
+    const away = await clockAction({}, form({ intent: "in", ...staffRoom }));
+    expect(away.error).toMatch(/You're about \d+ m from the cafe/);
+    expect(away.blocked).toEqual({ intent: "in", reason: "outside" });
+
+    const denied = await clockAction({}, form({ intent: "in", location_error: "denied" }));
+    expect(denied.error).toContain("Chrome or Safari");
+    expect(denied.blocked).toEqual({ intent: "in", reason: "no_location" });
+
+    const vague = await clockAction({}, form({ intent: "in", latitude: "25.3", longitude: "55.27", accuracy: "5000" }));
+    expect(vague.blocked).toEqual({ intent: "in", reason: "unclear" });
+
+    expect(calls.some((call) => call.op === "insert" || call.op === "update")).toBe(false);
+  });
+
+  it("require mode lets in punches at the cafe, and imprecise fixes that could be at the cafe", async () => {
+    requireCafe();
+    const { admin, calls } = fakeAdmin();
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    expect((await clockAction({}, form({ intent: "in", ...atCafe }))).success).toBeDefined();
+    // ~250 m away but only accurate to 300 m: could be inside, so allowed and flagged.
+    const unclear = await clockAction({}, form({ intent: "in", ...staffRoom, accuracy: "300" }));
+    expect(unclear.success).toBeDefined();
+    expect(unclear.warning).toContain("Location unclear");
+    const inserts = calls.filter((call) => call.op === "insert");
+    expect(inserts.map((call) => (call.args[0] as Record<string, unknown>).in_location_status)).toEqual(["inside", "low_accuracy"]);
+    // A successful punch cancels any waiting request.
+    expect(calls.find((call) => call.table === "staff_clock_requests")?.args[0]).toEqual({ status: "cancelled" });
+  });
+});
+
+describe("requestClockAction", () => {
+  it("saves the request with the phone's location and alerts the owner", async () => {
+    const { admin, calls } = fakeAdmin({
+      "restaurants.select": { data: { name: "Chai Xpress", time_zone: "Asia/Dubai", phone_country_code: "971" } }
+    });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(getOpenSession).mockResolvedValue(null);
+    vi.mocked(getLateRules).mockResolvedValue({ ...DEFAULT_LATE_RULES, alertPhones: ["971500000001"] });
+
+    const result = await requestClockAction({}, form({ intent: "in", ...staffRoom, note: "GPS is off" }));
+    expect(result.success).toContain("Asked your manager to clock you in");
+    expect(calls.find((call) => call.op === "insert")?.args[0]).toMatchObject({
+      restaurant_id: restaurantId,
+      staff_id: staffId,
+      intent: "in",
+      session_id: null,
+      location_status: "outside",
+      note: "GPS is off"
+    });
+    await Promise.all(afterTasks.map((task) => task()));
+    const message = vi.mocked(sendRiderWhatsApp).mock.calls[0][0].message;
+    expect(message).toMatch(/Chai Xpress: Ali Khan asked to be clocked in at .* m from the cafe/);
+    expect(message).toContain("Note: GPS is off");
+  });
+
+  it("links a clock-out request to the open shift and refuses impossible or repeated requests", async () => {
+    const { admin, calls } = fakeAdmin({ "staff_clock_requests.insert": { error: { code: "23505" } } });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(getOpenSession).mockResolvedValue({ id: "session-1" } as never);
+    expect((await requestClockAction({}, form({ intent: "in" }))).error).toContain("already clocked in");
+    expect((await requestClockAction({}, form({ intent: "out" }))).error).toContain("already asked");
+    expect(calls.find((call) => call.op === "insert")?.args[0]).toMatchObject({
+      intent: "out",
+      session_id: "session-1",
+      location_status: "unavailable"
+    });
+    vi.mocked(getOpenSession).mockResolvedValue(null);
+    expect((await requestClockAction({}, form({ intent: "out" }))).error).toContain("not clocked in");
   });
 });

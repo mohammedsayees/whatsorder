@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { AttendanceSession, CafeLocation } from "@/lib/staff-attendance";
+import type { AttendanceSession, CafeLocation, ClockLocationMode, LocationStatus } from "@/lib/staff-attendance";
 import { DEFAULT_ATTENDANCE_RADIUS_M } from "@/lib/staff-attendance";
 import { DEFAULT_LATE_RULES, type LateRules } from "@/lib/staff-late";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -24,6 +24,8 @@ export type CafeLocationInfo = {
   source: "custom" | "restaurant" | null;
   radiusM: number;
   custom: { latitude: number; longitude: number } | null;
+  /** Whether punches away from the cafe are only flagged or refused. */
+  mode: ClockLocationMode;
 };
 
 type LateRulesRow = {
@@ -72,24 +74,31 @@ export async function getCafeLocation(restaurantId: string): Promise<CafeLocatio
   const [settings, restaurant] = await Promise.all([
     admin
       .from("staff_attendance_settings")
-      .select("latitude,longitude,radius_m")
+      .select("latitude,longitude,radius_m,clock_location_mode")
       .eq("restaurant_id", restaurantId)
       .maybeSingle(),
     admin.from("restaurants").select("latitude,longitude").eq("id", restaurantId).maybeSingle()
   ]);
   if (settings.error || restaurant.error) throw new Error("Attendance settings could not be loaded.");
   const radiusM = Number(settings.data?.radius_m ?? DEFAULT_ATTENDANCE_RADIUS_M);
+  const mode: ClockLocationMode = settings.data?.clock_location_mode === "require" ? "require" : "flag";
   const custom =
     settings.data?.latitude != null && settings.data?.longitude != null
       ? { latitude: Number(settings.data.latitude), longitude: Number(settings.data.longitude) }
       : null;
-  if (custom) return { cafe: { ...custom, radiusM }, source: "custom", radiusM, custom };
+  if (custom) return { cafe: { ...custom, radiusM }, source: "custom", radiusM, custom, mode };
   const lat = restaurant.data?.latitude;
   const lng = restaurant.data?.longitude;
   if (lat != null && lng != null) {
-    return { cafe: { latitude: Number(lat), longitude: Number(lng), radiusM }, source: "restaurant", radiusM, custom: null };
+    return {
+      cafe: { latitude: Number(lat), longitude: Number(lng), radiusM },
+      source: "restaurant",
+      radiusM,
+      custom: null,
+      mode
+    };
   }
-  return { cafe: null, source: null, radiusM, custom: null };
+  return { cafe: null, source: null, radiusM, custom: null, mode };
 }
 
 export async function getOpenSession(restaurantId: string, staffId: string): Promise<AttendanceSession | null> {
@@ -156,4 +165,50 @@ export async function getRecentCorrections(restaurantId: string, limit = 20): Pr
     .limit(limit);
   if (error) throw new Error("Attendance changes could not be loaded.");
   return (data ?? []) as AttendanceCorrection[];
+}
+
+export type ClockRequest = {
+  id: string;
+  staff_id: string;
+  intent: "in" | "out";
+  requested_at: string;
+  session_id: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  accuracy_m: number | null;
+  distance_m: number | null;
+  location_status: LocationStatus;
+  note: string | null;
+  status: "pending" | "approved" | "rejected" | "cancelled";
+};
+
+export const CLOCK_REQUEST_COLUMNS =
+  "id,staff_id,intent,requested_at,session_id,latitude,longitude,accuracy_m,distance_m,location_status,note,status";
+
+/** Waiting "clock me in/out" requests, oldest first (one person: theirs only). */
+export async function getPendingClockRequests(restaurantId: string, staffId?: string): Promise<ClockRequest[]> {
+  let query = requireAdmin()
+    .from("staff_clock_requests")
+    .select(CLOCK_REQUEST_COLUMNS)
+    .eq("restaurant_id", restaurantId)
+    .eq("status", "pending");
+  if (staffId) query = query.eq("staff_id", staffId);
+  const { data, error } = await query.order("requested_at", { ascending: true }).limit(100);
+  if (error) throw new Error("Clock requests could not be loaded.");
+  return (data ?? []) as ClockRequest[];
+}
+
+/** The latest decided request for one person (to tell them the outcome). */
+export async function getLatestDecidedClockRequest(restaurantId: string, staffId: string): Promise<ClockRequest | null> {
+  const { data, error } = await requireAdmin()
+    .from("staff_clock_requests")
+    .select(CLOCK_REQUEST_COLUMNS)
+    .eq("restaurant_id", restaurantId)
+    .eq("staff_id", staffId)
+    .in("status", ["approved", "rejected"])
+    .order("decided_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) return null;
+  return (data ?? null) as ClockRequest | null;
 }
