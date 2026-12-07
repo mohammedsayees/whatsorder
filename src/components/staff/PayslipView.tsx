@@ -107,6 +107,12 @@ export function PayslipView({
             <dd>{details.sickLeaveDays}</dd>
           </div>
         ) : null}
+        {details.advanceRemainingFils !== undefined && details.advanceRemainingFils > 0 ? (
+          <div>
+            <dt className="font-bold uppercase text-stone-500">Advance still owed</dt>
+            <dd>{money(details.advanceRemainingFils)}</dd>
+          </div>
+        ) : null}
         {details.lateArrivals ? (
           <div>
             <dt className="font-bold uppercase text-stone-500">Late arrivals</dt>

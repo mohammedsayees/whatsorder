@@ -1,0 +1,110 @@
+"use server";
+
+import { cookies } from "next/headers";
+import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { advanceRequestAlert, parseAdvanceAmount } from "@/lib/staff-advances";
+import { sendStaffAlert } from "@/lib/staff-alerts";
+import { getLateRules } from "@/lib/staff-attendance-data";
+import { hasAlertTargets } from "@/lib/staff-late";
+import { STAFF_DEVICE_COOKIE, STAFF_TOKEN_PATTERN, resolveStaffForDevice } from "@/lib/staff-portal-data";
+import { getSupabaseAdmin } from "@/lib/supabase";
+
+// Salary advance requests from the private staff link. Only the phone the
+// link is locked to can request or cancel; requests start as waiting for the
+// owner. The alert to managers names the person but never the amount.
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type StaffAdvanceState = { error?: string; success?: string };
+
+function field(formData: FormData, key: string, maxLength: number) {
+  return String(formData.get(key) ?? "").trim().slice(0, maxLength);
+}
+
+async function resolve(token: string) {
+  if (!STAFF_TOKEN_PATTERN.test(token)) return null;
+  const jar = await cookies();
+  return resolveStaffForDevice(token, jar.get(STAFF_DEVICE_COOKIE)?.value);
+}
+
+export async function requestAdvanceAction(_previous: StaffAdvanceState, formData: FormData): Promise<StaffAdvanceState> {
+  const token = field(formData, "token", 80);
+  let staff: Awaited<ReturnType<typeof resolve>>;
+  try {
+    staff = await resolve(token);
+  } catch {
+    return { error: "Something went wrong. Please try again." };
+  }
+  if (!staff) return { error: "This link isn't active on this phone. Ask your manager." };
+  const amountFils = parseAdvanceAmount(field(formData, "amount", 14));
+  if (!amountFils) return { error: "Enter the amount you need." };
+  const reason = field(formData, "reason", 300);
+  if (!reason) return { error: "Add a short reason." };
+  const admin = getSupabaseAdmin();
+  if (!admin) return { error: "Something went wrong. Please try again." };
+
+  const { error } = await admin.from("staff_salary_advances").insert({
+    restaurant_id: staff.restaurantId,
+    staff_id: staff.staffId,
+    requested_fils: amountFils,
+    reason,
+    status: "requested",
+    requested_via: "staff_link"
+  });
+  if (error) {
+    return {
+      error: error.code === "23505" ? "You already have a request waiting. Cancel it to ask for a different amount." : "Your request could not be sent. Please try again."
+    };
+  }
+
+  const restaurantId = staff.restaurantId;
+  const staffName = staff.fullName;
+  after(async () => {
+    try {
+      const [rules, restaurant] = await Promise.all([
+        getLateRules(restaurantId),
+        admin.from("restaurants").select("name,phone_country_code").eq("id", restaurantId).maybeSingle()
+      ]);
+      if (!hasAlertTargets(rules)) return;
+      const row = restaurant.data as { name?: string; phone_country_code?: string | null } | null;
+      await sendStaffAlert({
+        restaurantId,
+        rules,
+        phoneCountryCode: row?.phone_country_code,
+        message: advanceRequestAlert({ staffName, restaurantName: row?.name ?? "Staff" })
+      });
+    } catch {
+      // Best effort: the request is on the Advances page either way.
+    }
+  });
+
+  revalidatePath(`/staff/${token}`);
+  revalidatePath("/admin/staff/advances");
+  return { success: "Request sent. You'll get a WhatsApp message when it's decided." };
+}
+
+/** Cancel your own request while it is still waiting. */
+export async function cancelAdvanceRequestAction(formData: FormData) {
+  const token = field(formData, "token", 80);
+  const advanceId = field(formData, "advance_id", 80);
+  if (!UUID_PATTERN.test(advanceId)) return;
+  let staff: Awaited<ReturnType<typeof resolve>>;
+  try {
+    staff = await resolve(token);
+  } catch {
+    return;
+  }
+  if (!staff) return;
+  const admin = getSupabaseAdmin();
+  if (!admin) return;
+  await admin
+    .from("staff_salary_advances")
+    .update({ status: "cancelled" })
+    .eq("id", advanceId)
+    .eq("restaurant_id", staff.restaurantId)
+    .eq("staff_id", staff.staffId)
+    .eq("status", "requested");
+  revalidatePath(`/staff/${token}`);
+  revalidatePath("/admin/staff/advances");
+}

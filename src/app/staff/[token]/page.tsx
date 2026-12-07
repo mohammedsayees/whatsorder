@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { CalendarDays, FileText, Plane, ReceiptText } from "lucide-react";
+import { Banknote, CalendarDays, FileText, Plane, ReceiptText } from "lucide-react";
+import { cancelAdvanceRequestAction } from "@/app/staff/[token]/advance-actions";
 import { cancelLeaveRequestAction } from "@/app/staff/[token]/leave-actions";
+import { AdvanceRequestForm } from "@/components/staff/AdvanceRequestForm";
 import { ActivateStaffLink } from "@/components/staff/ActivateStaffLink";
 import { ClockCard } from "@/components/staff/ClockCard";
 import { LeaveRequestForm } from "@/components/staff/LeaveRequestForm";
@@ -31,6 +33,9 @@ import { formatCurrency } from "@/lib/currency";
 import { PAYROLL_STATUS_LABELS, fromFils, monthKeyOf, monthLabel } from "@/lib/staff-payroll";
 import { getReleasedPayslipsForStaff } from "@/lib/staff-payroll-data";
 import { getPublishedRosterForStaff } from "@/lib/staff-roster-data";
+import { ADVANCE_STATUS_LABELS, advanceBalances, type AdvanceRepayment, type SalaryAdvance } from "@/lib/staff-advances";
+import { getAdvances, getRepayments } from "@/lib/staff-advances-data";
+import { getRestaurantLocalization } from "@/lib/localization";
 
 // Private page a staff member opens from the WhatsApp link (no login).
 export const dynamic = "force-dynamic";
@@ -83,13 +88,17 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
   let leaveRequests: LeaveRequest[] = [];
   let leaveAdjustments: Awaited<ReturnType<typeof getLeaveAdjustments>> = [];
   let payslips: Awaited<ReturnType<typeof getReleasedPayslipsForStaff>> = [];
+  let advances: SalaryAdvance[] = [];
+  let repayments: AdvanceRepayment[] = [];
   try {
-    [roster, openSession, leaveRequests, leaveAdjustments, payslips] = await Promise.all([
+    [roster, openSession, leaveRequests, leaveAdjustments, payslips, advances, repayments] = await Promise.all([
       getPublishedRosterForStaff(restaurant.id, staff.id, [thisWeek, addDays(thisWeek, 7)]),
       getOpenSession(restaurant.id, staff.id),
       getLeaveRequests(restaurant.id, staff.id),
       getLeaveAdjustments(restaurant.id, staff.id),
-      getReleasedPayslipsForStaff(restaurant.id, staff.id)
+      getReleasedPayslipsForStaff(restaurant.id, staff.id),
+      getAdvances(restaurant.id, staff.id),
+      getRepayments(restaurant.id, staff.id)
     ]);
   } catch {
     roster = [];
@@ -106,6 +115,9 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
     .filter((request) => request.end_date >= addDays(today, -60) && request.status !== "cancelled")
     .sort((a, b) => b.start_date.localeCompare(a.start_date))
     .slice(0, 8);
+  const advanceOwed = advanceBalances(advances, repayments).get(staff.id)?.outstandingFils ?? 0;
+  const myAdvances = advances.filter((advance) => advance.status !== "cancelled").slice(0, 6);
+  const waitingAdvance = advances.some((advance) => advance.status === "requested");
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col px-5 py-8">
@@ -215,6 +227,58 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
           </ul>
         ) : null}
         <LeaveRequestForm today={today} token={token} />
+      </section>
+
+      <section className="mt-4 rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
+        <h2 className="flex items-center gap-2 font-black">
+          <Banknote size={18} /> Salary advance
+        </h2>
+        {advanceOwed > 0 ? (
+          <p className="mt-2 text-sm">
+            Still to be taken from your salary:{" "}
+            <span className="font-black">{formatCurrency(fromFils(advanceOwed), restaurant)}</span>
+          </p>
+        ) : (
+          <p className="mt-2 text-sm text-stone-600">You don&apos;t owe any advance.</p>
+        )}
+        {myAdvances.length > 0 ? (
+          <ul className="mt-3 divide-y divide-stone-100 text-sm">
+            {myAdvances.map((advance) => (
+              <li className="py-2" key={advance.id}>
+                <div className="flex justify-between gap-3">
+                  <span className="font-bold">
+                    {formatCurrency(fromFils(advance.amount_fils ?? advance.requested_fils), restaurant)} ·{" "}
+                    {shortDate((advance.paid_on ?? advance.created_at).slice(0, 10))}
+                  </span>
+                  <span
+                    className={`shrink-0 text-xs font-black ${
+                      advance.status === "paid" || advance.status === "approved"
+                        ? "text-leaf"
+                        : advance.status === "rejected"
+                          ? "text-rose-700"
+                          : "text-amber-700"
+                    }`}
+                  >
+                    {ADVANCE_STATUS_LABELS[advance.status]}
+                  </span>
+                </div>
+                {advance.decision_note ? <p className="text-xs text-stone-500">{advance.decision_note}</p> : null}
+                {advance.status === "requested" ? (
+                  <form action={cancelAdvanceRequestAction}>
+                    <input name="token" type="hidden" value={token} />
+                    <input name="advance_id" type="hidden" value={advance.id} />
+                    <button className="focus-ring mt-1 rounded text-xs font-bold text-rose-700 underline" type="submit">
+                      Cancel request
+                    </button>
+                  </form>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {waitingAdvance ? null : (
+          <AdvanceRequestForm currency={getRestaurantLocalization(restaurant).currency_code} token={token} />
+        )}
       </section>
 
       <section className="mt-4 rounded-lg border border-stone-200 bg-white p-4 shadow-sm">

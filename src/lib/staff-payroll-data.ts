@@ -14,6 +14,7 @@ import {
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { getLateRules } from "@/lib/staff-attendance-data";
 import { countLateArrivals, latePenaltyDays } from "@/lib/staff-late";
+import { advanceBalances, type AdvanceRepayment, type SalaryAdvance } from "@/lib/staff-advances";
 
 // Payroll reads. Salary data: callers must have checked the owner roles
 // (STAFF_SALARY_ROLES), or resolved the staff link for this phone and only
@@ -186,7 +187,7 @@ export async function buildPayrollCandidates(
   manualLinesFor: (staffId: string) => PayslipLine[] = () => []
 ): Promise<{ candidates: PayrollCandidate[]; missingSalary: PayrollMember[] }> {
   const admin = requireAdmin();
-  const [staffResult, compensationResult, leaveResult, sessionResult, rosterResult, lateRules] = await Promise.all([
+  const [staffResult, compensationResult, leaveResult, sessionResult, rosterResult, lateRules, advanceResult, repaymentResult] = await Promise.all([
     admin
       .from("staff_members")
       .select("id,full_name,job_title,joining_date,leaving_date,status")
@@ -220,9 +221,25 @@ export async function buildPayrollCandidates(
       .gte("work_date", month.start)
       .lte("work_date", month.end)
       .limit(10000),
-    getLateRules(restaurantId)
+    getLateRules(restaurantId),
+    admin
+      .from("staff_salary_advances")
+      .select("staff_id,status,amount_fils,paid_on")
+      .eq("restaurant_id", restaurantId)
+      .eq("status", "paid")
+      .lte("paid_on", month.end)
+      .limit(5000),
+    admin.from("staff_advance_repayments").select("staff_id,amount_fils").eq("restaurant_id", restaurantId).limit(20000)
   ]);
-  if (staffResult.error || compensationResult.error || leaveResult.error || sessionResult.error || rosterResult.error) {
+  if (
+    staffResult.error ||
+    compensationResult.error ||
+    leaveResult.error ||
+    sessionResult.error ||
+    rosterResult.error ||
+    advanceResult.error ||
+    repaymentResult.error
+  ) {
     throw new Error("Payroll data could not be loaded.");
   }
 
@@ -260,6 +277,14 @@ export async function buildPayrollCandidates(
     return { arrivals, penaltyDays: latePenaltyDays(arrivals, lateRules), afterMinutes: lateRules.deductionAfterMinutes };
   };
 
+  // Repayments are recorded when a payroll is finalised, so a draft deducts
+  // whatever is still owed for advances given up to the end of its month.
+  const advanceOwed = advanceBalances(
+    (advanceResult.data ?? []) as Array<Pick<SalaryAdvance, "staff_id" | "status" | "amount_fils" | "paid_on">>,
+    (repaymentResult.data ?? []) as Array<Pick<AdvanceRepayment, "staff_id" | "amount_fils">>,
+    month.end
+  );
+
   const candidates: PayrollCandidate[] = [];
   const missingSalary: PayrollMember[] = [];
   for (const member of members.sort((a, b) => a.full_name.localeCompare(b.full_name))) {
@@ -284,7 +309,8 @@ export async function buildPayrollCandidates(
       leave: leave.filter((request) => request.staff_id === member.id).map((request) => ({ ...request, days: Number(request.days) })),
       sessions: sessions.filter((session) => session.staff_id === member.id),
       manualLines: manualLinesFor(member.id),
-      late: lateFor(member.id)
+      late: lateFor(member.id),
+      advanceOutstandingFils: advanceOwed.get(member.id)?.outstandingFils ?? 0
     });
     if (calculation) candidates.push({ member, compensation: pay, calculation });
   }
