@@ -18,6 +18,7 @@ import makeWASocket, {
   useMultiFileAuthState as loadMultiFileAuthState
 } from "@whiskeysockets/baileys";
 import pino from "pino";
+import { installConsoleRedaction } from "./log-redaction.mjs";
 import { connectionClosePolicy } from "./connection-policy.mjs";
 import { classifyStatus, createOutbox } from "./outbox.mjs";
 import { groupList, recipientJid } from "./recipients.mjs";
@@ -30,6 +31,7 @@ const maxBodyBytes = 4 * 1024 * 1024;
 const maxAudioBytes = 2_500_000;
 const signatureToleranceMs = 5 * 60 * 1000;
 const sessionIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+installConsoleRedaction();
 const logger = pino({ level: process.env.LOG_LEVEL ?? "info" });
 const baileysLogger = pino({ level: process.env.BAILEYS_LOG_LEVEL ?? "warn" });
 const sessions = new Map();
