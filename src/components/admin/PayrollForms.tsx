@@ -119,7 +119,7 @@ export function PayslipLineForm({ payslipId }: { payslipId: string }) {
       </label>
       <label className="text-xs font-bold text-stone-600">
         Description
-        <input className={inputClass} maxLength={80} name="label" placeholder="Overtime, bonus, salary advance…" required />
+        <input className={inputClass} maxLength={80} name="label" placeholder="Overtime, bonus, fine…" required />
       </label>
       <label className="text-xs font-bold text-stone-600">
         Amount

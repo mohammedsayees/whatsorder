@@ -24,6 +24,8 @@ import {
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
+import { ADVANCE_LINE_ID, advanceBalances } from "@/lib/staff-advances";
+import { getAdvances, getRepayments } from "@/lib/staff-advances-data";
 
 // Payroll writes. Owner roles only (restaurant_admin, owner): salary data.
 // Payslips can only change while their month's payroll is a draft. Every
@@ -182,7 +184,7 @@ async function saveLines(restaurantId: string, payslipId: string, lines: Payslip
   return error ? "The payslip could not be saved. Please try again." : null;
 }
 
-/** Add an addition (overtime, bonus) or a deduction (advance, fine) to a draft payslip. */
+/** Add an addition (overtime, bonus) or a deduction (e.g. a fine) to a draft payslip. Advances are deducted automatically. */
 export async function addPayslipLineAction(_previous: PayrollFormState, formData: FormData): Promise<PayrollFormState> {
   const session = await owners();
   const payslip = await loadDraftPayslip(session.restaurantId, field(formData, "payslip_id", 80));
@@ -190,7 +192,7 @@ export async function addPayslipLineAction(_previous: PayrollFormState, formData
   const type = field(formData, "type", 12);
   if (type !== "earning" && type !== "deduction") return { error: "Choose addition or deduction." };
   const label = field(formData, "label", 80);
-  if (!label) return { error: "Describe the line, e.g. “Overtime” or “Salary advance”." };
+  if (!label) return { error: "Describe the line, e.g. “Overtime” or “Uniform”." };
   const amountRaw = field(formData, "amount", 14).replace(/,/g, "");
   if (!/^\d{1,7}(\.\d{1,2})?$/.test(amountRaw) || Number(amountRaw) <= 0) return { error: "Enter an amount above zero." };
   const amountFils = Math.round(Number(amountRaw) * 100);
@@ -225,6 +227,36 @@ export async function finalizePayrollAction(_previous: PayrollFormState, formDat
   const payslips = await getPayslipsForRun(session.restaurantId, run.id);
   if (payslips.length === 0) return { error: "There are no payslips to finalise." };
 
+  // Salary advance deductions become repayments when the payroll is final.
+  const repayments = payslips
+    .map((slip) => ({
+      staffId: slip.staff_id,
+      name: slip.staff_name,
+      fils: slip.lines.find((line) => line.id === ADVANCE_LINE_ID && line.source === "auto")?.amount_fils ?? 0
+    }))
+    .filter((row) => row.fils > 0);
+  if (repayments.length > 0) {
+    const [advances, repaid] = await Promise.all([getAdvances(session.restaurantId), getRepayments(session.restaurantId)]);
+    const owed = advanceBalances(advances, repaid, parsePayrollMonth(monthKeyOf(run.period_month))?.end);
+    const over = repayments.filter((row) => row.fils > (owed.get(row.staffId)?.outstandingFils ?? 0));
+    if (over.length > 0) {
+      return {
+        error: `The advance owed by ${over.map((row) => row.name).join(", ")} has changed. Recalculate the payroll first.`
+      };
+    }
+    const { error: repaymentError } = await admin.from("staff_advance_repayments").insert(
+      repayments.map((row) => ({
+        restaurant_id: session.restaurantId,
+        staff_id: row.staffId,
+        amount_fils: row.fils,
+        source: "payroll",
+        run_id: run.id,
+        recorded_by_user_id: session.userId
+      }))
+    );
+    if (repaymentError) return { error: "Payroll could not be finalised. Please try again." };
+  }
+
   const { data, error } = await admin
     .from("staff_payroll_runs")
     .update({ status: "finalized", finalized_at: new Date().toISOString(), finalized_by_user_id: session.userId })
@@ -232,9 +264,12 @@ export async function finalizePayrollAction(_previous: PayrollFormState, formDat
     .eq("restaurant_id", session.restaurantId)
     .eq("status", "draft")
     .select("id");
-  if (error) return { error: "Payroll could not be finalised. Please try again." };
-  if (!data || data.length === 0) return { error: "This payroll is not a draft." };
+  if (error || !data || data.length === 0) {
+    if (repayments.length > 0) await removeRunRepayments(session.restaurantId, run.id);
+    return { error: error ? "Payroll could not be finalised. Please try again." : "This payroll is not a draft." };
+  }
   revalidatePayroll();
+  revalidatePath("/admin/staff/advances");
 
   if (formData.get("notify") !== "on") return { success: "Payroll finalised. Payslips are on each person's staff page." };
 
@@ -279,18 +314,33 @@ export async function finalizePayrollAction(_previous: PayrollFormState, formDat
   };
 }
 
-/** Take a finalised (unpaid) payroll back to draft; payslips disappear from staff links until finalised again. */
+async function removeRunRepayments(restaurantId: string, runId: string) {
+  await requireAdmin()
+    .from("staff_advance_repayments")
+    .delete()
+    .eq("restaurant_id", restaurantId)
+    .eq("run_id", runId)
+    .eq("source", "payroll");
+}
+
+/**
+ * Take a finalised (unpaid) payroll back to draft; payslips disappear from
+ * staff links until finalised again, and its advance repayments are undone.
+ */
 export async function reopenPayrollAction(formData: FormData) {
   const session = await owners();
   const runId = field(formData, "run_id", 80);
   if (!UUID_PATTERN.test(runId)) return;
-  await requireAdmin()
+  const { data } = await requireAdmin()
     .from("staff_payroll_runs")
     .update({ status: "draft", finalized_at: null, finalized_by_user_id: null })
     .eq("id", runId)
     .eq("restaurant_id", session.restaurantId)
-    .eq("status", "finalized");
+    .eq("status", "finalized")
+    .select("id");
+  if (data && data.length > 0) await removeRunRepayments(session.restaurantId, runId);
   revalidatePayroll();
+  revalidatePath("/admin/staff/advances");
 }
 
 export async function markPayrollPaidAction(_previous: PayrollFormState, formData: FormData): Promise<PayrollFormState> {

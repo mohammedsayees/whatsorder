@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { sendRiderWhatsApp } from "@/lib/rider-whatsapp";
+import { getAdvances, getRepayments } from "@/lib/staff-advances-data";
 import {
   buildPayrollCandidates,
   getPayrollRunById,
@@ -15,6 +16,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ getSupabaseAdmin: vi.fn() }));
 vi.mock("@/lib/super-admin-auth", () => ({ requireRestaurantRole: vi.fn() }));
 vi.mock("@/lib/rider-whatsapp", () => ({ sendRiderWhatsApp: vi.fn() }));
+vi.mock("@/lib/staff-advances-data", () => ({ getAdvances: vi.fn(), getRepayments: vi.fn() }));
 vi.mock("@/lib/staff-payroll-data", () => ({
   buildPayrollCandidates: vi.fn(),
   getPayrollRunById: vi.fn(),
@@ -27,7 +29,8 @@ import {
   finalizePayrollAction,
   markPayrollPaidAction,
   preparePayrollAction,
-  recalculatePayrollAction
+  recalculatePayrollAction,
+  reopenPayrollAction
 } from "./actions";
 
 const restaurantId = "23000000-0000-0000-0000-000000000001";
@@ -228,3 +231,64 @@ describe("finalise and pay", () => {
     expect(calls[0].filters).toEqual(expect.arrayContaining([["status", "finalized"]]));
   });
 });
+
+describe("salary advance repayments", () => {
+  const advanceSlip = {
+    ...payslip,
+    lines: [
+      ...payslip.lines,
+      { id: "advance", label: "Salary advance repayment", amount_fils: 50000, type: "deduction", source: "auto" }
+    ]
+  };
+  const given = [
+    { id: "x", staff_id: staffId, status: "paid", amount_fils: 50000, paid_on: "2026-11-20", requested_fils: 50000 }
+  ];
+
+  it("records the deduction as a repayment when the payroll is finalised", async () => {
+    const { admin, calls } = fakeAdmin({ "staff_payroll_runs.update": { data: [{ id: runId }] } });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(getPayrollRunById).mockResolvedValue(draftRun as never);
+    vi.mocked(getPayslipsForRun).mockResolvedValue([advanceSlip] as never);
+    vi.mocked(getAdvances).mockResolvedValue(given as never);
+    vi.mocked(getRepayments).mockResolvedValue([]);
+
+    expect((await finalizePayrollAction({}, form({ run_id: runId }))).success).toContain("finalised");
+    const insert = calls.find((call) => call.table === "staff_advance_repayments" && call.op === "insert");
+    expect(insert?.args[0]).toEqual([
+      { restaurant_id: restaurantId, staff_id: staffId, amount_fils: 50000, source: "payroll", run_id: runId, recorded_by_user_id: "user-1" }
+    ]);
+  });
+
+  it("refuses to finalise when the balance changed since the draft was calculated", async () => {
+    const { admin, calls } = fakeAdmin();
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(getPayrollRunById).mockResolvedValue(draftRun as never);
+    vi.mocked(getPayslipsForRun).mockResolvedValue([advanceSlip] as never);
+    vi.mocked(getAdvances).mockResolvedValue(given as never);
+    vi.mocked(getRepayments).mockResolvedValue([{ staff_id: staffId, amount_fils: 20000 }] as never);
+
+    expect((await finalizePayrollAction({}, form({ run_id: runId }))).error).toContain("Recalculate");
+    expect(calls.some((call) => call.op === "insert" || call.op === "update")).toBe(false);
+  });
+
+  it("undoes the repayments if finalising fails, and when the payroll is reopened", async () => {
+    const failing = fakeAdmin({ "staff_payroll_runs.update": { data: [] } });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(failing.admin as never);
+    vi.mocked(getPayrollRunById).mockResolvedValue(draftRun as never);
+    vi.mocked(getPayslipsForRun).mockResolvedValue([advanceSlip] as never);
+    vi.mocked(getAdvances).mockResolvedValue(given as never);
+    vi.mocked(getRepayments).mockResolvedValue([]);
+    expect((await finalizePayrollAction({}, form({ run_id: runId }))).error).toBeTruthy();
+    expect(failing.calls.find((call) => call.table === "staff_advance_repayments" && call.op === "delete")?.filters).toEqual(
+      expect.arrayContaining([["run_id", runId], ["source", "payroll"], ["restaurant_id", restaurantId]])
+    );
+
+    const reopening = fakeAdmin({ "staff_payroll_runs.update": { data: [{ id: runId }] } });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(reopening.admin as never);
+    await reopenPayrollAction(form({ run_id: runId }));
+    expect(reopening.calls.find((call) => call.table === "staff_advance_repayments" && call.op === "delete")?.filters).toEqual(
+      expect.arrayContaining([["run_id", runId], ["source", "payroll"]])
+    );
+  });
+});
+

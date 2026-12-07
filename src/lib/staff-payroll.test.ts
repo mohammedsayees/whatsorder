@@ -182,3 +182,29 @@ describe("payslipReadyMessage", () => {
     expect(message).not.toMatch(/AED|\d+\.\d{2}/);
   });
 });
+
+describe("salary advance on a payslip", () => {
+  it("deducts what is owed within half of gross pay and carries the rest", () => {
+    // Gross 3,000.00; owes 2,000.00: at most 1,500.00 this month.
+    const slip = calculatePayslip({ month: november, member, compensation: salary, leave: [], sessions: [], advanceOutstandingFils: 200000 })!;
+    const line = slip.lines.find((entry) => entry.id === "advance");
+    expect(line).toMatchObject({ label: "Salary advance repayment", amount_fils: 150000, type: "deduction", source: "auto" });
+    expect(slip.netFils).toBe(150000);
+    expect(slip.details).toMatchObject({ advanceOutstandingFils: 200000, advanceRemainingFils: 50000 });
+  });
+
+  it("takes the whole balance on a final payslip and adds nothing when nothing is owed", () => {
+    const leaving = calculatePayslip({
+      month: november,
+      member: { joining_date: "2025-01-01", leaving_date: "2026-11-30" },
+      compensation: salary,
+      leave: [],
+      sessions: [],
+      advanceOutstandingFils: 200000
+    })!;
+    expect(leaving.lines.find((entry) => entry.id === "advance")?.amount_fils).toBe(200000);
+    const none = calculatePayslip({ month: november, member, compensation: salary, leave: [], sessions: [] })!;
+    expect(none.lines.some((entry) => entry.id === "advance")).toBe(false);
+    expect(none.details.advanceOutstandingFils).toBeUndefined();
+  });
+});

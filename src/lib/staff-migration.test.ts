@@ -173,3 +173,31 @@ describe("staff alert group and no-show migration", () => {
     expect(sql).toContain("raise exception 'staff_no_show_alerts must have no policies");
   });
 });
+
+describe("staff salary advances migration", () => {
+  const sql = readFileSync(
+    join(process.cwd(), "supabase/migrations/20270101090000_staff_salary_advances.sql"),
+    "utf8"
+  ).toLowerCase();
+
+  it("keeps advances owner-only with service-role-only writes", () => {
+    expect(sql).toContain("array['restaurant_admin', 'owner']");
+    expect(sql).not.toMatch(/for\s+(insert|update|delete|all)\s+to\s+(authenticated|anon)/);
+    expect(sql).not.toMatch(/grant\s+(all|insert|update|delete)[^;]*to\s+(authenticated|anon)/);
+    expect(sql).toContain("raise exception 'advances must stay owner-only");
+  });
+
+  it("is tenant-consistent and links till payouts to the same restaurant", () => {
+    expect(sql.match(/references public\.staff_members\(id, restaurant_id\)/g)).toHaveLength(2);
+    expect(sql).toContain("references public.shift_cash_paid_outs(id, restaurant_id)");
+    expect(sql).toContain("references public.staff_payroll_runs(id, restaurant_id)");
+    expect(sql).toContain("where status = 'requested'");
+    expect(sql).toContain("on public.staff_advance_repayments(run_id, staff_id)\nwhere source = 'payroll'");
+  });
+
+  it("keeps the pay-out function service-role only", () => {
+    expect(sql).toContain("revoke all on function public.pay_staff_salary_advance");
+    expect(sql).toContain("to service_role;");
+    expect(sql).toContain("pay_staff_salary_advance must be service-role only");
+  });
+});

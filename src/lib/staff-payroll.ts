@@ -15,8 +15,12 @@
 //   * Hourly pay: completed attendance hours × hourly rate.
 //   * Allowances are monthly amounts for every pay basis, pro-rated by days
 //     employed.
+//   * Salary advances: the outstanding balance is deducted, keeping total
+//     deductions within half of gross pay (no limit on a final payslip);
+//     the rest carries to the next month.
 
 import { daysUntil } from "@/lib/staff";
+import { ADVANCE_LINE_ID, advanceDeductionFils } from "@/lib/staff-advances";
 import type { PayBasis, StaffCompensation } from "@/lib/staff";
 import type { LeaveRequest } from "@/lib/staff-leave";
 import { calendarDays } from "@/lib/staff-leave";
@@ -53,6 +57,9 @@ export type PayslipDetails = {
   workedMinutes: number | null;
   /** Attendance still open (not clocked out) in the month, not counted. */
   openSessions: number;
+  /** Salary advance owed before this payslip, and what is left after it. */
+  advanceOutstandingFils?: number;
+  advanceRemainingFils?: number;
 };
 
 export type PayrollMonth = { key: string; start: string; end: string; days: number };
@@ -168,6 +175,8 @@ export function calculatePayslip(input: {
   manualLines?: ReadonlyArray<PayslipLine>;
   /** From the owner's late rule, when it is on. */
   late?: { arrivals: number; penaltyDays: number; afterMinutes: number };
+  /** Salary advance still owed (given up to the end of this month, less repayments). */
+  advanceOutstandingFils?: number;
 }): PayslipCalculation | null {
   const { month, member, compensation } = input;
   const from = member.joining_date > month.start ? member.joining_date : month.start;
@@ -253,6 +262,22 @@ export function calculatePayslip(input: {
   }
 
   const lines = [...auto.filter((line) => line.amount_fils > 0), ...(input.manualLines ?? [])];
+
+  const outstanding = Math.max(0, Math.round(input.advanceOutstandingFils ?? 0));
+  let advanceDetails: Pick<PayslipDetails, "advanceOutstandingFils" | "advanceRemainingFils"> = {};
+  if (outstanding > 0) {
+    const before = payslipTotals(lines);
+    const deducted = advanceDeductionFils({
+      outstandingFils: outstanding,
+      grossFils: before.grossFils,
+      deductionsFils: before.deductionsFils,
+      finalPayslip: Boolean(member.leaving_date && member.leaving_date <= month.end)
+    });
+    if (deducted > 0) {
+      lines.push({ id: ADVANCE_LINE_ID, label: "Salary advance repayment", amount_fils: deducted, type: "deduction", source: "auto" });
+    }
+    advanceDetails = { advanceOutstandingFils: outstanding, advanceRemainingFils: outstanding - deducted };
+  }
   return {
     lines,
     details: {
@@ -266,7 +291,8 @@ export function calculatePayslip(input: {
       ...(late ? { lateArrivals: late.arrivals, latePenaltyDays: lateRateFils ? late.penaltyDays : 0 } : {}),
       daysWorked,
       workedMinutes,
-      openSessions
+      openSessions,
+      ...advanceDetails
     },
     ...payslipTotals(lines)
   };
