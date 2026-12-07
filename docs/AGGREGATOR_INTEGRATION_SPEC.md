@@ -1,6 +1,6 @@
 # Delivery-app (aggregator) integration — technical spec
 
-Status: **Draft, not started.** Owner: TBD. Last updated: 2026-12-07.
+Status: **Parked (2026-12-07).** Waiting on provider replies (partner emails to Deliverect, UrbanPiper, Grubtech) and pricing. Revisit as a paid add-on for Growth+ plans; start with phases 1–2 only. Owner: TBD.
 
 ## 1. Goal
 
