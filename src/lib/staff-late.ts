@@ -10,8 +10,16 @@ import { localToIso } from "@/lib/staff-attendance";
 import type { RosterEntry } from "@/lib/staff-roster";
 import { shiftSpan } from "@/lib/staff-roster";
 
+export const GROUP_JID_PATTERN = /^\d{5,30}(-\d{1,20})?@g\.us$/;
+
 export type LateRules = {
   alertPhones: string[];
+  /** A WhatsApp group (the restaurant's linked number is in it) that also gets alerts. */
+  alertGroupJid: string | null;
+  alertGroupName: string | null;
+  /** Alert when someone's shift started `noShowMinutes` ago and they haven't clocked in. */
+  noShowEnabled: boolean;
+  noShowMinutes: number;
   /** Tell the manager when someone is more than this many minutes late. */
   alertMinutes: number;
   deductionEnabled: boolean;
@@ -27,6 +35,10 @@ export type LateRules = {
 
 export const DEFAULT_LATE_RULES: LateRules = {
   alertPhones: [],
+  alertGroupJid: null,
+  alertGroupName: null,
+  noShowEnabled: true,
+  noShowMinutes: 15,
   alertMinutes: 5,
   deductionEnabled: false,
   deductionAfterMinutes: 15,
@@ -36,6 +48,11 @@ export const DEFAULT_LATE_RULES: LateRules = {
 };
 
 export const MAX_ALERT_PHONES = 3;
+
+/** Whether alerts have anywhere to go. */
+export function hasAlertTargets(rules: Pick<LateRules, "alertPhones" | "alertGroupJid">): boolean {
+  return rules.alertPhones.length > 0 || Boolean(rules.alertGroupJid);
+}
 
 type ShiftEntry = Pick<RosterEntry, "entry_kind" | "start_time" | "end_time">;
 
@@ -48,6 +65,74 @@ export function firstShiftStartIso(date: string, entries: ReadonlyArray<ShiftEnt
     .filter((iso): iso is string => Boolean(iso))
     .sort();
   return starts[0] ?? null;
+}
+
+/** The first rostered shift on a local date: start and end as ISO instants. */
+export function firstShiftWindow(
+  date: string,
+  entries: ReadonlyArray<ShiftEntry>,
+  utcOffset: string
+): { startIso: string; endIso: string } | null {
+  const windows = entries
+    .filter((entry) => entry.entry_kind === "shift" && entry.start_time && entry.end_time)
+    .map((entry) => ({ entry, span: shiftSpan(entry.start_time as string, entry.end_time as string) }))
+    .map(({ span }) => {
+      if (!span) return null;
+      const midnight = localToIso(date, "00:00", utcOffset);
+      if (!midnight) return null;
+      const base = Date.parse(midnight);
+      return {
+        startIso: new Date(base + span.start * 60_000).toISOString(),
+        endIso: new Date(base + span.end * 60_000).toISOString()
+      };
+    })
+    .filter((window): window is { startIso: string; endIso: string } => Boolean(window))
+    .sort((a, b) => a.startIso.localeCompare(b.startIso));
+  return windows[0] ?? null;
+}
+
+/**
+ * People whose first shift today started at least `minutes` ago (and hasn't
+ * ended) with no clock-in today. Callers pass only staff employed today and
+ * not on leave.
+ */
+export function findNoShows(input: {
+  date: string;
+  nowIso: string;
+  utcOffset: string;
+  minutes: number;
+  staffIds: ReadonlyArray<string>;
+  entries: ReadonlyArray<ShiftEntry & { staff_id: string }>;
+  clockedInStaffIds: ReadonlySet<string>;
+}): Array<{ staffId: string; shiftStartIso: string }> {
+  const now = Date.parse(input.nowIso);
+  const result: Array<{ staffId: string; shiftStartIso: string }> = [];
+  for (const staffId of input.staffIds) {
+    if (input.clockedInStaffIds.has(staffId)) continue;
+    const window = firstShiftWindow(
+      input.date,
+      input.entries.filter((entry) => entry.staff_id === staffId),
+      input.utcOffset
+    );
+    if (!window) continue;
+    const due = Date.parse(window.startIso) + input.minutes * 60_000;
+    if (now >= due && now < Date.parse(window.endIso)) result.push({ staffId, shiftStartIso: window.startIso });
+  }
+  return result;
+}
+
+export function noShowAlertMessage(input: {
+  restaurantName: string;
+  people: ReadonlyArray<{ name: string; shiftStart: string; minutesAgo: number }>;
+}): string {
+  if (input.people.length === 1) {
+    const [person] = input.people;
+    return `🚫 ${input.restaurantName}: ${person.name} hasn't clocked in. Shift started ${person.shiftStart} (${person.minutesAgo} min ago).`;
+  }
+  return [
+    `🚫 ${input.restaurantName}: not clocked in yet`,
+    ...input.people.map((person) => `• ${person.name} (shift started ${person.shiftStart})`)
+  ].join("\n");
 }
 
 /** Whole minutes between the first shift's start and a clock-in (0 if on time or early). */
@@ -95,6 +180,10 @@ export function lateAlertMessage(input: {
 export function parseLateRules(
   raw: {
     phones: string[];
+    groupJid: string;
+    groupName: string;
+    noShowEnabled: boolean;
+    noShowMinutes: string;
     alertMinutes: string;
     deductionEnabled: boolean;
     deductionAfterMinutes: string;
@@ -116,6 +205,10 @@ export function parseLateRules(
     const parsed = Number(value);
     return Number.isInteger(parsed) && parsed >= min && parsed <= max ? parsed : null;
   };
+  const groupJid = raw.groupJid.trim();
+  if (groupJid && !GROUP_JID_PATTERN.test(groupJid)) return { ok: false, error: "Choose the WhatsApp group again." };
+  const noShowMinutes = int(raw.noShowMinutes, 5, 240);
+  if (noShowMinutes === null) return { ok: false, error: "Not clocked in after: enter 5 to 240 minutes." };
   const alertMinutes = int(raw.alertMinutes, 1, 240);
   if (alertMinutes === null) return { ok: false, error: "Alert after: enter 1 to 240 minutes." };
   const deductionAfterMinutes = int(raw.deductionAfterMinutes, 5, 240);
@@ -130,6 +223,10 @@ export function parseLateRules(
     ok: true,
     value: {
       alertPhones: phones,
+      alertGroupJid: groupJid || null,
+      alertGroupName: groupJid ? raw.groupName.trim().slice(0, 100) || "WhatsApp group" : null,
+      noShowEnabled: raw.noShowEnabled,
+      noShowMinutes,
       alertMinutes,
       deductionEnabled: raw.deductionEnabled,
       deductionAfterMinutes,

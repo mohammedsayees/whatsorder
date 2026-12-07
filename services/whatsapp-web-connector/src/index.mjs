@@ -20,6 +20,7 @@ import makeWASocket, {
 import pino from "pino";
 import { connectionClosePolicy } from "./connection-policy.mjs";
 import { classifyStatus, createOutbox } from "./outbox.mjs";
+import { groupList, recipientJid } from "./recipients.mjs";
 
 const port = Number(process.env.CONNECTOR_PORT ?? process.env.PORT ?? 8080);
 const appUrl = process.env.WHATSORDER_APP_URL?.replace(/\/$/, "");
@@ -367,7 +368,7 @@ const server = createServer(async (request, response) => {
     return json(response, 401, { ok: false, error: "Invalid signature" });
   }
 
-  const match = request.url?.match(/^\/sessions\/([^/]+)(\/connect|\/messages)?$/);
+  const match = request.url?.match(/^\/sessions\/([^/]+)(\/connect|\/messages|\/groups)?$/);
   if (!match || !sessionIdPattern.test(match[1])) {
     return json(response, 404, { ok: false, error: "Unknown route" });
   }
@@ -390,11 +391,18 @@ const server = createServer(async (request, response) => {
     if (!session) return json(response, 409, { ok: false, error: "Session is not connected" });
 
     if (request.method === "POST" && match[2] === "/messages") {
-      const to = String(payload.to ?? "").replace(/\D/g, "");
+      const to = recipientJid(payload.to);
       const text = String(payload.body ?? "").trim().slice(0, 4096);
       if (!to || !text) throw new Error("Recipient and message are required");
-      await session.socket.sendMessage(`${to}@s.whatsapp.net`, { text });
+      await session.socket.sendMessage(to, { text });
       return json(response, 200, { ok: true, id: payload.clientMessageId ?? null });
+    }
+
+    // Groups the linked number is in, so the owner can pick one for staff alerts.
+    if (request.method === "POST" && match[2] === "/groups") {
+      if (payload.restaurantId !== session.restaurantId) throw new Error("Session tenant mismatch");
+      const groups = groupList(await session.socket.groupFetchAllParticipating());
+      return json(response, 200, { ok: true, groups });
     }
 
     if (request.method === "DELETE" && !match[2]) {
@@ -429,6 +437,40 @@ async function restoreSessions() {
     }
   }
 }
+
+/**
+ * Every 5 minutes, ask the app to run its time-based staff checks (e.g. "hasn't
+ * clocked in") for the restaurants linked here. The app verifies each session
+ * against its own records before sending anything. Best effort, never retried.
+ */
+const staffCheckIntervalMs = 5 * 60 * 1000;
+async function pingStaffCheck() {
+  const linked = [...sessions.values()]
+    .filter((session) => session.socket && !session.closing)
+    .map((session) => ({ sessionId: session.sessionId, restaurantId: session.restaurantId }));
+  if (linked.length === 0) return;
+  const body = JSON.stringify({ sessions: linked });
+  const timestamp = String(Date.now());
+  try {
+    const response = await fetch(`${appUrl}/api/whatsapp-web/staff-check`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-whatsorder-timestamp": timestamp,
+        "x-whatsorder-signature": signatureFor(body, timestamp, "POST:/api/whatsapp-web/staff-check")
+      },
+      body,
+      signal: AbortSignal.timeout(50_000)
+    });
+    if (!response.ok) logger.warn({ status: response.status }, "staff check rejected");
+  } catch (error) {
+    logger.warn({ error: error?.message }, "staff check failed");
+  }
+}
+const staffCheckTimer = setInterval(() => {
+  pingStaffCheck().catch(() => undefined);
+}, staffCheckIntervalMs);
+staffCheckTimer.unref();
 
 await restoreSessions();
 // Deliver anything left from before a restart.

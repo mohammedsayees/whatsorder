@@ -83,6 +83,58 @@ export async function callWhatsAppWebConnector(
   }
 }
 
+export type WhatsAppGroup = { id: string; name: string; size: number };
+
+/**
+ * Groups the restaurant's linked WhatsApp Web number is in (for picking where
+ * staff alerts go). Needs an active WhatsApp Web connection and a connector
+ * version that supports groups.
+ */
+export async function listWhatsAppWebGroups(
+  restaurantId: string
+): Promise<{ ok: true; groups: WhatsAppGroup[] } | { ok: false; error: string }> {
+  const integration = await getWhatsAppIntegration(restaurantId);
+  if (integration?.provider !== "whatsapp_web" || integration.status !== "active" || !integration.connector_session_id) {
+    return { ok: false, error: "Connect WhatsApp (Settings → WhatsApp) to choose a group." };
+  }
+  const baseUrl = process.env.WHATSAPP_WEB_CONNECTOR_URL?.replace(/\/$/, "");
+  const secret = process.env.WHATSAPP_WEB_CONNECTOR_SECRET;
+  if (!baseUrl || !secret) return { ok: false, error: "WhatsApp Web connector is not configured." };
+
+  const path = `/sessions/${encodeURIComponent(integration.connector_session_id)}/groups`;
+  const body = JSON.stringify({ restaurantId });
+  const timestamp = String(Date.now());
+  try {
+    const response = await fetch(`${baseUrl}${path}`, {
+      method: "POST",
+      signal: AbortSignal.timeout(15000),
+      headers: {
+        "content-type": "application/json",
+        [CONNECTOR_TIMESTAMP_HEADER]: timestamp,
+        [CONNECTOR_SIGNATURE_HEADER]: signConnectorPayload(body, timestamp, secret, `POST:${path}`)
+      },
+      body,
+      cache: "no-store"
+    });
+    if (response.status === 404) {
+      return { ok: false, error: "The WhatsApp connector needs updating before groups can be used." };
+    }
+    if (!response.ok) return { ok: false, error: connectorHttpError(response.status) };
+    const data = (await response.json()) as { groups?: unknown };
+    const groups = (Array.isArray(data.groups) ? data.groups : [])
+      .filter(
+        (group): group is WhatsAppGroup =>
+          Boolean(group) &&
+          typeof (group as WhatsAppGroup).id === "string" &&
+          /^\d{5,30}(-\d{1,20})?@g\.us$/.test((group as WhatsAppGroup).id)
+      )
+      .map((group) => ({ id: group.id, name: String(group.name ?? "").slice(0, 100), size: Number(group.size) || 0 }));
+    return { ok: true, groups };
+  } catch {
+    return { ok: false, error: "Couldn't reach the WhatsApp connector. Try again." };
+  }
+}
+
 /**
  * Send through the restaurant's active transport. Falls back to the shared
  * Cloud API number only for the restaurant that owns it — any other tenant

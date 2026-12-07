@@ -1,0 +1,102 @@
+import { NextRequest } from "next/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+let signatureOk = true;
+const runCheck = vi.fn(async (..._args: unknown[]) => ({ alerted: 1 }));
+const posAllowed = vi.fn(async (..._args: unknown[]) => true);
+let integrations: Array<{ restaurant_id: string; connector_session_id: string }> = [];
+const filters: Array<[string, unknown]> = [];
+
+vi.mock("@/lib/whatsapp-web-signing", () => ({
+  CONNECTOR_SIGNATURE_HEADER: "x-sig",
+  CONNECTOR_TIMESTAMP_HEADER: "x-ts",
+  verifyConnectorPayload: (input: { target: string }) => signatureOk && input.target === "POST:/api/whatsapp-web/staff-check"
+}));
+vi.mock("@/lib/staff-no-show", () => ({ runNoShowCheck: (...args: unknown[]) => runCheck(...args) }));
+vi.mock("@/lib/plan-gates", () => ({ posAllowed: (...args: unknown[]) => posAllowed(...args) }));
+vi.mock("@/lib/supabase", () => ({
+  getSupabaseAdmin: () => ({
+    from: () => {
+      const builder = {
+        select: () => builder,
+        eq: (column: string, value: unknown) => {
+          filters.push([column, value]);
+          return builder;
+        },
+        in: (column: string, value: unknown) => {
+          filters.push([column, value]);
+          return Promise.resolve({ data: integrations, error: null });
+        }
+      };
+      return builder;
+    }
+  })
+}));
+
+import { POST } from "./route";
+
+const A = "23000000-0000-0000-0000-00000000000a";
+const B = "23000000-0000-0000-0000-00000000000b";
+
+function request(body: unknown) {
+  return new NextRequest("https://app.test/api/whatsapp-web/staff-check", {
+    method: "POST",
+    body: JSON.stringify(body),
+    headers: { "x-sig": "sig", "x-ts": "1" }
+  });
+}
+
+describe("POST /api/whatsapp-web/staff-check", () => {
+  beforeEach(() => {
+    signatureOk = true;
+    runCheck.mockClear();
+    posAllowed.mockClear();
+    posAllowed.mockResolvedValue(true);
+    filters.length = 0;
+    integrations = [{ restaurant_id: A, connector_session_id: "sess-a" }];
+  });
+
+  it("rejects unsigned calls", async () => {
+    signatureOk = false;
+    const response = await POST(request({ sessions: [{ sessionId: "sess-a", restaurantId: A }] }));
+    expect(response.status).toBe(401);
+    expect(runCheck).not.toHaveBeenCalled();
+  });
+
+  it("checks only restaurants whose active WhatsApp Web session matches", async () => {
+    const response = await POST(
+      request({
+        sessions: [
+          { sessionId: "sess-a", restaurantId: A },
+          { sessionId: "forged", restaurantId: B },
+          { sessionId: 7, restaurantId: B }
+        ]
+      })
+    );
+    expect(await response.json()).toEqual({ ok: true, checked: 1, alerted: 1 });
+    expect(runCheck).toHaveBeenCalledTimes(1);
+    expect(runCheck.mock.calls[0][0]).toBe(A);
+    expect(filters).toEqual(
+      expect.arrayContaining([
+        ["provider", "whatsapp_web"],
+        ["status", "active"]
+      ])
+    );
+  });
+
+  it("skips restaurants whose plan has no staff tools and survives a failing check", async () => {
+    integrations = [
+      { restaurant_id: A, connector_session_id: "sess-a" },
+      { restaurant_id: B, connector_session_id: "sess-b" }
+    ];
+    posAllowed.mockImplementation(async (id) => id !== A);
+    runCheck.mockRejectedValueOnce(new Error("boom"));
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const response = await POST(
+      request({ sessions: [{ sessionId: "sess-a", restaurantId: A }, { sessionId: "sess-b", restaurantId: B }] })
+    );
+    expect(await response.json()).toEqual({ ok: true, checked: 0, alerted: 0 });
+    expect(runCheck).toHaveBeenCalledTimes(1);
+    expect(runCheck.mock.calls[0][0]).toBe(B);
+  });
+});

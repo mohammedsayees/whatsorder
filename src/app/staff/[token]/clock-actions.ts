@@ -14,9 +14,9 @@ import {
   parseReportedPosition
 } from "@/lib/staff-attendance";
 import { getAttendanceSessions, getCafeLocation, getLateRules, getOpenSession } from "@/lib/staff-attendance-data";
-import { firstShiftStartIso, lateAlertMessage, lateMinutesAt, lateWarningText } from "@/lib/staff-late";
+import { firstShiftStartIso, hasAlertTargets, lateAlertMessage, lateMinutesAt, lateWarningText } from "@/lib/staff-late";
+import { sendStaffAlert } from "@/lib/staff-alerts";
 import { getRosterEntries } from "@/lib/staff-roster-data";
-import { sendRiderWhatsApp } from "@/lib/rider-whatsapp";
 import { STAFF_DEVICE_COOKIE, STAFF_TOKEN_PATTERN, resolveStaffForDevice } from "@/lib/staff-portal-data";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import type { RestaurantLocalization } from "@/lib/types";
@@ -169,7 +169,7 @@ async function checkLateClockIn(input: {
     if (lateMinutes <= ATTENDANCE_GRACE_MINUTES) return null;
     const shiftStartLabel = formatRestaurantTime(shiftStart, input.restaurant);
 
-    if (lateMinutes > rules.alertMinutes && rules.alertPhones.length > 0) {
+    if (lateMinutes > rules.alertMinutes && hasAlertTargets(rules)) {
       const message = lateAlertMessage({
         staffName: input.staffName,
         restaurantName: input.restaurant?.name ?? "Staff",
@@ -177,19 +177,14 @@ async function checkLateClockIn(input: {
         clockIn: formatRestaurantTime(input.nowIso, input.restaurant),
         shiftStart: shiftStartLabel
       });
+      // Best effort, after the response; the attendance page still shows the late arrival.
       after(async () => {
-        for (const phone of rules.alertPhones) {
-          try {
-            await sendRiderWhatsApp({
-              restaurantId: input.restaurantId,
-              phone,
-              phoneCountryCode: input.restaurant?.phone_country_code,
-              message
-            });
-          } catch {
-            // Alerts are best effort; the attendance page still shows the late arrival.
-          }
-        }
+        await sendStaffAlert({
+          restaurantId: input.restaurantId,
+          rules,
+          phoneCountryCode: input.restaurant?.phone_country_code,
+          message
+        });
       });
     }
     return lateWarningText({ lateMinutes, shiftStart: shiftStartLabel, rules });

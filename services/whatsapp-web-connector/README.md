@@ -41,3 +41,12 @@ new QR after logout or a WhatsApp-side session reset, and WhatsApp may restrict
 unsupported automation. Keep the existing official Cloud API transport
 available for restaurants requiring an officially supported connection.
 
+
+## Staff checks and groups
+
+- Every 5 minutes the connector POSTs the sessions it holds (signed, target
+  `POST:/api/whatsapp-web/staff-check`) to the app, which sends "hasn't clocked
+  in" alerts. The app re-checks each session against `whatsapp_integrations`.
+- `POST /sessions/:id/groups` (signed, `{ restaurantId }`) lists the groups the
+  linked number is in, so owners can pick a group for staff alerts.
+- `/messages` accepts a phone number or a group id (`...@g.us`) as `to`.

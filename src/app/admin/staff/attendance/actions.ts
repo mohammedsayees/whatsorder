@@ -5,6 +5,7 @@ import { getRestaurantLocalization } from "@/lib/localization";
 import { STAFF_MANAGEMENT_ROLES, STAFF_SALARY_ROLES } from "@/lib/staff";
 import { parseLateRules } from "@/lib/staff-late";
 import { normalizeCustomerPhone } from "@/lib/whatsapp";
+import { listWhatsAppWebGroups } from "@/lib/whatsapp-integration";
 import {
   fromLocalInputValue,
   isoToLocal,
@@ -83,6 +84,10 @@ export async function saveLateRulesAction(_previous: AttendanceFormState, formDa
   const parsed = parseLateRules(
     {
       phones: formData.getAll("alert_phone").map((value) => String(value).slice(0, 30)),
+      groupJid: field(formData, "alert_group_jid", 60),
+      groupName: field(formData, "alert_group_name", 100),
+      noShowEnabled: formData.get("no_show_enabled") === "on",
+      noShowMinutes: field(formData, "no_show_minutes", 4),
       alertMinutes: field(formData, "alert_minutes", 4),
       deductionEnabled: formData.get("deduction_enabled") === "on",
       deductionAfterMinutes: field(formData, "deduction_after_minutes", 4),
@@ -100,6 +105,10 @@ export async function saveLateRulesAction(_previous: AttendanceFormState, formDa
       restaurant_id: session.restaurantId,
       late_alert_phones: rules.alertPhones,
       late_alert_minutes: rules.alertMinutes,
+      late_alert_group_jid: rules.alertGroupJid,
+      late_alert_group_name: rules.alertGroupName,
+      no_show_alerts_enabled: rules.noShowEnabled,
+      no_show_alert_minutes: rules.noShowMinutes,
       late_deduction_enabled: rules.deductionEnabled,
       late_deduction_after_minutes: rules.deductionAfterMinutes,
       late_deduction_count: rules.deductionCount,
@@ -114,6 +123,22 @@ export async function saveLateRulesAction(_previous: AttendanceFormState, formDa
   revalidateAttendance();
   revalidatePath("/admin/staff/payroll");
   return { success: "Late rules saved." };
+}
+
+export type WhatsAppGroupsState = {
+  error?: string;
+  groups?: Array<{ id: string; name: string; size: number }>;
+};
+
+/** Owner only: groups the restaurant's WhatsApp number is in, to pick an alert group. */
+export async function loadWhatsAppGroupsAction(): Promise<WhatsAppGroupsState> {
+  const session = await requireRestaurantRole([...STAFF_SALARY_ROLES]);
+  const result = await listWhatsAppWebGroups(session.restaurantId);
+  if (!result.ok) return { error: result.error };
+  if (result.groups.length === 0) {
+    return { error: "This WhatsApp number isn't in any groups yet. Add it to the staff group, then try again." };
+  }
+  return { groups: result.groups };
 }
 
 async function staffSessions(restaurantId: string, staffId: string, aroundIso: string) {

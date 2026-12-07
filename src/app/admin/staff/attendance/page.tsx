@@ -367,13 +367,16 @@ export default async function StaffAttendancePage({
       </section>
 
       <section aria-label="Late rules" className={cardClass} id="late-rules">
-        <h2 className="text-lg font-black">Late rules</h2>
+        <h2 className="text-lg font-black">Late &amp; no-show rules</h2>
         <p className="mt-1 text-sm text-stone-600">
           Staff see a warning on their phone when they clock in more than {ATTENDANCE_GRACE_MINUTES} minutes after their
           first shift starts.{" "}
           {lateRules.deductionEnabled
             ? `Payroll deducts ${describeDeductionRule(lateRules)}.`
-            : "Payroll deduction for late arrivals is off."}
+            : "Payroll deduction for late arrivals is off."}{" "}
+          {lateRules.noShowEnabled
+            ? `Managers are alerted when someone hasn't clocked in ${lateRules.noShowMinutes} minutes after their shift starts.`
+            : "No-show alerts are off."}
         </p>
         {canViewStaffSalaries(session.role) ? (
           <div className="mt-4">
