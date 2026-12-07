@@ -152,3 +152,24 @@ describe("staff late rules migration", () => {
     expect(late).not.toMatch(/create policy|grant |revoke /);
   });
 });
+
+describe("staff alert group and no-show migration", () => {
+  const sql = readFileSync(
+    join(process.cwd(), "supabase/migrations/20261231090000_staff_alert_group_no_show.sql"),
+    "utf8"
+  ).toLowerCase();
+
+  it("accepts only WhatsApp group ids and bounded no-show minutes", () => {
+    expect(sql).toContain("late_alert_group_jid ~ '^[0-9]{5,30}(-[0-9]{1,20})?@g\\.us$'");
+    expect(sql).toContain("check (no_show_alert_minutes between 5 and 240)");
+  });
+
+  it("keeps the no-show log tenant-consistent and service-role only", () => {
+    expect(sql).toContain("primary key (restaurant_id, staff_id, work_date)");
+    expect(sql).toContain("references public.staff_members(id, restaurant_id)");
+    expect(sql).toContain("enable row level security");
+    expect(sql).toContain("revoke all on table public.staff_no_show_alerts from public, anon, authenticated");
+    expect(sql).not.toMatch(/create policy/);
+    expect(sql).toContain("raise exception 'staff_no_show_alerts must have no policies");
+  });
+});

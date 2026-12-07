@@ -1,15 +1,17 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { Loader2, LocateFixed } from "lucide-react";
 import { MAX_ALERT_PHONES, type LateRules } from "@/lib/staff-late";
 import {
   addAttendanceSessionAction,
   editAttendanceSessionAction,
+  loadWhatsAppGroupsAction,
   removeAttendanceSessionAction,
   saveAttendanceSettingsAction,
   saveLateRulesAction,
-  type AttendanceFormState
+  type AttendanceFormState,
+  type WhatsAppGroupsState
 } from "@/app/admin/staff/attendance/actions";
 
 const initialState: AttendanceFormState = {};
@@ -208,14 +210,74 @@ export function AttendanceSessionEditor({
 }
 
 /** Owner only: who gets late alerts and the optional payroll deduction. */
+function AlertGroupPicker({ initialJid, initialName }: { initialJid: string | null; initialName: string | null }) {
+  const [group, setGroup] = useState(initialJid ? { id: initialJid, name: initialName ?? "WhatsApp group" } : null);
+  const [result, setResult] = useState<WhatsAppGroupsState>({});
+  const [loading, startLoading] = useTransition();
+  return (
+    <div className="grid gap-2">
+      <input name="alert_group_jid" type="hidden" value={group?.id ?? ""} />
+      <input name="alert_group_name" type="hidden" value={group?.name ?? ""} />
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="font-semibold">Group:</span>
+        <span className="font-black">{group ? group.name : "None"}</span>
+        <button
+          className={`${buttonClass} border border-stone-200 bg-white`}
+          disabled={loading}
+          onClick={() => startLoading(async () => setResult(await loadWhatsAppGroupsAction()))}
+          type="button"
+        >
+          {loading ? <Loader2 className="animate-spin" size={14} /> : null} {group ? "Change group" : "Choose group"}
+        </button>
+        {group ? (
+          <button className={`${buttonClass} text-rose-700`} onClick={() => setGroup(null)} type="button">
+            Remove
+          </button>
+        ) : null}
+      </div>
+      {result.error ? (
+        <p className="text-xs font-semibold text-rose-700" role="alert">
+          {result.error}
+        </p>
+      ) : null}
+      {result.groups ? (
+        <ul className="grid max-h-56 gap-1 overflow-y-auto rounded-lg border border-stone-200 p-1">
+          {result.groups.map((option) => (
+            <li key={option.id}>
+              <button
+                className={`focus-ring w-full rounded-md px-2 py-1.5 text-left text-sm font-semibold hover:bg-mint ${
+                  option.id === group?.id ? "bg-mint" : ""
+                }`}
+                onClick={() => {
+                  setGroup({ id: option.id, name: option.name || "WhatsApp group" });
+                  setResult({});
+                }}
+                type="button"
+              >
+                {option.name || "Unnamed group"} <span className="text-xs text-stone-500">· {option.size} members</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 export function LateRulesForm({ rules }: { rules: LateRules }) {
   const [state, formAction, pending] = useActionState(saveLateRulesAction, initialState);
   const [enabled, setEnabled] = useState(rules.deductionEnabled);
+  const [noShow, setNoShow] = useState(rules.noShowEnabled);
   const phones = [...rules.alertPhones, ...Array(MAX_ALERT_PHONES).fill("")].slice(0, MAX_ALERT_PHONES);
   return (
     <form action={formAction} className="grid gap-5">
       <fieldset className="grid gap-2">
-        <legend className="text-sm font-black">WhatsApp alert to managers</legend>
+        <legend className="text-sm font-black">Where alerts go</legend>
+        <AlertGroupPicker initialJid={rules.alertGroupJid} initialName={rules.alertGroupName} />
+        <p className="text-xs text-stone-500">
+          A WhatsApp group works when the restaurant&apos;s WhatsApp is connected by QR code (Settings → WhatsApp) and that
+          number is a member of the group.
+        </p>
         <div className="grid gap-2 sm:grid-cols-3">
           {phones.map((phone, index) => (
             <label className="text-xs font-bold text-stone-600" key={index}>
@@ -224,13 +286,28 @@ export function LateRulesForm({ rules }: { rules: LateRules }) {
             </label>
           ))}
         </div>
+        <p className="text-xs text-stone-500">
+          Leave the group and numbers empty to turn alerts off. Numbers only get WhatsApp messages if they messaged the
+          restaurant&apos;s WhatsApp in the last 24 hours (unless your WhatsApp connection allows messages any time).
+        </p>
+      </fieldset>
+
+      <fieldset className="grid gap-2">
+        <legend className="text-sm font-black">Alerts</legend>
         <label className="text-xs font-bold text-stone-600 sm:w-64">
-          Alert when late by more than (minutes)
+          Late: alert when late by more than (minutes)
           <input className={inputClass} defaultValue={rules.alertMinutes} max={240} min={1} name="alert_minutes" type="number" />
         </label>
+        <label className="flex items-center gap-2 text-sm font-semibold">
+          <input checked={noShow} name="no_show_enabled" onChange={(event) => setNoShow(event.target.checked)} type="checkbox" />
+          Alert when someone hasn&apos;t clocked in for their shift
+        </label>
+        <label className={`text-xs font-bold text-stone-600 sm:w-64 ${noShow ? "" : "opacity-50"}`}>
+          Not clocked in after shift start (minutes)
+          <input className={inputClass} defaultValue={rules.noShowMinutes} max={240} min={5} name="no_show_minutes" type="number" />
+        </label>
         <p className="text-xs text-stone-500">
-          Leave the numbers empty to turn alerts off. WhatsApp only delivers if that number has messaged the restaurant&apos;s
-          WhatsApp in the last 24 hours (unless your WhatsApp connection allows messages any time).
+          Checked every 5 minutes for rostered staff who aren&apos;t on approved leave. One alert per person per day.
         </p>
       </fieldset>
 

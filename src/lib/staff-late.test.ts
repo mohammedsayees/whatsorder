@@ -3,10 +3,13 @@ import {
   DEFAULT_LATE_RULES,
   countLateArrivals,
   describeDeductionRule,
+  findNoShows,
   firstShiftStartIso,
+  hasAlertTargets,
   lateMinutesAt,
   latePenaltyDays,
   lateWarningText,
+  noShowAlertMessage,
   parseLateRules
 } from "@/lib/staff-late";
 
@@ -82,6 +85,10 @@ describe("monthly deduction rule", () => {
 describe("parseLateRules", () => {
   const base = {
     phones: ["050 123 4567", "", "0501234567"],
+    groupJid: "",
+    groupName: "",
+    noShowEnabled: true,
+    noShowMinutes: "15",
     alertMinutes: "5",
     deductionEnabled: true,
     deductionAfterMinutes: "15",
@@ -107,5 +114,62 @@ describe("parseLateRules", () => {
     expect(parseLateRules({ ...base, deductionAfterMinutes: "3" }, normalize).ok).toBe(false);
     expect(parseLateRules({ ...base, deductionCount: "0" }, normalize).ok).toBe(false);
     expect(parseLateRules({ ...base, deductionDays: "0.3" }, normalize).ok).toBe(false);
+    expect(parseLateRules({ ...base, noShowMinutes: "2" }, normalize).ok).toBe(false);
+    expect(parseLateRules({ ...base, groupJid: "971501234567@s.whatsapp.net" }, normalize).ok).toBe(false);
+  });
+
+  it("keeps a chosen WhatsApp group as an alert target", () => {
+    const parsed = parseLateRules(
+      { ...base, phones: [], groupJid: "120363012345678901@g.us", groupName: " Staff ", noShowEnabled: false, noShowMinutes: "30" },
+      normalize
+    );
+    expect(parsed).toMatchObject({
+      ok: true,
+      value: { alertPhones: [], alertGroupJid: "120363012345678901@g.us", alertGroupName: "Staff", noShowEnabled: false, noShowMinutes: 30 }
+    });
+    if (parsed.ok) expect(hasAlertTargets(parsed.value)).toBe(true);
+    expect(hasAlertTargets(DEFAULT_LATE_RULES)).toBe(false);
+  });
+});
+
+describe("no-show alerts", () => {
+  const entries = [
+    { staff_id: "a", ...shift("2026-12-07", "17:00", "23:00") },
+    { staff_id: "b", ...shift("2026-12-07", "17:00", "23:00") },
+    { staff_id: "c", ...shift("2026-12-07", "18:00", "23:00") },
+    { staff_id: "d", ...shift("2026-12-07", "09:00", "12:00") }
+  ];
+  const run = (nowIso: string, clockedIn: string[] = []) =>
+    findNoShows({
+      date: "2026-12-07",
+      nowIso,
+      utcOffset: "+04:00",
+      minutes: 15,
+      staffIds: ["a", "b", "c", "d", "e"],
+      entries,
+      clockedInStaffIds: new Set(clockedIn)
+    });
+
+  it("flags rostered staff not clocked in 15 minutes after the shift starts, until it ends", () => {
+    // 5:14 pm Dubai: too early.
+    expect(run("2026-12-07T13:14:00Z")).toEqual([]);
+    // 5:15 pm Dubai: a and b are due; b clocked in. d's morning shift is over; e isn't rostered.
+    expect(run("2026-12-07T13:15:00Z", ["b"])).toEqual([{ staffId: "a", shiftStartIso: "2026-12-07T13:00:00.000Z" }]);
+    expect(run("2026-12-07T14:20:00Z", ["b"]).map((row) => row.staffId)).toEqual(["a", "c"]);
+  });
+
+  it("writes one line per person, or a list", () => {
+    expect(
+      noShowAlertMessage({ restaurantName: "Chai Xpress", people: [{ name: "Ali", shiftStart: "5:00 PM", minutesAgo: 15 }] })
+    ).toBe("🚫 Chai Xpress: Ali hasn't clocked in. Shift started 5:00 PM (15 min ago).");
+    expect(
+      noShowAlertMessage({
+        restaurantName: "Chai Xpress",
+        people: [
+          { name: "Ali", shiftStart: "5:00 PM", minutesAgo: 20 },
+          { name: "Sara", shiftStart: "5:00 PM", minutesAgo: 20 }
+        ]
+      })
+    ).toBe("🚫 Chai Xpress: not clocked in yet\n• Ali (shift started 5:00 PM)\n• Sara (shift started 5:00 PM)");
   });
 });

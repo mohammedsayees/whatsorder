@@ -211,6 +211,10 @@ describe("saveAttendanceSettingsAction", () => {
 describe("saveLateRulesAction", () => {
   const values = {
     alert_minutes: "5",
+    alert_group_jid: "120363012345678901@g.us",
+    alert_group_name: "Chai staff",
+    no_show_enabled: "on",
+    no_show_minutes: "20",
     deduction_enabled: "on",
     deduction_after_minutes: "15",
     deduction_count: "3",
@@ -233,6 +237,10 @@ describe("saveLateRulesAction", () => {
     expect(upsert?.args[0]).toMatchObject({
       restaurant_id: restaurantId,
       late_alert_phones: ["971501234567"],
+      late_alert_group_jid: "120363012345678901@g.us",
+      late_alert_group_name: "Chai staff",
+      no_show_alerts_enabled: true,
+      no_show_alert_minutes: 20,
       late_deduction_enabled: true,
       late_deduction_after_minutes: 15,
       late_deduction_count: 3,
