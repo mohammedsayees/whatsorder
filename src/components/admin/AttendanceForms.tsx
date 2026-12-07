@@ -2,11 +2,13 @@
 
 import { useActionState, useState } from "react";
 import { Loader2, LocateFixed } from "lucide-react";
+import { MAX_ALERT_PHONES, type LateRules } from "@/lib/staff-late";
 import {
   addAttendanceSessionAction,
   editAttendanceSessionAction,
   removeAttendanceSessionAction,
   saveAttendanceSettingsAction,
+  saveLateRulesAction,
   type AttendanceFormState
 } from "@/app/admin/staff/attendance/actions";
 
@@ -202,5 +204,74 @@ export function AttendanceSessionEditor({
         </form>
       </div>
     </details>
+  );
+}
+
+/** Owner only: who gets late alerts and the optional payroll deduction. */
+export function LateRulesForm({ rules }: { rules: LateRules }) {
+  const [state, formAction, pending] = useActionState(saveLateRulesAction, initialState);
+  const [enabled, setEnabled] = useState(rules.deductionEnabled);
+  const phones = [...rules.alertPhones, ...Array(MAX_ALERT_PHONES).fill("")].slice(0, MAX_ALERT_PHONES);
+  return (
+    <form action={formAction} className="grid gap-5">
+      <fieldset className="grid gap-2">
+        <legend className="text-sm font-black">WhatsApp alert to managers</legend>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {phones.map((phone, index) => (
+            <label className="text-xs font-bold text-stone-600" key={index}>
+              Number {index + 1}
+              <input className={inputClass} defaultValue={phone} inputMode="tel" name="alert_phone" placeholder="05x xxx xxxx" />
+            </label>
+          ))}
+        </div>
+        <label className="text-xs font-bold text-stone-600 sm:w-64">
+          Alert when late by more than (minutes)
+          <input className={inputClass} defaultValue={rules.alertMinutes} max={240} min={1} name="alert_minutes" type="number" />
+        </label>
+        <p className="text-xs text-stone-500">
+          Leave the numbers empty to turn alerts off. WhatsApp only delivers if that number has messaged the restaurant&apos;s
+          WhatsApp in the last 24 hours (unless your WhatsApp connection allows messages any time).
+        </p>
+      </fieldset>
+
+      <fieldset className="grid gap-2">
+        <legend className="text-sm font-black">Pay deduction for repeated late arrivals</legend>
+        <label className="flex items-center gap-2 text-sm font-semibold">
+          <input checked={enabled} name="deduction_enabled" onChange={(event) => setEnabled(event.target.checked)} type="checkbox" />
+          Deduct pay in payroll for late arrivals
+        </label>
+        <div className={`grid gap-2 sm:grid-cols-3 ${enabled ? "" : "opacity-50"}`}>
+          <label className="text-xs font-bold text-stone-600">
+            Late by more than (minutes)
+            <input className={inputClass} defaultValue={rules.deductionAfterMinutes} max={240} min={5} name="deduction_after_minutes" type="number" />
+          </label>
+          <label className="text-xs font-bold text-stone-600">
+            Times in a month
+            <input className={inputClass} defaultValue={rules.deductionCount} max={31} min={1} name="deduction_count" type="number" />
+          </label>
+          <label className="text-xs font-bold text-stone-600">
+            Deduct (days of pay)
+            <select className={inputClass} defaultValue={String(rules.deductionDays)} name="deduction_days">
+              {[0.5, 1, 1.5, 2, 3, 4, 5].map((days) => (
+                <option key={days} value={String(days)}>
+                  {days === 0.5 ? "Half a day" : `${days} day${days === 1 ? "" : "s"}`}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <label className={`flex items-center gap-2 text-sm font-semibold ${enabled ? "" : "opacity-50"}`}>
+          <input defaultChecked={rules.deductionRepeats} name="deduction_repeats" type="checkbox" />
+          Deduct again for every further set (e.g. 6 late arrivals = 2 deductions)
+        </label>
+      </fieldset>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <button className={`${buttonClass} bg-leaf text-white`} disabled={pending} type="submit">
+          {pending ? <Loader2 className="animate-spin" size={14} /> : null} Save late rules
+        </button>
+        <Feedback state={state} />
+      </div>
+    </form>
   );
 }

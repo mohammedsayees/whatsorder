@@ -12,7 +12,8 @@ import {
   addAttendanceSessionAction,
   editAttendanceSessionAction,
   removeAttendanceSessionAction,
-  saveAttendanceSettingsAction
+  saveAttendanceSettingsAction,
+  saveLateRulesAction
 } from "./actions";
 
 const restaurantId = "23000000-0000-0000-0000-000000000001";
@@ -204,5 +205,49 @@ describe("saveAttendanceSettingsAction", () => {
     expect(
       (await saveAttendanceSettingsAction({}, form({ latitude: "", longitude: "", radius_m: "5" }))).error
     ).toContain("between 25 and 2000");
+  });
+});
+
+describe("saveLateRulesAction", () => {
+  const values = {
+    alert_minutes: "5",
+    deduction_enabled: "on",
+    deduction_after_minutes: "15",
+    deduction_count: "3",
+    deduction_days: "0.5",
+    deduction_repeats: "on"
+  };
+
+  it("is owner-only and saves the rules for this restaurant", async () => {
+    const { admin, calls } = fakeAdmin();
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    const data = form(values);
+    data.append("alert_phone", "050 123 4567");
+    data.append("alert_phone", "");
+
+    const result = await saveLateRulesAction({}, data);
+
+    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner"]);
+    expect(result).toEqual({ success: "Late rules saved." });
+    const upsert = calls.find((call) => call.op === "upsert");
+    expect(upsert?.args[0]).toMatchObject({
+      restaurant_id: restaurantId,
+      late_alert_phones: ["971501234567"],
+      late_deduction_enabled: true,
+      late_deduction_after_minutes: 15,
+      late_deduction_count: 3,
+      late_deduction_days: 0.5,
+      late_deduction_repeats: true
+    });
+    expect(upsert?.args[0]).not.toHaveProperty("latitude");
+    expect(upsert?.args[1]).toEqual({ onConflict: "restaurant_id" });
+  });
+
+  it("rejects invalid rules without saving", async () => {
+    const { admin, calls } = fakeAdmin();
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    const result = await saveLateRulesAction({}, form({ ...values, deduction_days: "0.2" }));
+    expect(result.error).toBeTruthy();
+    expect(calls).toHaveLength(0);
   });
 });

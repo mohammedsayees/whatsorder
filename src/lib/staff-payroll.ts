@@ -7,6 +7,10 @@
 //     the month (joining or leaving mid-month). Day rate = monthly gross ÷
 //     days in the month.
 //   * Unpaid leave and sick leave are both unpaid: deducted at the day rate.
+//   * Late arrivals (when the owner turns it on): the owner's rule, e.g. half
+//     a day's pay for every 3 arrivals more than 15 minutes late, deducted at
+//     the day rate (monthly and daily pay; hourly pay already follows the
+//     hours actually worked).
 //   * Daily pay: days with a completed attendance record × day rate.
 //   * Hourly pay: completed attendance hours × hourly rate.
 //   * Allowances are monthly amounts for every pay basis, pro-rated by days
@@ -41,6 +45,10 @@ export type PayslipDetails = {
   dailyRateFils: number | null;
   unpaidLeaveDays: number;
   sickLeaveDays: number;
+  /** Arrivals counted against the owner's late rule this month. */
+  lateArrivals?: number;
+  /** Days of pay deducted for them. */
+  latePenaltyDays?: number;
   daysWorked: number | null;
   workedMinutes: number | null;
   /** Attendance still open (not clocked out) in the month, not counted. */
@@ -158,6 +166,8 @@ export function calculatePayslip(input: {
   /** This person's attendance with work_date in the month. */
   sessions: ReadonlyArray<{ work_date: string; clock_in_at: string; clock_out_at: string | null }>;
   manualLines?: ReadonlyArray<PayslipLine>;
+  /** From the owner's late rule, when it is on. */
+  late?: { arrivals: number; penaltyDays: number; afterMinutes: number };
 }): PayslipCalculation | null {
   const { month, member, compensation } = input;
   const from = member.joining_date > month.start ? member.joining_date : month.start;
@@ -221,6 +231,18 @@ export function calculatePayslip(input: {
     deduction("sick_leave", `Sick leave, unpaid (${plural(sickLeaveDays)})`, Math.round(dailyRateFils * sickLeaveDays));
   }
 
+  const late = input.late;
+  const lateRateFils = basis === "monthly" ? dailyRateFils : basis === "daily" ? basicFils : null;
+  if (late && late.penaltyDays > 0 && lateRateFils) {
+    deduction(
+      "late",
+      `Late arrivals (${late.arrivals} × over ${late.afterMinutes} min): ${
+        late.penaltyDays === 0.5 ? "half a day" : plural(late.penaltyDays)
+      }`,
+      Math.round(lateRateFils * late.penaltyDays)
+    );
+  }
+
   // Calculated deductions never take pay below zero.
   const autoGross = auto.filter((line) => line.type === "earning").reduce((sum, line) => sum + line.amount_fils, 0);
   let room = autoGross;
@@ -241,6 +263,7 @@ export function calculatePayslip(input: {
       dailyRateFils,
       unpaidLeaveDays,
       sickLeaveDays,
+      ...(late ? { lateArrivals: late.arrivals, latePenaltyDays: lateRateFils ? late.penaltyDays : 0 } : {}),
       daysWorked,
       workedMinutes,
       openSessions

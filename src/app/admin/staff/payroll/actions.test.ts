@@ -193,7 +193,7 @@ describe("draft-only changes", () => {
 
     await recalculatePayrollAction({}, form({ run_id: runId }));
 
-    const keep = vi.mocked(buildPayrollCandidates).mock.calls[0][2]!;
+    const keep = vi.mocked(buildPayrollCandidates).mock.calls[0][3]!;
     expect(keep(staffId)).toEqual([manual]);
     expect(calls.find((call) => call.op === "upsert")?.args[1]).toEqual({ onConflict: "run_id,staff_id" });
   });

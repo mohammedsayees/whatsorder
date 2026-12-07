@@ -88,7 +88,8 @@ export async function preparePayrollAction(_previous: PayrollFormState, formData
     return { error: "Payroll can't be prepared for a future month." };
   }
 
-  const { candidates } = await buildPayrollCandidates(session.restaurantId, month);
+  const { utcOffset } = getRestaurantLocalization(session.restaurant);
+  const { candidates } = await buildPayrollCandidates(session.restaurantId, month, utcOffset);
   if (candidates.length === 0) return { error: "Nobody employed that month has a salary set. Add salaries on each staff page first." };
 
   const { data: run, error } = await admin
@@ -133,7 +134,12 @@ export async function recalculatePayrollAction(_previous: PayrollFormState, form
 
   const existing = await getPayslipsForRun(session.restaurantId, run.id);
   const manual = new Map(existing.map((slip) => [slip.staff_id, slip.lines.filter((line) => line.source === "manual")]));
-  const { candidates } = await buildPayrollCandidates(session.restaurantId, month, (staffId) => manual.get(staffId) ?? []);
+  const { candidates } = await buildPayrollCandidates(
+    session.restaurantId,
+    month,
+    getRestaurantLocalization(session.restaurant).utcOffset,
+    (staffId) => manual.get(staffId) ?? []
+  );
   const negative = negativeNames(candidates);
   if (negative.length > 0) {
     return { error: `Deductions are more than the pay for ${negative.join(", ")}. Remove a manual deduction first.` };

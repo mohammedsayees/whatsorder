@@ -4,6 +4,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Lock } from "lucide-react";
 import { deleteDraftPayrollAction, reopenPayrollAction } from "@/app/admin/staff/payroll/actions";
 import { DraftPayrollForms, MarkPaidForm, PreparePayrollForm } from "@/components/admin/PayrollForms";
 import { formatCurrency } from "@/lib/currency";
+import { getRestaurantLocalization } from "@/lib/localization";
 import { formatRestaurantDate, formatRestaurantShortDateTime } from "@/lib/date-time";
 import { PAY_BASIS_LABELS, STAFF_SALARY_ROLES } from "@/lib/staff";
 import { staffToday } from "@/lib/staff-data";
@@ -40,7 +41,9 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
   ]);
   const [payslips, preview] = await Promise.all([
     run ? getPayslipsForRun(session.restaurantId, run.id) : Promise.resolve([]),
-    run ? Promise.resolve(null) : buildPayrollCandidates(session.restaurantId, month)
+    run
+      ? Promise.resolve(null)
+      : buildPayrollCandidates(session.restaurantId, month, getRestaurantLocalization(restaurant).utcOffset)
   ]);
   const money = (fils: number) => formatCurrency(fromFils(fils), restaurant);
   const totals = payslips.reduce(
@@ -209,7 +212,8 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
       <p className="mt-4 text-xs text-stone-500">
         How pay is calculated: monthly salaries are pro-rated by days employed in the month; unpaid leave is deducted at
         a day&apos;s pay (monthly salary ÷ days in the month), and so is sick leave (sick leave is unpaid). Daily and
-        hourly pay use completed attendance. Payroll isn&apos;t added to
+        hourly pay use completed attendance. If the owner turned on the late-arrival deduction (Attendance → Late
+        rules), it is added for monthly and daily pay. Payroll isn&apos;t added to
         Finance automatically — if you track salaries there, record the total as a Salaries bill.
       </p>
 

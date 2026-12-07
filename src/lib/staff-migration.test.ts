@@ -138,3 +138,17 @@ describe("staff payroll migration", () => {
     expect(payroll).toContain("unique (restaurant_id, period_month)");
   });
 });
+
+describe("staff late rules migration", () => {
+  const late = readFileSync(
+    join(process.cwd(), "supabase/migrations/20261230090000_staff_late_rules.sql"),
+    "utf8"
+  ).toLowerCase();
+
+  it("only adds bounded columns, with the deduction off by default and no policy or grant changes", () => {
+    expect(late).toContain("alter table public.staff_attendance_settings");
+    expect(late).toContain("late_deduction_enabled boolean not null default false");
+    expect(late).toContain("check (cardinality(late_alert_phones) <= 3)");
+    expect(late).not.toMatch(/create policy|grant |revoke /);
+  });
+});
