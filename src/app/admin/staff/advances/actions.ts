@@ -9,9 +9,10 @@ import {
   advanceBalances,
   advanceDecisionMessage,
   parseAdvanceAmount,
+  parseAdvanceLimit,
   type AdvancePaymentMethod
 } from "@/lib/staff-advances";
-import { getAdvance, getAdvances, getRepayments } from "@/lib/staff-advances-data";
+import { getAdvance, getAdvanceRoom, getAdvances, getRepayments } from "@/lib/staff-advances-data";
 import { staffToday } from "@/lib/staff-data";
 import { fromFils } from "@/lib/staff-payroll";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
@@ -98,6 +99,17 @@ function paymentFields(session: Session, formData: FormData): { method: AdvanceP
   return { method: method as AdvancePaymentMethod, paidOn };
 }
 
+/** Error when the amount is over the owner's limit and the owner didn't tick "above the limit". */
+async function limitError(session: Session, staffId: string, amountFils: number, formData: FormData): Promise<string | null> {
+  if (formData.get("over_limit") === "on") return null;
+  const room = await getAdvanceRoom(session.restaurantId, staffId);
+  if (!room || amountFils <= room.availableFils) return null;
+  const why = room.salaryKnown
+    ? `The limit allows ${money(session, room.availableFils)} more (${room.limitPercent}% of monthly salary, less what's owed).`
+    : "No salary is set for this person, so the limit can't be worked out.";
+  return `${why} Tick “Above the limit” to go ahead anyway.`;
+}
+
 async function openShiftId(restaurantId: string): Promise<string | null> {
   const { data } = await requireAdmin()
     .from("restaurant_shifts")
@@ -150,6 +162,8 @@ export async function decideAdvanceAction(_previous: AdvanceFormState, formData:
     const raw = field(formData, "amount", 14);
     amountFils = raw ? parseAdvanceAmount(raw) : advance.requested_fils;
     if (!amountFils) return { error: "Enter the amount to approve." };
+    const overLimit = await limitError(session, advance.staff_id, amountFils, formData);
+    if (overLimit) return { error: overLimit };
   }
 
   const { data, error } = await requireAdmin()
@@ -215,6 +229,8 @@ export async function recordAdvanceAction(_previous: AdvanceFormState, formData:
   const member = await loadMember(session.restaurantId, staffId);
   if (!member) return { error: "Staff member not found." };
   if (member.status === "left") return { error: `${member.full_name} has left.` };
+  const overLimit = await limitError(session, staffId, amountFils, formData);
+  if (overLimit) return { error: overLimit };
 
   const admin = requireAdmin();
   const now = new Date().toISOString();
@@ -297,4 +313,23 @@ export async function recordRepaymentAction(_previous: AdvanceFormState, formDat
         ? `Recorded ${money(session, amountFils)} paid back by ${member.full_name}.`
         : `Wrote off ${money(session, amountFils)} for ${member.full_name}.`
   };
+}
+
+/** Owner: the advance limit as a percent of monthly salary (empty = no limit). */
+export async function saveAdvanceLimitAction(_previous: AdvanceFormState, formData: FormData): Promise<AdvanceFormState> {
+  const session = await owners();
+  const parsed = parseAdvanceLimit(field(formData, "limit_percent", 4));
+  if (!parsed.ok) return { error: parsed.error };
+  const { error } = await requireAdmin().from("staff_attendance_settings").upsert(
+    {
+      restaurant_id: session.restaurantId,
+      advance_limit_percent: parsed.value,
+      updated_by_user_id: session.userId,
+      updated_at: new Date().toISOString()
+    },
+    { onConflict: "restaurant_id" }
+  );
+  if (error) return { error: "The limit could not be saved. Please try again." };
+  revalidateAdvances();
+  return { success: parsed.value === null ? "No advance limit." : `Limit saved: ${parsed.value}% of monthly salary.` };
 }

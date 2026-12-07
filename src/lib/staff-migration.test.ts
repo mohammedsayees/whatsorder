@@ -201,3 +201,17 @@ describe("staff salary advances migration", () => {
     expect(sql).toContain("pay_staff_salary_advance must be service-role only");
   });
 });
+
+describe("staff advance limit migration", () => {
+  const sql = readFileSync(
+    join(process.cwd(), "supabase/migrations/20270102090000_staff_advance_limit.sql"),
+    "utf8"
+  ).toLowerCase();
+
+  it("adds a bounded, nullable limit defaulting to 50% without touching policies or grants", () => {
+    expect(sql).toContain("add column if not exists advance_limit_percent integer default 50");
+    expect(sql).toContain("advance_limit_percent between 5 and 100");
+    expect(sql).not.toMatch(/create policy|^\s*grant /m);
+    expect(sql).toContain("raise exception 'staff_attendance_settings must not have write policies'");
+  });
+});

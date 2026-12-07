@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { cancelAdvanceAction } from "@/app/admin/staff/advances/actions";
 import {
   AdvanceDecisionForm,
+  AdvanceLimitForm,
   AdvanceRepaymentForm,
   MarkAdvanceGivenForm,
   RecordAdvanceForm
@@ -16,7 +17,13 @@ import {
   REPAYMENT_SOURCE_LABELS,
   advanceBalances
 } from "@/lib/staff-advances";
-import { getAdvances, getRepayments, getVoidedAdvancePaidOuts } from "@/lib/staff-advances-data";
+import {
+  getAdvanceLimitPercent,
+  getAdvanceRoom,
+  getAdvances,
+  getRepayments,
+  getVoidedAdvancePaidOuts
+} from "@/lib/staff-advances-data";
 import { getStaffDirectory, staffToday } from "@/lib/staff-data";
 import { fromFils } from "@/lib/staff-payroll";
 import { shortDate } from "@/lib/staff-roster";
@@ -33,13 +40,14 @@ export default async function StaffAdvancesPage() {
   const session = await requireRestaurantRole([...STAFF_SALARY_ROLES]);
   const today = staffToday(session.restaurant);
   const admin = getSupabaseAdmin();
-  const [{ staff }, advances, repayments, openShift] = await Promise.all([
+  const [{ staff }, advances, repayments, openShift, limitPercent] = await Promise.all([
     getStaffDirectory(session.restaurantId),
     getAdvances(session.restaurantId),
     getRepayments(session.restaurantId),
     admin
       ? admin.from("restaurant_shifts").select("id").eq("restaurant_id", session.restaurantId).eq("status", "open").maybeSingle()
-      : Promise.resolve({ data: null })
+      : Promise.resolve({ data: null }),
+    getAdvanceLimitPercent(session.restaurantId)
   ]);
   const hasOpenShift = Boolean(openShift.data);
   const voided = await getVoidedAdvancePaidOuts(
@@ -51,6 +59,11 @@ export default async function StaffAdvancesPage() {
   const plain = (fils: number) => (fils / 100).toFixed(2);
 
   const waiting = advances.filter((advance) => advance.status === "requested");
+  const rooms = new Map(
+    await Promise.all(
+      waiting.map(async (advance) => [advance.staff_id, await getAdvanceRoom(session.restaurantId, advance.staff_id)] as const)
+    )
+  );
   const approved = advances.filter((advance) => advance.status === "approved");
   const owedBy = advanceBalances(advances, repayments);
   const balances = [...owedBy.entries()]
@@ -94,6 +107,19 @@ export default async function StaffAdvancesPage() {
         this page.
       </p>
 
+      <section aria-label="Advance limit" className={card}>
+        <h2 className="text-lg font-black">Limit</h2>
+        <p className="mt-1 text-sm text-stone-600">
+          {limitPercent === null
+            ? "No limit: staff can ask for any amount."
+            : `An advance plus what someone still owes can't be more than ${limitPercent}% of their monthly salary. Staff can't ask for more; you can approve more only by ticking “Above the limit”.`}{" "}
+          For daily or hourly pay, their latest payslip counts as the monthly salary.
+        </p>
+        <div className="mt-3">
+          <AdvanceLimitForm percent={limitPercent} />
+        </div>
+      </section>
+
       <section aria-label="Waiting for approval" className={card}>
         <h2 className="text-lg font-black">Waiting for approval {waiting.length ? `(${waiting.length})` : ""}</h2>
         {waiting.length === 0 ? (
@@ -109,6 +135,18 @@ export default async function StaffAdvancesPage() {
                     {shortDate(advance.created_at.slice(0, 10))}
                   </p>
                   {advance.reason ? <p className="mt-1 text-stone-600">“{advance.reason}”</p> : null}
+                  {(() => {
+                    const room = rooms.get(advance.staff_id);
+                    if (!room) return null;
+                    const over = advance.requested_fils > room.availableFils;
+                    return (
+                      <p className={`mt-1 text-xs font-bold ${over ? "text-rose-700" : "text-stone-500"}`}>
+                        {room.salaryKnown
+                          ? `${over ? "Above the limit: " : "Within the limit: "}up to ${money(room.availableFils)} available (${room.limitPercent}% of salary)`
+                          : "No salary set, so the limit can't be checked"}
+                      </p>
+                    );
+                  })()}
                   {(owedBy.get(advance.staff_id)?.outstandingFils ?? 0) > 0 ? (
                     <p className="mt-1 text-xs font-bold text-amber-800">
                       Already owes {money(owedBy.get(advance.staff_id)?.outstandingFils ?? 0)}

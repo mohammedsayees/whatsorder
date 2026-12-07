@@ -4,7 +4,9 @@ import {
   advanceDecisionMessage,
   advanceDeductionFils,
   advanceRequestAlert,
-  parseAdvanceAmount
+  advanceRoomFils,
+  parseAdvanceAmount,
+  parseAdvanceLimit
 } from "@/lib/staff-advances";
 
 describe("parseAdvanceAmount", () => {
@@ -62,5 +64,31 @@ describe("messages", () => {
     expect(
       advanceDecisionMessage({ staffName: "Ali", restaurantName: "Café", approved: false, amount: "", note: "Next month" })
     ).toBe("Hi Ali, your salary advance request to Café was not approved.\nNote: Next month");
+  });
+});
+
+describe("advanceRoomFils", () => {
+  it("is the limit share of salary less what is owed and approved", () => {
+    expect(
+      advanceRoomFils({ limitPercent: 50, monthlySalaryFils: 300000, owedFils: 50000, approvedNotGivenFils: 20000 })
+    ).toEqual({ limitFils: 150000, availableFils: 80000 });
+  });
+
+  it("never goes below zero, is zero without a salary and null without a limit", () => {
+    expect(advanceRoomFils({ limitPercent: 30, monthlySalaryFils: 100000, owedFils: 50000, approvedNotGivenFils: 0 })?.availableFils).toBe(0);
+    expect(advanceRoomFils({ limitPercent: 50, monthlySalaryFils: null, owedFils: 0, approvedNotGivenFils: 0 })).toEqual({
+      limitFils: 0,
+      availableFils: 0
+    });
+    expect(advanceRoomFils({ limitPercent: null, monthlySalaryFils: 300000, owedFils: 0, approvedNotGivenFils: 0 })).toBeNull();
+  });
+});
+
+describe("parseAdvanceLimit", () => {
+  it("accepts 5 to 100 percent, or empty for no limit", () => {
+    expect(parseAdvanceLimit("50")).toEqual({ ok: true, value: 50 });
+    expect(parseAdvanceLimit(" 25% ")).toEqual({ ok: true, value: 25 });
+    expect(parseAdvanceLimit("")).toEqual({ ok: true, value: null });
+    for (const bad of ["4", "101", "12.5", "abc", "-10"]) expect(parseAdvanceLimit(bad).ok).toBe(false);
   });
 });

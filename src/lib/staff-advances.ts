@@ -40,6 +40,9 @@ export const REPAYMENT_SOURCE_LABELS = {
 } as const;
 export type RepaymentSource = keyof typeof REPAYMENT_SOURCE_LABELS;
 
+/** Default owner limit: advances (including what is still owed) up to this share of monthly salary. */
+export const DEFAULT_ADVANCE_LIMIT_PERCENT = 50;
+
 /** Share of gross pay that all deductions together may take (except on a final payslip). */
 export const MAX_DEDUCTION_SHARE = 0.5;
 export const ADVANCE_LINE_ID = "advance";
@@ -143,4 +146,30 @@ export function advanceDecisionMessage(input: {
     : [`Hi ${firstName}, your salary advance request to ${input.restaurantName} was not approved.`];
   if (input.note) lines.push(`Note: ${input.note}`);
   return lines.join("\n");
+}
+
+/**
+ * How much more someone can take as an advance under the owner's limit:
+ * percent of monthly salary, less what they still owe and what is approved
+ * but not given yet. Null when there is no limit.
+ */
+export function advanceRoomFils(input: {
+  limitPercent: number | null;
+  monthlySalaryFils: number | null;
+  owedFils: number;
+  approvedNotGivenFils: number;
+}): { limitFils: number; availableFils: number } | null {
+  if (input.limitPercent === null) return null;
+  const limitFils = Math.floor(Math.max(0, input.monthlySalaryFils ?? 0) * (input.limitPercent / 100));
+  return { limitFils, availableFils: Math.max(0, limitFils - input.owedFils - input.approvedNotGivenFils) };
+}
+
+/** "" = no limit; otherwise a whole percent from 5 to 100. */
+export function parseAdvanceLimit(raw: string): { ok: true; value: number | null } | { ok: false; error: string } {
+  const value = raw.trim().replace(/%$/, "");
+  if (!value) return { ok: true, value: null };
+  if (!/^\d{1,3}$/.test(value) || Number(value) < 5 || Number(value) > 100) {
+    return { ok: false, error: "Enter a limit from 5% to 100%, or leave it empty for no limit." };
+  }
+  return { ok: true, value: Number(value) };
 }

@@ -5,6 +5,7 @@ import { resolveStaffForDevice } from "@/lib/staff-portal-data";
 import { sendStaffAlert } from "@/lib/staff-alerts";
 import { getLateRules } from "@/lib/staff-attendance-data";
 import { DEFAULT_LATE_RULES } from "@/lib/staff-late";
+import { getAdvanceRoom } from "@/lib/staff-advances-data";
 
 const afterTasks: Array<() => Promise<void>> = [];
 vi.mock("server-only", () => ({}));
@@ -16,6 +17,7 @@ vi.mock("next/headers", () => ({
 vi.mock("@/lib/supabase", () => ({ getSupabaseAdmin: vi.fn() }));
 vi.mock("@/lib/staff-alerts", () => ({ sendStaffAlert: vi.fn() }));
 vi.mock("@/lib/staff-attendance-data", () => ({ getLateRules: vi.fn() }));
+vi.mock("@/lib/staff-advances-data", () => ({ getAdvanceRoom: vi.fn() }));
 vi.mock("@/lib/staff-portal-data", () => ({
   STAFF_DEVICE_COOKIE: "wo_staff_device",
   STAFF_TOKEN_PATTERN: /^[A-Za-z0-9_-]{30,64}$/,
@@ -100,6 +102,33 @@ describe("requestAdvanceAction", () => {
     expect((await requestAdvanceAction({}, form({ amount: "50", reason: "Rent" }))).error).toContain("already have a request");
     vi.mocked(resolveStaffForDevice).mockResolvedValue(null);
     expect((await requestAdvanceAction({}, form({ amount: "50", reason: "Rent" }))).error).toContain("isn't active");
+  });
+});
+
+describe("advance limit", () => {
+  const room = { limitPercent: 50, limitFils: 150000, availableFils: 100000, salaryKnown: true };
+
+  it("refuses more than the room left under the owner's limit", async () => {
+    const { admin, calls } = fakeAdmin({ "restaurants.select": { data: { name: "Café", currency_code: "AED" } } });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(getAdvanceRoom).mockResolvedValue(room);
+    const result = await requestAdvanceAction({}, form({ amount: "1000.01", reason: "Rent" }));
+    expect(result.error).toContain("up to");
+    expect(result.error).toContain("50%");
+    expect(calls.some((call) => call.op === "insert")).toBe(false);
+  });
+
+  it("allows up to the room, and refuses when the limit is used or no salary is set", async () => {
+    const { admin, calls } = fakeAdmin({ "restaurants.select": { data: { name: "Café", currency_code: "AED" } } });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(getAdvanceRoom).mockResolvedValue(room);
+    expect((await requestAdvanceAction({}, form({ amount: "1000", reason: "Rent" }))).success).toBeTruthy();
+    expect(calls.filter((call) => call.op === "insert")).toHaveLength(1);
+
+    vi.mocked(getAdvanceRoom).mockResolvedValue({ ...room, availableFils: 0 });
+    expect((await requestAdvanceAction({}, form({ amount: "1", reason: "Rent" }))).error).toContain("reached the advance limit");
+    vi.mocked(getAdvanceRoom).mockResolvedValue({ ...room, limitFils: 0, availableFils: 0, salaryKnown: false });
+    expect((await requestAdvanceAction({}, form({ amount: "1", reason: "Rent" }))).error).toContain("salary isn't set up");
   });
 });
 

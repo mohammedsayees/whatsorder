@@ -34,7 +34,7 @@ import { PAYROLL_STATUS_LABELS, fromFils, monthKeyOf, monthLabel } from "@/lib/s
 import { getReleasedPayslipsForStaff } from "@/lib/staff-payroll-data";
 import { getPublishedRosterForStaff } from "@/lib/staff-roster-data";
 import { ADVANCE_STATUS_LABELS, advanceBalances, type AdvanceRepayment, type SalaryAdvance } from "@/lib/staff-advances";
-import { getAdvances, getRepayments } from "@/lib/staff-advances-data";
+import { getAdvanceRoom, getAdvances, getRepayments } from "@/lib/staff-advances-data";
 import { getRestaurantLocalization } from "@/lib/localization";
 
 // Private page a staff member opens from the WhatsApp link (no login).
@@ -90,6 +90,7 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
   let payslips: Awaited<ReturnType<typeof getReleasedPayslipsForStaff>> = [];
   let advances: SalaryAdvance[] = [];
   let repayments: AdvanceRepayment[] = [];
+  let advanceRoom: Awaited<ReturnType<typeof getAdvanceRoom>> = null;
   try {
     [roster, openSession, leaveRequests, leaveAdjustments, payslips, advances, repayments] = await Promise.all([
       getPublishedRosterForStaff(restaurant.id, staff.id, [thisWeek, addDays(thisWeek, 7)]),
@@ -102,6 +103,11 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
     ]);
   } catch {
     roster = [];
+  }
+  try {
+    advanceRoom = await getAdvanceRoom(restaurant.id, staff.id);
+  } catch {
+    advanceRoom = null;
   }
   const leaveDates = approvedLeaveByDate(leaveRequests, thisWeek, addDays(thisWeek, 13)).get(staff.id);
   const linesFor = (week: (typeof roster)[number]) => dayLines(week.weekStart, week.entries, leaveDates);
@@ -276,7 +282,14 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
             ))}
           </ul>
         ) : null}
-        {waitingAdvance ? null : (
+        {advanceRoom && advanceRoom.salaryKnown && !waitingAdvance ? (
+          <p className="mt-2 text-xs text-stone-500">
+            {advanceRoom.availableFils > 0
+              ? `You can ask for up to ${formatCurrency(fromFils(advanceRoom.availableFils), restaurant)}.`
+              : `You've reached the advance limit (${advanceRoom.limitPercent}% of your salary).`}
+          </p>
+        ) : null}
+        {waitingAdvance || (advanceRoom && (!advanceRoom.salaryKnown || advanceRoom.availableFils === 0)) ? null : (
           <AdvanceRequestForm currency={getRestaurantLocalization(restaurant).currency_code} token={token} />
         )}
       </section>
