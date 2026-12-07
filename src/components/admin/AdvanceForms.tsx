@@ -7,6 +7,7 @@ import {
   markAdvanceGivenAction,
   recordAdvanceAction,
   recordRepaymentAction,
+  saveAdvanceLimitAction,
   type AdvanceFormState
 } from "@/app/admin/staff/advances/actions";
 import { ADVANCE_PAYMENT_LABELS, ADVANCE_PAYMENT_METHODS } from "@/lib/staff-advances";
@@ -41,6 +42,14 @@ function Feedback({ state }: { state: AdvanceFormState }) {
         </p>
       ) : null}
     </>
+  );
+}
+
+function OverLimitBox() {
+  return (
+    <label className="flex items-center gap-2 text-xs font-bold text-stone-600">
+      <input name="over_limit" type="checkbox" /> Above the limit (only if you mean to)
+    </label>
   );
 }
 
@@ -97,6 +106,7 @@ export function AdvanceDecisionForm({ advanceId, amount }: { advanceId: string; 
           Don&apos;t approve
         </button>
       </div>
+      <OverLimitBox />
       <Feedback state={state} />
     </form>
   );
@@ -153,7 +163,8 @@ export function RecordAdvanceForm({
         <input className={inputClass} maxLength={300} name="reason" />
       </label>
       <PaymentFields hasOpenShift={hasOpenShift} today={today} />
-      <div className="flex items-end">
+      <div className="flex flex-col justify-end gap-2">
+        <OverLimitBox />
         <button className={`${buttonClass} w-full bg-leaf text-white`} disabled={pending} type="submit">
           {pending ? <Loader2 className="animate-spin" size={14} /> : null} Record advance
         </button>
@@ -192,6 +203,33 @@ export function AdvanceRepaymentForm({ staffId, owed }: { staffId: string; owed:
         </button>
       </div>
       <div className="sm:col-span-4">
+        <Feedback state={state} />
+      </div>
+    </form>
+  );
+}
+
+/** Owner: the advance limit as a percent of monthly salary. */
+export function AdvanceLimitForm({ percent }: { percent: number | null }) {
+  const [state, formAction, pending] = useActionState(saveAdvanceLimitAction, initialState);
+  return (
+    <form action={formAction} className="flex flex-wrap items-end gap-2">
+      <label className="text-xs font-bold text-stone-600">
+        Limit (% of monthly salary)
+        <input
+          className={`${inputClass} w-32`}
+          defaultValue={percent ?? ""}
+          max={100}
+          min={5}
+          name="limit_percent"
+          placeholder="No limit"
+          type="number"
+        />
+      </label>
+      <button className={`${buttonClass} bg-leaf text-white`} disabled={pending} type="submit">
+        {pending ? <Loader2 className="animate-spin" size={14} /> : null} Save limit
+      </button>
+      <div className="w-full">
         <Feedback state={state} />
       </div>
     </form>

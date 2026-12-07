@@ -3,7 +3,11 @@
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
+import { formatCurrency } from "@/lib/currency";
 import { advanceRequestAlert, parseAdvanceAmount } from "@/lib/staff-advances";
+import { getAdvanceRoom } from "@/lib/staff-advances-data";
+import { fromFils } from "@/lib/staff-payroll";
+import type { RestaurantLocalization } from "@/lib/types";
 import { sendStaffAlert } from "@/lib/staff-alerts";
 import { getLateRules } from "@/lib/staff-attendance-data";
 import { hasAlertTargets } from "@/lib/staff-late";
@@ -44,6 +48,33 @@ export async function requestAdvanceAction(_previous: StaffAdvanceState, formDat
   const admin = getSupabaseAdmin();
   if (!admin) return { error: "Something went wrong. Please try again." };
 
+  type RestaurantRow = Partial<RestaurantLocalization> & { name?: string; phone_country_code?: string | null };
+  let restaurant = null as RestaurantRow | null;
+  try {
+    const [room, restaurantResult] = await Promise.all([
+      getAdvanceRoom(staff.restaurantId, staff.staffId),
+      admin
+        .from("restaurants")
+        .select("name,country_code,currency_code,locale,phone_country_code,time_zone")
+        .eq("id", staff.restaurantId)
+        .maybeSingle()
+    ]);
+    restaurant = (restaurantResult.data ?? null) as RestaurantRow | null;
+    if (room) {
+      if (!room.salaryKnown) return { error: "Your salary isn't set up yet, so an advance can't be requested here. Ask your manager." };
+      if (amountFils > room.availableFils) {
+        return {
+          error:
+            room.availableFils > 0
+              ? `You can ask for up to ${formatCurrency(fromFils(room.availableFils), restaurant)} (${room.limitPercent}% of your monthly salary, less what you already owe).`
+              : `You've reached the advance limit (${room.limitPercent}% of your monthly salary). You can ask again once more is paid back.`
+        };
+      }
+    }
+  } catch {
+    return { error: "Something went wrong. Please try again." };
+  }
+
   const { error } = await admin.from("staff_salary_advances").insert({
     restaurant_id: staff.restaurantId,
     staff_id: staff.staffId,
@@ -60,19 +91,18 @@ export async function requestAdvanceAction(_previous: StaffAdvanceState, formDat
 
   const restaurantId = staff.restaurantId;
   const staffName = staff.fullName;
+  const loaded = restaurant as RestaurantRow | null;
+  const restaurantName = loaded?.name ?? "Staff";
+  const phoneCountryCode = loaded?.phone_country_code;
   after(async () => {
     try {
-      const [rules, restaurant] = await Promise.all([
-        getLateRules(restaurantId),
-        admin.from("restaurants").select("name,phone_country_code").eq("id", restaurantId).maybeSingle()
-      ]);
+      const rules = await getLateRules(restaurantId);
       if (!hasAlertTargets(rules)) return;
-      const row = restaurant.data as { name?: string; phone_country_code?: string | null } | null;
       await sendStaffAlert({
         restaurantId,
         rules,
-        phoneCountryCode: row?.phone_country_code,
-        message: advanceRequestAlert({ staffName, restaurantName: row?.name ?? "Staff" })
+        phoneCountryCode,
+        message: advanceRequestAlert({ staffName, restaurantName })
       });
     } catch {
       // Best effort: the request is on the Advances page either way.

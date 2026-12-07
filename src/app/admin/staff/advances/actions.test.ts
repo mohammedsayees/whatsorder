@@ -3,20 +3,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { sendRiderWhatsApp } from "@/lib/rider-whatsapp";
-import { getAdvance, getAdvances, getRepayments } from "@/lib/staff-advances-data";
+import { getAdvance, getAdvanceRoom, getAdvances, getRepayments } from "@/lib/staff-advances-data";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ getSupabaseAdmin: vi.fn() }));
 vi.mock("@/lib/super-admin-auth", () => ({ requireRestaurantRole: vi.fn() }));
 vi.mock("@/lib/rider-whatsapp", () => ({ sendRiderWhatsApp: vi.fn() }));
-vi.mock("@/lib/staff-advances-data", () => ({ getAdvance: vi.fn(), getAdvances: vi.fn(), getRepayments: vi.fn() }));
+vi.mock("@/lib/staff-advances-data", () => ({
+  getAdvance: vi.fn(),
+  getAdvanceRoom: vi.fn(),
+  getAdvances: vi.fn(),
+  getRepayments: vi.fn()
+}));
 
 import {
   decideAdvanceAction,
   markAdvanceGivenAction,
   recordAdvanceAction,
-  recordRepaymentAction
+  recordRepaymentAction,
+  saveAdvanceLimitAction
 } from "./actions";
 
 const restaurantId = "23000000-0000-0000-0000-000000000001";
@@ -36,7 +42,7 @@ function fakeAdmin(
     calls.push(call);
     const result = () => results[`${table}.${call.op}`] ?? { data: null, error: null };
     const builder: Record<string, unknown> = {};
-    for (const op of ["insert", "update", "delete"]) {
+    for (const op of ["insert", "update", "delete", "upsert"]) {
       builder[op] = (...args: unknown[]) => {
         call.op = op;
         call.args = args;
@@ -118,6 +124,47 @@ describe("decideAdvanceAction", () => {
     vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
     vi.mocked(getAdvance).mockResolvedValue({ ...request, status: "approved", amount_fils: 50000 } as never);
     expect((await decideAdvanceAction({}, form({ advance_id: advanceId, decision: "reject" }))).error).toContain("already");
+  });
+});
+
+describe("advance limit", () => {
+  const room = { limitPercent: 50, limitFils: 150000, availableFils: 20000, salaryKnown: true };
+
+  it("blocks approving or recording above the limit unless the owner ticks it", async () => {
+    const { admin, calls } = fakeAdmin({
+      "staff_members.select": { data: member },
+      "staff_salary_advances.update": { data: [{ id: advanceId }] }
+    });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(getAdvance).mockResolvedValue(request as never);
+    vi.mocked(getAdvanceRoom).mockResolvedValue(room);
+
+    const blocked = await decideAdvanceAction({}, form({ advance_id: advanceId, decision: "approve", amount: "500" }));
+    expect(blocked.error).toContain("Above the limit");
+    expect(calls.some((call) => call.op === "update")).toBe(false);
+    const recorded = await recordAdvanceAction(
+      {},
+      form({ staff_id: staffId, amount: "500", payment_method: "bank_transfer", paid_on: "2026-12-05" })
+    );
+    expect(recorded.error).toContain("Above the limit");
+    expect(calls.some((call) => call.op === "insert")).toBe(false);
+
+    const allowed = await decideAdvanceAction({}, form({ advance_id: advanceId, decision: "approve", amount: "500", over_limit: "on" }));
+    expect(allowed.success).toContain("Approved");
+    // Within the limit needs no tick; rejecting never checks it.
+    expect((await decideAdvanceAction({}, form({ advance_id: advanceId, decision: "approve", amount: "200" }))).error).toBeUndefined();
+  });
+
+  it("saves the limit, or no limit, for this restaurant only", async () => {
+    const { admin, calls } = fakeAdmin();
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    expect((await saveAdvanceLimitAction({}, form({ limit_percent: "3" }))).error).toContain("5%");
+    expect((await saveAdvanceLimitAction({}, form({ limit_percent: "40" }))).success).toBeTruthy();
+    expect(calls.at(-1)?.table).toBe("staff_attendance_settings");
+    expect(calls.at(-1)?.args[0]).toMatchObject({ restaurant_id: restaurantId, advance_limit_percent: 40 });
+    await saveAdvanceLimitAction({}, form({ limit_percent: "" }));
+    expect(calls.at(-1)?.args[0]).toMatchObject({ advance_limit_percent: null });
+    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner"]);
   });
 });
 
