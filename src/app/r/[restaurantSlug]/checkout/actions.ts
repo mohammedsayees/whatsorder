@@ -7,6 +7,7 @@ import { after } from "next/server";
 import { ONBOARDING_TEST_SOURCE, sanitizeAttributionSource } from "@/lib/attribution";
 import { isEatsAttributionSource } from "@/lib/eats";
 import { checkEatsAutoPause } from "@/lib/eats-admin-data";
+import { reportError } from "@/lib/error-monitoring";
 import {
   getMenu,
   getMenuOffers,
@@ -507,6 +508,8 @@ export async function createOrderAction(
       message: error.message,
       restaurantId: restaurant.id
     });
+    const slug = restaurant.slug;
+    after(() => reportError(error, { kind: "checkout.persist", path: `/r/${slug}/checkout` }));
 
     if (error.code === "PGRST202" || error.message.includes("Could not find the function")) {
       return {
@@ -628,6 +631,8 @@ async function startOnlinePayment(
       restaurantId: restaurant.id,
       message: stripeError instanceof Error ? stripeError.message : "unknown"
     });
+    const slug = restaurant.slug;
+    after(() => reportError(stripeError, { kind: "checkout.stripe-session", path: `/r/${slug}/checkout` }));
     return null;
   }
 }

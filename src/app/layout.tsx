@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { CLIENT_ERROR_SCRIPT } from "@/lib/client-error-script";
 import { publicAppUrl } from "@/lib/public-app-url";
 import "./globals.css";
 
@@ -31,7 +32,11 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html data-scroll-behavior="smooth" lang="en">
-      <body className="min-h-screen antialiased">{children}</body>
+      <body className="min-h-screen antialiased">
+        {/* Error reporting (see lib/client-error-script.ts); first, so it sees early errors. */}
+        <script dangerouslySetInnerHTML={{ __html: CLIENT_ERROR_SCRIPT }} />
+        {children}
+      </body>
     </html>
   );
 }

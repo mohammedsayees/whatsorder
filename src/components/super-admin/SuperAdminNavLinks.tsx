@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Bug,
   Building2,
   ClipboardCheck,
   LayoutDashboard,
@@ -15,7 +16,8 @@ const navItems = [
   { href: "/super-admin/restaurants", label: "Restaurants", icon: Building2 },
   { href: "/super-admin/billing", label: "Billing", icon: ReceiptText },
   { href: "/super-admin/onboarding", label: "Onboarding", icon: ClipboardCheck },
-  { href: "/super-admin/eats", label: "Eats", icon: Store }
+  { href: "/super-admin/eats", label: "Eats", icon: Store },
+  { href: "/super-admin/errors", label: "Errors", icon: Bug }
 ];
 
 export function SuperAdminNavLinks({ mobile = false }: { mobile?: boolean }) {

@@ -65,7 +65,7 @@ export function SuperAdminShell({
 
         <div className="pb-20 lg:pb-0">{children}</div>
 
-        <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-stone-200 bg-white p-2 lg:hidden">
+        <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-stone-200 bg-white p-2 lg:hidden">
           <SuperAdminNavLinks mobile />
         </nav>
       </div>
