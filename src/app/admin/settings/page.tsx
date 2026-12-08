@@ -143,6 +143,20 @@ export default async function AdminSettingsPage({
           />
         </div>
       ) : null}
+      {canEditLoyalty && (!restaurant.country_code || restaurant.country_code === "AE") ? (
+        <section className="mt-6 max-w-2xl rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
+          <h2 className="text-lg font-black">VAT &amp; tax invoices</h2>
+          <p className="mt-1 text-sm text-stone-500">
+            VAT-registered? Print receipts as tax invoices with your TRN, and issue credit notes automatically.
+          </p>
+          <Link
+            className="focus-ring mt-3 inline-flex rounded-lg px-3 py-2 text-sm font-bold text-leaf hover:underline"
+            href="/admin/settings/vat"
+          >
+            Manage VAT settings
+          </Link>
+        </section>
+      ) : null}
       {canEditLoyalty ? (
         <section className="mt-6 max-w-2xl rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
           <h2 className="text-lg font-black">WhatsOrder Eats</h2>
