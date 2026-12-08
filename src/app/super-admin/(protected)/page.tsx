@@ -3,6 +3,7 @@ import {
   ArrowRight,
   AlertTriangle,
   Ban,
+  Bug,
   Building2,
   CheckCircle2,
   ClipboardCheck,
@@ -12,11 +13,15 @@ import {
   Users
 } from "lucide-react";
 import { formatAED } from "@/lib/currency";
+import { countRecentOpenErrorGroups } from "@/lib/error-monitoring-data";
 import { getSuperAdminDashboardData } from "@/lib/super-admin-data";
 import { RestaurantStatusBadge } from "@/components/super-admin/RestaurantBadge";
 
 export default async function SuperAdminDashboardPage() {
-  const { metrics, onboardingFunnel, restaurants, signupSources } = await getSuperAdminDashboardData();
+  const [{ metrics, onboardingFunnel, restaurants, signupSources }, recentErrors] = await Promise.all([
+    getSuperAdminDashboardData(),
+    countRecentOpenErrorGroups()
+  ]);
   const cards = [
     { label: "Total restaurants", value: metrics.totalRestaurants, icon: Building2, href: "/super-admin/restaurants" },
     { label: "Live restaurants", value: metrics.liveRestaurants, icon: Store, href: "/super-admin/restaurants?filter=live" },
@@ -27,7 +32,14 @@ export default async function SuperAdminDashboardPage() {
     { label: "Outstanding balance", value: formatAED(metrics.outstandingBalance), icon: CreditCard, href: "/super-admin/billing?outstanding=1", urgent: metrics.outstandingBalance > 0 },
     { label: "Orders this month", value: metrics.ordersThisMonth, icon: ReceiptText, href: "/super-admin/restaurants" },
     { label: "Total customers", value: metrics.totalCustomers, icon: Users, href: "/super-admin/restaurants" },
-    { label: "Still onboarding", value: metrics.onboardingRestaurants, icon: CheckCircle2, href: "/super-admin/onboarding" }
+    { label: "Still onboarding", value: metrics.onboardingRestaurants, icon: CheckCircle2, href: "/super-admin/onboarding" },
+    {
+      label: "Open errors (24h)",
+      value: recentErrors ?? "—",
+      icon: Bug,
+      href: "/super-admin/errors",
+      urgent: (recentErrors ?? 0) > 0
+    }
   ];
   const funnel = [
     ["Demo built", onboardingFunnel.demo_built],

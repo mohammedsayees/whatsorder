@@ -1,14 +1,25 @@
 "use client";
 
+import { useEffect } from "react";
+import { reportBoundaryError } from "@/lib/client-error-boundary";
+
 export function RouteErrorState({
   description,
+  error,
   reset,
   title
 }: {
   description: string;
+  error?: Error & { digest?: string };
   reset: () => void;
   title: string;
 }) {
+  useEffect(() => {
+    if (error) {
+      reportBoundaryError(error, "boundary");
+    }
+  }, [error]);
+
   return (
     <main className="grid min-h-[60vh] place-items-center px-4 py-12">
       <section className="w-full max-w-lg rounded-lg border border-rose-200 bg-white p-6 text-center shadow-sm">
