@@ -36,3 +36,11 @@ export async function lookupStampCustomerAction(_phone: string) {
 export async function attachCreditCustomerAndChargeAction(_orderId: string, _customerId: string) {
   return { error: "Not available in the browser fixture." };
 }
+// VAT tax invoices: the fixture restaurant is not VAT-registered, so receipts
+// print as plain order receipts.
+export async function issueTaxInvoiceForReceiptAction(_orderId: string) {
+  return { ok: true as const, invoice: null };
+}
+export async function listOrderTaxDocumentsAction(_orderId: string) {
+  return { ok: true as const, documents: [] };
+}

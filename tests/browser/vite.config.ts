@@ -8,6 +8,7 @@ export default defineConfig({
  resolve: { alias: [
   { find: "@/app/admin/orders/quick-product-actions", replacement: path("./fixture/actions.ts") },
   { find: "@/app/admin/orders/actions", replacement: path("./fixture/actions.ts") },
+  { find: "@/app/admin/orders/tax-actions", replacement: path("./fixture/actions.ts") },
   { find: "@/app/actions", replacement: path("./fixture/actions.ts") },
   { find: "@/app/r/[restaurantSlug]/checkout/actions", replacement: path("./fixture/actions.ts") },
   { find: "next/link", replacement: path("./fixture/link.tsx") },
