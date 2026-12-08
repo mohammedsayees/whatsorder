@@ -30,6 +30,7 @@ import {
 } from "@/lib/order-discount";
 import { formatCurrency } from "@/lib/currency";
 import { verifyCartAgainstMenu } from "@/lib/order-pricing";
+import { issueTaxInvoiceForReceiptAction } from "@/app/admin/orders/tax-actions";
 import { renderOrderTickets, type PrintKind } from "@/lib/order-print";
 import { printHtmlDocument } from "@/lib/print-ticket";
 import { submitPrintKinds } from "@/lib/staff-submit-print";
@@ -552,7 +553,7 @@ export function StaffOrderEntry({
         // Reprints are done from the Orders list.
         const kinds = submitPrintKinds({ action, printKot, printCustomerBill });
         if (result.order && kinds.length > 0) {
-          printSavedOrder(result.order, kinds, stampClaimQr);
+          void printSavedOrder(result.order, kinds, stampClaimQr);
         }
         resetPaymentPanel();
       }
@@ -568,16 +569,29 @@ export function StaffOrderEntry({
   // Prints the just-saved order's KOT and/or receipt from the punch screen, so
   // staff never have to navigate back to the orders list. Reprints are tracked
   // the same way the orders list does.
-  function printSavedOrder(order: Order, kinds: PrintKind[], stampClaimQr?: string) {
+  async function printSavedOrder(order: Order, kinds: PrintKind[], stampClaimQr?: string) {
+    // VAT-registered restaurants: the customer bill is the tax invoice.
+    // If it can't be issued, a plain receipt prints and staff can reprint the
+    // invoice from the Orders list.
+    const taxResult = kinds.includes("receipt")
+      ? await issueTaxInvoiceForReceiptAction(order.id).catch(() => null)
+      : null;
     printHtmlDocument(
       renderOrderTickets({
         order,
         restaurant,
         kinds,
         reprint: { kot: false, receipt: false },
-        stampClaimQr
+        stampClaimQr,
+        taxInvoice: taxResult?.ok ? taxResult.invoice : null
       })
     );
+    if (kinds.includes("receipt") && !taxResult?.ok) {
+      setFeedback({
+        kind: "error",
+        message: "Order saved, but the tax invoice could not be issued. Reprint the receipt from Orders."
+      });
+    }
 
     void recordOrderPrintEventsAction(
       order.id,

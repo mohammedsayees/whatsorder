@@ -1,6 +1,7 @@
 import { orderDiscountLabel } from "@/lib/order-discount";
 import type { Order, Restaurant } from "@/lib/types";
 import { formatCurrency } from "@/lib/currency";
+import { formatTaxMoney, type IssuedTaxInvoice, type TaxDocument } from "@/lib/tax-invoice";
 
 // Shared 80mm thermal-ticket renderer for KOT (kitchen copy) and customer
 // receipts. Kept DOM-free so it can be reused by the orders list, the staff
@@ -188,7 +189,17 @@ function stampClaimBlock(restaurant: Restaurant, qrDataUrl: string | null | unde
       </div>`;
 }
 
-function receiptTicket(restaurant: Restaurant, order: Order, reprint: boolean, stampClaimQr?: string | null) {
+function receiptTicket(
+  restaurant: Restaurant,
+  order: Order,
+  reprint: boolean,
+  stampClaimQr?: string | null,
+  taxInvoice?: IssuedTaxInvoice | null
+) {
+  if (taxInvoice) {
+    return taxInvoiceTicket(restaurant, order, taxInvoice, stampClaimQr);
+  }
+
   return `
     <section class="ticket">
       ${ticketHeader(restaurant, order, "ORDER RECEIPT", reprint)}
@@ -231,6 +242,140 @@ function receiptTicket(restaurant: Restaurant, order: Order, reprint: boolean, s
   `;
 }
 
+function formatDocumentDate(value: string, restaurant: Restaurant) {
+  return new Intl.DateTimeFormat("en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: restaurant.time_zone ?? "Asia/Dubai"
+  }).format(new Date(value));
+}
+
+function sameCalendarDay(first: string, second: string, restaurant: Restaurant) {
+  const day = (value: string) =>
+    new Intl.DateTimeFormat("en-CA", { timeZone: restaurant.time_zone ?? "Asia/Dubai" }).format(new Date(value));
+  return day(first) === day(second);
+}
+
+function sellerBlock(document: TaxDocument) {
+  return `
+      <div class="section seller">
+        <div class="important">${escapeHtml(document.seller_name)}</div>
+        <div>${escapeHtml(document.seller_address)}</div>
+        <div class="trn">TRN: ${escapeHtml(document.seller_trn)}</div>
+      </div>`;
+}
+
+function vatSummary(document: TaxDocument, totalLabel: string) {
+  return `
+        <div class="grand-total"><span>${escapeHtml(totalLabel)}</span><span>${escapeHtml(formatTaxMoney(document.gross_amount))}</span></div>
+        <div><span>Amount excl. VAT</span><span>${escapeHtml(formatTaxMoney(document.taxable_amount))}</span></div>
+        <div><span>VAT 5%</span><span>${escapeHtml(formatTaxMoney(document.vat_amount))}</span></div>`;
+}
+
+// Simplified tax invoice (UAE): "Tax Invoice", supplier name, address and
+// TRN, sequential number, date of issue, goods supplied, total and VAT.
+// Rendered from the snapshot taken at issue, never from the live order, so a
+// reprint shows exactly what was issued.
+function taxInvoiceTicket(
+  restaurant: Restaurant,
+  order: Order,
+  invoice: IssuedTaxInvoice,
+  stampClaimQr?: string | null
+) {
+  const lines = invoice.invoice_lines;
+  const items = lines?.items ?? order.items;
+  const rows = items
+    .map(
+      (item) => `
+        <tr>
+          <td class="quantity">${escapeHtml(item.quantity)}×</td>
+          <td>
+            ${escapeHtml(item.name)}
+            <div class="unit-price">@ ${escapeHtml(formatTaxMoney(Number(item.price)))}</div>
+            ${(item.options ?? []).map((option) => `<div class="option-line">+ ${escapeHtml(option.name)}</div>`).join("")}
+          </td>
+          <td class="money">${escapeHtml(formatTaxMoney(Number(item.price) * Number(item.quantity)))}</td>
+        </tr>`
+    )
+    .join("");
+  const discount = lines?.discount_amount ?? 0;
+  const discountLabel = lines?.promo_code
+    ? `Promo ${lines.promo_code}`
+    : lines?.discount_reason
+      ? `Discount (${lines.discount_reason})`
+      : "Discount";
+  const supplyDiffers = !sameCalendarDay(invoice.issued_at, invoice.supply_date, restaurant);
+
+  return `
+    <section class="ticket">
+      <header>
+        <h1>${escapeHtml(restaurant.name)}</h1>
+        <div class="ticket-title">TAX INVOICE</div>
+        ${invoice.newly_issued ? "" : '<div class="reprint">*** COPY ***</div>'}
+        <div class="important">Invoice No: ${escapeHtml(invoice.doc_label)}</div>
+        <div>Date: ${escapeHtml(formatDocumentDate(invoice.issued_at, restaurant))}</div>
+        ${supplyDiffers ? `<div>Date of supply: ${escapeHtml(formatDocumentDate(invoice.supply_date, restaurant))}</div>` : ""}
+        <div>Order #${escapeHtml(orderReference(order.id))} · ${escapeHtml(fulfilmentLabel(order))}</div>
+      </header>
+      ${sellerBlock(invoice)}
+      <div class="section">
+        <div>Customer: ${escapeHtml(order.customer_name)}</div>
+        ${fulfilmentDetails(order, true)}
+      </div>
+      <table>
+        <thead>
+          <tr><th>Qty</th><th>Item</th><th class="money">Amount</th></tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <div class="totals">
+        ${lines ? `<div><span>Subtotal</span><span>${escapeHtml(formatTaxMoney(lines.subtotal))}</span></div>` : ""}
+        ${discount > 0 ? `<div><span>${escapeHtml(discountLabel)}</span><span>-${escapeHtml(formatTaxMoney(discount))}</span></div>` : ""}
+        ${(lines?.delivery_fee ?? 0) > 0 ? `<div><span>Delivery fee</span><span>${escapeHtml(formatTaxMoney(lines?.delivery_fee ?? 0))}</span></div>` : ""}
+        ${(lines?.loyalty_discount ?? 0) > 0 ? `<div><span>Loyalty discount</span><span>-${escapeHtml(formatTaxMoney(lines?.loyalty_discount ?? 0))}</span></div>` : ""}
+        ${vatSummary(invoice, "Total incl. VAT")}
+      </div>
+      <div class="section">
+        <div>Payment: ${escapeHtml(order.payment_method === "Online Payment" ? "PAID ONLINE" : order.payment_method ?? "Unpaid")}</div>
+      </div>
+      ${stampClaimBlock(restaurant, stampClaimQr)}
+      <footer>Prices include VAT at 5%.<br>Thank you for your order.</footer>
+    </section>
+  `;
+}
+
+function creditNoteTicket(restaurant: Restaurant, order: Order, creditNote: TaxDocument) {
+  return `
+    <section class="ticket">
+      <header>
+        <h1>${escapeHtml(restaurant.name)}</h1>
+        <div class="ticket-title">TAX CREDIT NOTE</div>
+        <div class="important">Credit Note No: ${escapeHtml(creditNote.doc_label)}</div>
+        <div>Date: ${escapeHtml(formatDocumentDate(creditNote.issued_at, restaurant))}</div>
+        ${
+          creditNote.credited_invoice_label
+            ? `<div>Against invoice: ${escapeHtml(creditNote.credited_invoice_label)}${
+                creditNote.credited_invoice_issued_at
+                  ? ` (${escapeHtml(formatDocumentDate(creditNote.credited_invoice_issued_at, restaurant))})`
+                  : ""
+              }</div>`
+            : ""
+        }
+        <div>Order #${escapeHtml(orderReference(order.id))}</div>
+      </header>
+      ${sellerBlock(creditNote)}
+      <div class="section">
+        <div>Customer: ${escapeHtml(order.customer_name)}</div>
+        <div>Reason: ${escapeHtml(creditNote.reason ?? "")}</div>
+      </div>
+      <div class="totals">
+        ${vatSummary(creditNote, "Credited incl. VAT")}
+      </div>
+      <footer>This credit note reduces the invoice above.</footer>
+    </section>
+  `;
+}
+
 function printableDocument(content: string, title: string) {
   return `<!doctype html>
     <html lang="en">
@@ -257,6 +402,8 @@ function printableDocument(content: string, title: string) {
           th { border-bottom: 1px solid #000; padding: 4px 2px; text-align: left; }
           td { border-bottom: 1px dotted #777; padding: 7px 2px; vertical-align: top; font-size: 13px; font-weight: 700; }
           .quantity { width: 12mm; font-size: 16px; font-weight: 900; }
+          .unit-price { margin-top: 1px; font-size: 11px; font-weight: 400; }
+          .trn { font-weight: 900; }
           .option-line { margin-top: 2px; padding-left: 6px; font-size: 12px; font-weight: 900; }
           .money { text-align: right; white-space: nowrap; }
           .notes { margin: 8px 0; border: 2px solid #000; padding: 7px; font-size: 14px; }
@@ -282,7 +429,8 @@ export function renderOrderTickets({
   restaurant,
   kinds,
   reprint,
-  stampClaimQr = null
+  stampClaimQr = null,
+  taxInvoice = null
 }: {
   order: Order;
   restaurant: Restaurant;
@@ -290,18 +438,35 @@ export function renderOrderTickets({
   reprint: Record<PrintKind, boolean>;
   /** Receipt-only "Scan to collect your stamp" QR (PNG data URL). */
   stampClaimQr?: string | null;
+  /** VAT-registered restaurants: the receipt prints as this tax invoice. */
+  taxInvoice?: IssuedTaxInvoice | null;
 }): string {
   const content = kinds
     .map((kind) =>
       kind === "kot"
         ? kotTicket(restaurant, order, reprint.kot)
-        : receiptTicket(restaurant, order, reprint.receipt, stampClaimQr)
+        : receiptTicket(restaurant, order, reprint.receipt, stampClaimQr, taxInvoice)
     )
     .join("");
 
   return printableDocument(
     content,
     `${restaurant.name} order ${orderReference(order.id)}`
+  );
+}
+
+export function renderTaxCreditNote({
+  creditNote,
+  order,
+  restaurant
+}: {
+  creditNote: TaxDocument;
+  order: Order;
+  restaurant: Restaurant;
+}): string {
+  return printableDocument(
+    creditNoteTicket(restaurant, order, creditNote),
+    `${restaurant.name} credit note ${creditNote.doc_label}`
   );
 }
 
