@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
 const data = read("src/lib/business-day-data.ts");
 const page = read("src/app/admin/business-days/[id]/report/page.tsx");
+const document = read("src/components/admin/BusinessDayReportDocument.tsx");
 
 describe("business day card paid-outs", () => {
   it("reads only this tenant's non-voided card paid-outs for the day's shifts", () => {
@@ -17,8 +18,10 @@ describe("business day card paid-outs", () => {
 
   it("shows them apart from cash and receipt totals", () => {
     expect(page).toContain("getCardPaidOutsForShifts(session, shiftIds)");
-    expect(page).toContain("Card paid-outs");
-    expect(page).not.toMatch(/net_cash_movement\s*[-+]\s*cardPaidOuts/);
-    expect(page).not.toMatch(/total_operational_receipts\s*[-+]\s*cardPaidOuts/);
+    expect(document).toContain("Total card paid-outs");
+    for (const source of [page, document]) {
+      expect(source).not.toMatch(/net_cash_movement\s*[-+]\s*cardPaidOuts/);
+      expect(source).not.toMatch(/total_operational_receipts\s*[-+]\s*cardPaidOuts/);
+    }
   });
 });

@@ -35,7 +35,7 @@ export function AdminShellFrame({
   const posMode = isAdminPosPathname(pathname);
 
   return (
-    <div className="min-h-screen bg-stone-50">
+    <div className="min-h-screen bg-stone-50 print:bg-white">
       <div className={posMode ? "hidden" : undefined}>{sidebar}</div>
       <div className={`${posMode ? "pb-0 lg:pl-0" : "pb-24 lg:pb-0 lg:pl-64"} print:pb-0 lg:print:pl-0`}>
         {jobsOnly ? children : (
