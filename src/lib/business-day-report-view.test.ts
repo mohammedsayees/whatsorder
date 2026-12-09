@@ -4,6 +4,8 @@ import {
   differenceStatus,
   formatBusinessDate,
   formatReportMoney,
+  lateOrdersSummary,
+  orderPaymentLabel,
   paymentLines,
   salesLines
 } from "@/lib/business-day-report-view";
@@ -77,5 +79,21 @@ describe("business day report view", () => {
     expect(formatReportMoney(120, report)).toMatch(/120\.00/);
     expect(formatReportMoney(-0.001, report)).not.toMatch(/-/);
     expect(formatBusinessDate("2026-12-07", report)).toMatch(/Monday.*7.*December.*2026/);
+  });
+
+  it("totals offline orders synced after close by payment method", () => {
+    const summary = lateOrdersSummary([
+      { total: 12.5, payment_method: "Card on Delivery" },
+      { total: 10.1, payment_method: "Cash on Delivery" },
+      { total: 20.2, payment_method: "Cash on Delivery" }
+    ]);
+    expect(summary).toEqual({
+      count: 3,
+      total: 42.8,
+      cash: 30.3,
+      byMethod: [{ label: "Cash", amount: 30.3 }, { label: "Card", amount: 12.5 }]
+    });
+    expect(lateOrdersSummary([])).toMatchObject({ count: 0, total: 0, cash: 0, byMethod: [] });
+    expect(orderPaymentLabel("Online Payment")).toBe("Online");
   });
 });

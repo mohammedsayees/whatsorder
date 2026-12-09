@@ -11,17 +11,17 @@ export function BusinessDayReportActions({
   ...options
 }: BusinessDayThermalOptions & { report: BusinessDayCloseReportSnapshot }) {
   const [printError, setPrintError] = useState<string | null>(null);
-  const { unbilledTotal, unbilledSales, cardPaidOuts } = options;
+  const { unbilledTotal, unbilledSales, cardPaidOuts, lateOrders } = options;
 
   const printThermal = useCallback(() => {
     setPrintError(null);
     printHtmlDocument(
-      renderBusinessDayThermalReport(report, { unbilledTotal, unbilledSales, cardPaidOuts }),
+      renderBusinessDayThermalReport(report, { unbilledTotal, unbilledSales, cardPaidOuts, lateOrders }),
       setPrintError,
       // One continuous slip on the KOT printer, however long the day was.
       { singlePageWidthMm: 80 }
     );
-  }, [report, unbilledTotal, unbilledSales, cardPaidOuts]);
+  }, [report, unbilledTotal, unbilledSales, cardPaidOuts, lateOrders]);
 
   return (
     <div className="print:hidden">
