@@ -126,8 +126,10 @@ export function advanceDeductionFils(input: {
   return Math.min(outstanding, room);
 }
 
-export function advanceRequestAlert(input: { staffName: string; restaurantName: string }): string {
-  return `💵 ${input.restaurantName}: ${input.staffName} asked for a salary advance. Review it in Staff → Advances.`;
+/** Alert to the owner's numbers/group. The link needs a staff-manager login; it never decides anything by itself. */
+export function advanceRequestAlert(input: { staffName: string; restaurantName: string; appUrl: string }): string {
+  const link = `${input.appUrl.replace(/\/+$/, "")}/admin/staff/advances`;
+  return `💵 ${input.restaurantName}: ${input.staffName} asked for a salary advance. Review it in Staff → Advances: ${link}`;
 }
 
 export function advanceDecisionMessage(input: {

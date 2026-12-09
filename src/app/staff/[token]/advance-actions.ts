@@ -12,6 +12,7 @@ import { sendStaffAlert } from "@/lib/staff-alerts";
 import { getLateRules } from "@/lib/staff-attendance-data";
 import { hasAlertTargets } from "@/lib/staff-late";
 import { STAFF_DEVICE_COOKIE, STAFF_TOKEN_PATTERN, resolveStaffForDevice } from "@/lib/staff-portal-data";
+import { publicAppUrl } from "@/lib/public-app-url";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 // Salary advance requests from the private staff link. Only the phone the
@@ -102,7 +103,7 @@ export async function requestAdvanceAction(_previous: StaffAdvanceState, formDat
         restaurantId,
         rules,
         phoneCountryCode,
-        message: advanceRequestAlert({ staffName, restaurantName })
+        message: advanceRequestAlert({ staffName, restaurantName, appUrl: publicAppUrl() })
       });
     } catch {
       // Best effort: the request is on the Advances page either way.

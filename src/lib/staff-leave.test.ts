@@ -154,10 +154,12 @@ describe("messages", () => {
 describe("leaveRequestAlert", () => {
   it("names the person, type and dates but not the reason", () => {
     expect(
-      leaveRequestAlert({ staffName: "Ali Khan", restaurantName: "Chai Xpress", leaveType: "annual", days: 3, startLabel: "10 Dec", endLabel: "12 Dec" })
-    ).toBe("🏖️ Chai Xpress: Ali Khan asked for 3 days of annual leave (10 Dec – 12 Dec). Review it in Staff → Leave.");
+      leaveRequestAlert({ staffName: "Ali Khan", restaurantName: "Chai Xpress", leaveType: "annual", days: 3, startLabel: "10 Dec", endLabel: "12 Dec", appUrl: "https://app.example" })
+    ).toBe(
+      "🏖️ Chai Xpress: Ali Khan asked for 3 days of annual leave (10 Dec – 12 Dec). Review it in Staff → Leave: https://app.example/admin/staff/leave"
+    );
     expect(
-      leaveRequestAlert({ staffName: "Ali Khan", restaurantName: "Café", leaveType: "sick", days: 1, startLabel: "10 Dec", endLabel: "10 Dec" })
-    ).toBe("🏖️ Café: Ali Khan asked for 1 day of sick leave (10 Dec). Review it in Staff → Leave.");
+      leaveRequestAlert({ staffName: "Ali Khan", restaurantName: "Café", leaveType: "sick", days: 1, startLabel: "10 Dec", endLabel: "10 Dec", appUrl: "https://app.example/" })
+    ).toBe("🏖️ Café: Ali Khan asked for 1 day of sick leave (10 Dec). Review it in Staff → Leave: https://app.example/admin/staff/leave");
   });
 });
