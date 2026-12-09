@@ -2,15 +2,21 @@
 
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { getRestaurantDateKey } from "@/lib/date-time";
-import { formatDays, validateLeaveRequest } from "@/lib/staff-leave";
+import { sendStaffAlert } from "@/lib/staff-alerts";
+import { getLateRules } from "@/lib/staff-attendance-data";
+import { hasAlertTargets } from "@/lib/staff-late";
+import { formatDays, leaveRequestAlert, validateLeaveRequest } from "@/lib/staff-leave";
 import { hasOverlappingLeave } from "@/lib/staff-leave-data";
+import { shortDate } from "@/lib/staff-roster";
 import { STAFF_DEVICE_COOKIE, STAFF_TOKEN_PATTERN, resolveStaffForDevice } from "@/lib/staff-portal-data";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import type { RestaurantLocalization } from "@/lib/types";
 
 // Leave requests from the private staff link. Only the phone the link is
-// locked to can request or cancel; requests always start as pending.
+// locked to can request or cancel; requests always start as pending. The
+// alert to the owner's numbers/group names the type and dates, never the reason.
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -47,13 +53,15 @@ export async function requestLeaveAction(_previous: StaffLeaveState, formData: F
       .maybeSingle(),
     admin
       .from("restaurants")
-      .select("country_code,currency_code,locale,phone_country_code,time_zone")
+      .select("name,country_code,currency_code,locale,phone_country_code,time_zone")
       .eq("id", staff.restaurantId)
       .maybeSingle()
   ]);
   const member = memberResult.data as { joining_date: string; leaving_date: string | null } | null;
   if (!member) return { error: "Something went wrong. Please try again." };
-  const restaurant = (restaurantResult.data ?? null) as Partial<RestaurantLocalization> | null;
+  const restaurant = (restaurantResult.data ?? null) as
+    | (Partial<RestaurantLocalization> & { name?: string; phone_country_code?: string | null })
+    | null;
 
   const parsed = validateLeaveRequest(
     {
@@ -92,6 +100,27 @@ export async function requestLeaveAction(_previous: StaffLeaveState, formData: F
     requested_via: "staff_link"
   });
   if (error) return { error: "Your request could not be sent. Please try again." };
+
+  const restaurantId = staff.restaurantId;
+  const message = leaveRequestAlert({
+    staffName: staff.fullName,
+    restaurantName: restaurant?.name ?? "Staff",
+    leaveType: leave.leaveType,
+    days: leave.days,
+    startLabel: shortDate(leave.start),
+    endLabel: shortDate(leave.end)
+  });
+  const phoneCountryCode = restaurant?.phone_country_code;
+  after(async () => {
+    try {
+      const rules = await getLateRules(restaurantId);
+      if (!hasAlertTargets(rules)) return;
+      await sendStaffAlert({ restaurantId, rules, phoneCountryCode, message });
+    } catch {
+      // Best effort: the request is on the Leave page and dashboard either way.
+    }
+  });
+
   revalidatePath(`/staff/${token}`);
   revalidatePath("/admin/staff/leave");
   return { success: `Request for ${formatDays(leave.days)} sent. You'll get a WhatsApp message when it's decided.` };

@@ -6,6 +6,7 @@ import {
   dateRangesOverlap,
   formatDays,
   leaveDecisionMessage,
+  leaveRequestAlert,
   sickDaysInYear,
   validateLeaveRequest,
   type LeaveRequest
@@ -147,5 +148,16 @@ describe("messages", () => {
     });
     expect(message).toContain("Hi Ali, your annual leave request at Chai Xpress for 10 Dec – 12 Dec was approved");
     expect(message).toContain("Note: Enjoy");
+  });
+});
+
+describe("leaveRequestAlert", () => {
+  it("names the person, type and dates but not the reason", () => {
+    expect(
+      leaveRequestAlert({ staffName: "Ali Khan", restaurantName: "Chai Xpress", leaveType: "annual", days: 3, startLabel: "10 Dec", endLabel: "12 Dec" })
+    ).toBe("🏖️ Chai Xpress: Ali Khan asked for 3 days of annual leave (10 Dec – 12 Dec). Review it in Staff → Leave.");
+    expect(
+      leaveRequestAlert({ staffName: "Ali Khan", restaurantName: "Café", leaveType: "sick", days: 1, startLabel: "10 Dec", endLabel: "10 Dec" })
+    ).toBe("🏖️ Café: Ali Khan asked for 1 day of sick leave (10 Dec). Review it in Staff → Leave.");
   });
 });
