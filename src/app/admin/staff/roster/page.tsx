@@ -27,6 +27,7 @@ import {
   worksOn
 } from "@/lib/staff-roster";
 import { getRosterWeek } from "@/lib/staff-roster-data";
+import { getLateRules } from "@/lib/staff-attendance-data";
 import { LEAVE_TYPE_LABELS, approvedLeaveByDate } from "@/lib/staff-leave";
 import { getApprovedLeave } from "@/lib/staff-leave-data";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
@@ -44,9 +45,12 @@ export default async function StaffRosterPage({ searchParams }: { searchParams: 
   const today = staffToday(restaurant);
   const weekStart = resolveWeekStart(query.week, today);
   const dates = weekDates(weekStart);
-  const [{ staff, entries, templates, publication }, leave] = await Promise.all([
+  const [{ staff, entries, templates, publication }, leave, alertGroupName] = await Promise.all([
     getRosterWeek(session.restaurantId, weekStart),
-    getApprovedLeave(session.restaurantId, weekStart, addDays(weekStart, 6))
+    getApprovedLeave(session.restaurantId, weekStart, addDays(weekStart, 6)),
+    getLateRules(session.restaurantId)
+      .then((rules) => (rules.alertGroupJid ? rules.alertGroupName || "staff" : null))
+      .catch(() => null)
   ]);
   const leaveByStaff = approvedLeaveByDate(leave, weekStart, addDays(weekStart, 6));
   const totals = weeklyMinutesByStaff(entries);
@@ -103,7 +107,7 @@ export default async function StaffRosterPage({ searchParams }: { searchParams: 
             <WeekShortcutForms weekStart={weekStart} />
           </div>
         </div>
-        <PublishRosterForm label={publishLabel} weekStart={weekStart} />
+        <PublishRosterForm groupName={alertGroupName} label={publishLabel} weekStart={weekStart} />
       </section>
 
       <section aria-label="Roster" className="mt-4 overflow-x-auto rounded-lg border border-stone-200 bg-white shadow-sm">

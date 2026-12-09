@@ -5,6 +5,7 @@ import { sendRiderWhatsApp } from "@/lib/rider-whatsapp";
 import { STAFF_MANAGEMENT_ROLES, parseDateKey } from "@/lib/staff";
 import {
   addDays,
+  buildRosterGroupMessage,
   buildRosterMessage,
   isoWeekday,
   mondayOf,
@@ -18,6 +19,8 @@ import {
 import { ROSTER_ENTRY_COLUMNS, getRosterEntries, getRosterStaff } from "@/lib/staff-roster-data";
 import { LEAVE_TYPE_LABELS, approvedLeaveByDate } from "@/lib/staff-leave";
 import { getApprovedLeave } from "@/lib/staff-leave-data";
+import { getLateRules } from "@/lib/staff-attendance-data";
+import { sendRestaurantWhatsAppText } from "@/lib/whatsapp-integration";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
@@ -382,7 +385,8 @@ export async function fillDaysOffAction(
 /**
  * Publish the week: staff can see it on their page, and each scheduled person
  * gets their week on WhatsApp. Where WhatsApp can't deliver, the manager gets
- * a ready-to-send link per person.
+ * a ready-to-send link per person. With "send_to_group" ticked, the whole
+ * week is also posted to the owner's staff alert group (Attendance settings).
  */
 export async function publishRosterWeekAction(
   _previous: PublishRosterState,
@@ -464,5 +468,40 @@ export async function publishRosterWeekAction(
   const parts = [`Published. Staff can see this week on their staff page.`];
   if (sent.length) parts.push(`Sent on WhatsApp to ${sent.length} ${sent.length === 1 ? "person" : "people"}.`);
   if (manual.length) parts.push(`WhatsApp couldn't reach ${manual.length}; send theirs below.`);
+
+  if (formData.get("send_to_group") === "1") {
+    let group: { jid: string; name: string } | null = null;
+    try {
+      const rules = await getLateRules(session.restaurantId);
+      if (rules.alertGroupJid) group = { jid: rules.alertGroupJid, name: rules.alertGroupName || "staff group" };
+    } catch {
+      group = null;
+    }
+    if (!group) {
+      parts.push("No staff WhatsApp group is set, so nothing was posted to a group.");
+    } else {
+      const groupMessage = buildRosterGroupMessage({
+        restaurantName: session.restaurant.name,
+        weekStart,
+        updated,
+        people: scheduled.map((member) => ({
+          name: member.full_name,
+          entries: entries.filter((entry) => entry.staff_id === member.id && dates.has(entry.work_date)),
+          leave: leaveByStaff.get(member.id)
+        }))
+      });
+      let posted = false;
+      try {
+        posted = Boolean(await sendRestaurantWhatsAppText(session.restaurantId, group.jid, groupMessage));
+      } catch {
+        posted = false;
+      }
+      parts.push(
+        posted
+          ? `Posted to the “${group.name}” group.`
+          : `Couldn't post to the “${group.name}” group. Check that WhatsApp is connected in Settings.`
+      );
+    }
+  }
   return { success: parts.join(" "), manual };
 }

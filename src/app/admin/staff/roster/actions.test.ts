@@ -5,6 +5,8 @@ import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { sendRiderWhatsApp } from "@/lib/rider-whatsapp";
 import { getRosterEntries, getRosterStaff } from "@/lib/staff-roster-data";
 import { getApprovedLeave } from "@/lib/staff-leave-data";
+import { getLateRules } from "@/lib/staff-attendance-data";
+import { sendRestaurantWhatsAppText } from "@/lib/whatsapp-integration";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -12,6 +14,8 @@ vi.mock("@/lib/supabase", () => ({ getSupabaseAdmin: vi.fn() }));
 vi.mock("@/lib/super-admin-auth", () => ({ requireRestaurantRole: vi.fn() }));
 vi.mock("@/lib/rider-whatsapp", () => ({ sendRiderWhatsApp: vi.fn() }));
 vi.mock("@/lib/staff-leave-data", () => ({ getApprovedLeave: vi.fn(async () => []) }));
+vi.mock("@/lib/staff-attendance-data", () => ({ getLateRules: vi.fn() }));
+vi.mock("@/lib/whatsapp-integration", () => ({ sendRestaurantWhatsAppText: vi.fn() }));
 vi.mock("@/lib/staff-roster-data", () => ({
   ROSTER_ENTRY_COLUMNS: "*",
   getRosterEntries: vi.fn(),
@@ -280,6 +284,61 @@ describe("publishRosterWeekAction", () => {
     expect(result.manual).toEqual([
       { name: "Bina Roy", whatsAppUrl: expect.stringContaining("phone=971502222222") }
     ]);
+  });
+
+  const groupRules = { alertPhones: [], alertGroupJid: "120363000000000001@g.us", alertGroupName: "Chai team" };
+
+  function scheduledWeek() {
+    const { admin } = fakeAdmin();
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(getRosterStaff).mockResolvedValue([member(ali, "Ali Khan"), member(bina, "Bina Roy")] as never);
+    vi.mocked(getRosterEntries).mockResolvedValue([
+      entry({ staff_id: ali }),
+      entry({ staff_id: bina, work_date: "2026-12-08" })
+    ]);
+    vi.mocked(sendRiderWhatsApp).mockResolvedValue({ delivered: true, reason: "accepted", messageId: "m" });
+  }
+
+  it("posts the whole week to the staff alert group when ticked", async () => {
+    scheduledWeek();
+    vi.mocked(getLateRules).mockResolvedValue(groupRules as never);
+    vi.mocked(sendRestaurantWhatsAppText).mockResolvedValue("web:1");
+
+    const result = await publishRosterWeekAction({}, form({ week_start: "2026-12-07", send_to_group: "1" }));
+
+    expect(getLateRules).toHaveBeenCalledWith(restaurantId);
+    expect(sendRestaurantWhatsAppText).toHaveBeenCalledTimes(1);
+    const [tenant, to, body] = vi.mocked(sendRestaurantWhatsAppText).mock.calls[0];
+    expect(tenant).toBe(restaurantId);
+    expect(to).toBe(groupRules.alertGroupJid);
+    expect(body).toContain("Duty roster at Chai Xpress for 7–13 Dec:");
+    expect(body).toContain("*Mon 7 Dec*\nAli Khan: 7am–3pm");
+    expect(body).toContain("*Tue 8 Dec*\nBina Roy: 7am–3pm");
+    expect(body).not.toContain("971");
+    expect(result.success).toContain("Posted to the “Chai team” group.");
+  });
+
+  it("does not post to the group when unticked", async () => {
+    scheduledWeek();
+    vi.mocked(getLateRules).mockResolvedValue(groupRules as never);
+
+    const result = await publishRosterWeekAction({}, form({ week_start: "2026-12-07" }));
+
+    expect(getLateRules).not.toHaveBeenCalled();
+    expect(sendRestaurantWhatsAppText).not.toHaveBeenCalled();
+    expect(result.success).not.toContain("group");
+  });
+
+  it("still publishes when the group post fails", async () => {
+    scheduledWeek();
+    vi.mocked(getLateRules).mockResolvedValue(groupRules as never);
+    vi.mocked(sendRestaurantWhatsAppText).mockResolvedValue(null);
+
+    const result = await publishRosterWeekAction({}, form({ week_start: "2026-12-07", send_to_group: "1" }));
+
+    expect(result.error).toBeUndefined();
+    expect(result.success).toContain("Published.");
+    expect(result.success).toContain("Couldn't post to the “Chai team” group.");
   });
 
   it("refuses to publish an empty week", async () => {

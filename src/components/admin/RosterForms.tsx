@@ -151,12 +151,27 @@ export function WeekShortcutForms({ weekStart }: { weekStart: string }) {
   );
 }
 
-export function PublishRosterForm({ weekStart, label }: { weekStart: string; label: string }) {
+export function PublishRosterForm({
+  weekStart,
+  label,
+  groupName
+}: {
+  weekStart: string;
+  label: string;
+  /** The staff alert group set in Attendance settings, if any. */
+  groupName?: string | null;
+}) {
   const [state, formAction, pending] = useActionState(publishRosterWeekAction, initialPublishState);
   return (
     <div className="grid gap-2">
-      <form action={formAction}>
+      <form action={formAction} className="grid gap-2">
         <input name="week_start" type="hidden" value={weekStart} />
+        {groupName ? (
+          <label className="inline-flex items-center gap-2 text-sm font-bold">
+            <input className="h-4 w-4 accent-leaf" defaultChecked name="send_to_group" type="checkbox" value="1" />
+            Also post to the “{groupName}” WhatsApp group
+          </label>
+        ) : null}
         <button className={`${buttonClass} bg-leaf text-white`} disabled={pending} type="submit">
           {pending ? <Loader2 className="animate-spin" size={14} /> : <Send size={14} />}
           {label}

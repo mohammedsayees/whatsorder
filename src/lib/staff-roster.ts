@@ -252,3 +252,39 @@ export function buildRosterMessage(input: {
     "You can also see it on your staff page."
   ].join("\n");
 }
+
+/**
+ * The whole week for the staff WhatsApp group: one block per day listing who
+ * works when. People with nothing that day are left out of that day.
+ */
+export function buildRosterGroupMessage(input: {
+  restaurantName: string;
+  weekStart: string;
+  updated: boolean;
+  people: ReadonlyArray<{
+    name: string;
+    entries: ReadonlyArray<Pick<RosterEntry, "work_date" | "entry_kind" | "start_time" | "end_time" | "note">>;
+    leave?: ReadonlyMap<string, LeaveType>;
+  }>;
+}): string {
+  const perPerson = input.people.map((person) => ({
+    name: person.name.trim(),
+    lines: dayLines(input.weekStart, person.entries, person.leave)
+  }));
+  const days = weekDates(input.weekStart).flatMap((date, index) => {
+    const rows = perPerson
+      .map((person) => ({ name: person.name, text: person.lines[index].text }))
+      .filter((row) => row.text !== "Not scheduled");
+    return [
+      "",
+      `*${WEEKDAY_LABELS[index]} ${shortDate(date)}*`,
+      ...(rows.length ? rows.map((row) => `${row.name}: ${row.text}`) : ["No one scheduled"])
+    ];
+  });
+  return [
+    `${input.updated ? "Updated duty" : "Duty"} roster at ${input.restaurantName} for ${weekRangeLabel(input.weekStart)}:`,
+    ...days,
+    "",
+    "Everyone can also see their own week on their staff page."
+  ].join("\n");
+}
