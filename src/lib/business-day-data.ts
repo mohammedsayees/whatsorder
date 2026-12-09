@@ -67,6 +67,28 @@ export async function getPreviousBusinessDays(
   return (data ?? []) as BusinessDay[];
 }
 
+/**
+ * Which of the given business days of this tenant are closed (so have a day
+ * report). Staff cannot open day reports, so they get none.
+ */
+export async function getClosedBusinessDayIds(
+  session: RestaurantAdminSession,
+  businessDayIds: Array<string | null | undefined>
+): Promise<Set<string>> {
+  const ids = [...new Set(businessDayIds.filter((id): id is string => Boolean(id)))];
+  if (session.role === "staff" || !ids.length) return new Set();
+  const supabase = getSupabaseAdmin();
+  if (!supabase) return new Set();
+  const { data, error } = await supabase
+    .from("business_days")
+    .select("id")
+    .eq("restaurant_id", session.restaurantId)
+    .eq("status", "closed")
+    .in("id", ids);
+  if (error) throw new Error("Business days could not be loaded.");
+  return new Set((data ?? []).map((row) => String(row.id)));
+}
+
 export async function getBusinessDayReportView(
   session: RestaurantAdminSession,
   businessDayId: string

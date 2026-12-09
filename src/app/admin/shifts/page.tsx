@@ -17,7 +17,7 @@ import {
   PaidOutReceiptForm
 } from "@/components/admin/ShiftForms";
 import { otherIncomeCategoryLabels, otherIncomePaymentLabels } from "@/lib/business-day";
-import { getOpenBusinessDay, getPreviousBusinessDays } from "@/lib/business-day-data";
+import { getClosedBusinessDayIds, getOpenBusinessDay, getPreviousBusinessDays } from "@/lib/business-day-data";
 import { formatCurrency } from "@/lib/currency";
 import { formatRestaurantShortDateTime } from "@/lib/date-time";
 import {
@@ -111,10 +111,12 @@ export default async function AdminShiftsPage({
 
   const previousShifts = previousPage.shifts;
   const filtered = Boolean(previousPage.from || previousPage.to);
-  const [lateReceipts, varianceShifts, lastCount] = await Promise.all([
+  const [lateReceipts, varianceShifts, lastCount, closedDayIds] = await Promise.all([
     getLateShiftReceipts(session),
     getCashVarianceShifts(session),
-    currentShift ? Promise.resolve(null) : getLastClosedCount(session)
+    currentShift ? Promise.resolve(null) : getLastClosedCount(session),
+    // Each closed shift links to its business day's report once the day is closed.
+    getClosedBusinessDayIds(session, previousShifts.map((shift) => shift.business_day_id))
   ]);
   const cashVariance = summarizeCashVariance(varianceShifts);
   const staffNames = await getShiftStaffNames([
@@ -744,6 +746,14 @@ export default async function AdminShiftsPage({
                           >
                             View v{shift.close_report_version}
                           </Link>
+                          {shift.business_day_id && closedDayIds.has(shift.business_day_id) ? (
+                            <Link
+                              className="focus-ring ml-2 rounded-lg border border-stone-200 px-3 py-2 text-xs font-black text-ink"
+                              href={`/admin/business-days/${shift.business_day_id}/report`}
+                            >
+                              Day report
+                            </Link>
+                          ) : null}
                           {shift.close_report_version > 1 ? (
                             <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-amber-800">
                               Corrected
