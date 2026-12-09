@@ -3,12 +3,14 @@
 // helpers in business-day-report-view.ts.
 
 import { otherIncomeCategoryLabels, otherIncomePaymentLabels } from "@/lib/business-day";
-import type { DayCardPaidOut } from "@/lib/business-day-data";
+import type { DayCardPaidOut, DayLateOrder } from "@/lib/business-day-data";
 import {
   cashDrawerLines,
   differenceStatus,
   formatBusinessDate,
   formatReportMoney,
+  lateOrdersSummary,
+  orderPaymentLabel,
   paymentLines,
   salesLines,
   type DifferenceStatus
@@ -47,11 +49,13 @@ export type BusinessDayThermalOptions = {
   unbilledTotal: number;
   unbilledSales: UnbilledSales;
   cardPaidOuts: { total: number; entries: DayCardPaidOut[] };
+  /** Offline orders of these shifts that synced after the day was closed. */
+  lateOrders?: DayLateOrder[];
 };
 
 export function renderBusinessDayThermalReport(
   report: BusinessDayCloseReportSnapshot,
-  { unbilledTotal, unbilledSales, cardPaidOuts }: BusinessDayThermalOptions
+  { unbilledTotal, unbilledSales, cardPaidOuts, lateOrders = [] }: BusinessDayThermalOptions
 ) {
   const money = (value: number) => formatReportMoney(value, report);
   const time = (value: string) => formatRestaurantTime(value, report);
@@ -75,6 +79,8 @@ export function renderBusinessDayThermalReport(
   const average = orderCount > 0 ? report.whatsorder_sales / orderCount : 0;
   const shiftNames = new Map(report.shifts.map((shift) => [shift.id, shift.name]));
   const credit = report.credit;
+  const late = lateOrdersSummary(lateOrders);
+  const shiftsSection = credit ? 6 : 5;
 
   const sales = salesLines(report, unbilledTotal, otherIncomeCategoryLabels as Record<string, string>);
   const payments = paymentLines(report);
@@ -129,6 +135,8 @@ export function renderBusinessDayThermalReport(
         </header>
 
         <div class="status">${problems.length ? problems.map(escapeHtml).join("<br>") : "ALL BALANCED — OK"}</div>
+
+        ${late.count ? `<div class="status">${late.count} OFFLINE ${late.count === 1 ? "ORDER" : "ORDERS"} (${escapeHtml(money(late.total))})<br>NOT IN TOTALS — SEE SECTION ${shiftsSection + 1}</div>` : ""}
 
         <div class="headline">
           <div class="label">TOTAL SALES</div>
@@ -185,7 +193,7 @@ export function renderBusinessDayThermalReport(
         </section>` : ""}
 
         <section>
-          <h2>${credit ? 6 : 5}. SHIFTS</h2>
+          <h2>${shiftsSection}. SHIFTS</h2>
           ${report.shifts.map((shift) => {
             const status = differenceStatus(shift.cash_difference);
             return `<div class="shift">
@@ -198,6 +206,18 @@ export function renderBusinessDayThermalReport(
             </div>`;
           }).join("")}
         </section>
+
+        ${late.count ? `
+        <section>
+          <h2>${shiftsSection + 1}. OFFLINE ORDERS SYNCED AFTER CLOSE</h2>
+          ${lateOrders.map((order) => row(
+            `#${order.id.slice(-8).toUpperCase()} ${orderPaymentLabel(order.payment_method)} (${shiftNames.get(order.shift_id) ?? "Shift"}${order.punched_at ? ` ${time(order.punched_at)}` : ""})`,
+            money(order.total))).join("")}
+          ${row("Total synced after close", money(late.total), "total")}
+          ${late.byMethod.map((line) => subRow(line.label, money(line.amount))).join("")}
+          ${row("Total sales incl. these", money(report.total_operational_receipts + late.total))}
+          <p class="note">Paid during the day while offline; not in the totals above. Do not record them again.${late.cash > 0 && cash.tone === "short" ? ` The ${escapeHtml(money(late.cash))} cash may explain the cash shortage.` : ""}</p>
+        </section>` : ""}
 
         <footer>
           <div class="signature">Manager signature: ____________________</div>

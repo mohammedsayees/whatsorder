@@ -7,6 +7,7 @@ import { unbilledFromReport } from "@/lib/unbilled-sales";
 import {
   getBusinessDayReportView,
   getCardPaidOutsForShifts,
+  getLateOrdersAfterDayClose,
   getUnbilledSalesForShifts
 } from "@/lib/business-day-data";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
@@ -27,11 +28,13 @@ export default async function BusinessDayReportPage({
   // Unbilled sales are stored as receipts but reported as sales.
   const unbilledTotal = unbilledFromReport(report).total;
   const shiftIds = report.shifts.map((shift) => shift.id);
-  const [unbilledSales, cardPaidOuts] = await Promise.all([
+  const [unbilledSales, cardPaidOuts, lateOrders] = await Promise.all([
     unbilledTotal > 0
       ? getUnbilledSalesForShifts(session, shiftIds)
       : Promise.resolve({ total: 0, byMethod: {} }),
-    getCardPaidOutsForShifts(session, shiftIds)
+    getCardPaidOutsForShifts(session, shiftIds),
+    // The day report is final: orders synced after it closed are listed apart.
+    getLateOrdersAfterDayClose(session, shiftIds, report.report_generated_at)
   ]);
 
   return (
@@ -42,6 +45,7 @@ export default async function BusinessDayReportPage({
         </Link>
         <BusinessDayReportActions
           cardPaidOuts={cardPaidOuts}
+          lateOrders={lateOrders}
           report={report}
           unbilledSales={unbilledSales}
           unbilledTotal={unbilledTotal}
@@ -49,6 +53,7 @@ export default async function BusinessDayReportPage({
       </div>
       <BusinessDayReportDocument
         cardPaidOuts={cardPaidOuts}
+        lateOrders={lateOrders}
         report={report}
         unbilledSales={unbilledSales}
         unbilledTotal={unbilledTotal}

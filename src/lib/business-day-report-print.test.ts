@@ -61,4 +61,26 @@ describe("renderBusinessDayThermalReport", () => {
     expect(html).toContain("Milk &lt;supplier&gt;");
     expect(html).not.toContain("<Xpress>");
   });
+
+  it("lists offline orders that synced after the day closed, apart from the totals", () => {
+    const html = renderBusinessDayThermalReport(report, {
+      ...options,
+      lateOrders: [{
+        id: "43000000-0000-4000-8000-00000000abcd", shift_id: "s1", total: 15,
+        payment_method: "Cash on Delivery", punched_at: "2026-12-07T10:00:00Z", created_at: "2026-12-08T06:00:00Z"
+      }]
+    });
+    expect(html).toContain("1 OFFLINE ORDER");
+    expect(html).toContain("7. OFFLINE ORDERS SYNCED AFTER CLOSE");
+    expect(html).toContain("#0000ABCD Cash (Morning");
+    expect(html).toMatch(/Total sales incl\. these<\/span><strong>AED\s1,545\.00/);
+    expect(html).toContain("may explain the cash shortage");
+    // The day's own totals stay as closed.
+    expect(html).toMatch(/TOTAL SALES<\/div>\s*<div class="amount">AED\s1,530\.00/);
+  });
+
+  it("prints no late-order section when there are none", () => {
+    expect(renderBusinessDayThermalReport(report, options)).not.toContain("OFFLINE ORDER");
+  });
 });
+

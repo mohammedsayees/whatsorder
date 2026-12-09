@@ -152,3 +152,48 @@ export async function getCardPaidOutsForShifts(
   const totalMinor = entries.reduce((sum, entry) => sum + Math.round(entry.amount * 100), 0);
   return { total: totalMinor / 100, entries };
 }
+
+export type DayLateOrder = {
+  id: string;
+  shift_id: string;
+  total: number;
+  payment_method: string;
+  /** When the payment was taken (offline), if recorded. */
+  punched_at: string | null;
+  /** When the order synced. */
+  created_at: string;
+};
+
+/**
+ * Offline orders of this tenant's day shifts that synced after the day was
+ * closed. Paid before their shift closed, but the day report is final, so
+ * they are not in any of its totals. Orders that synced before the day closed
+ * were folded into their shift report and so are already in the day report.
+ */
+export async function getLateOrdersAfterDayClose(
+  session: RestaurantAdminSession,
+  shiftIds: string[],
+  dayClosedAtIso: string
+): Promise<DayLateOrder[]> {
+  const supabase = getSupabaseAdmin();
+  if (!supabase || !shiftIds.length) return [];
+  const { data, error } = await supabase
+    .from("orders")
+    .select("id, shift_id, total, payment_method, punched_at, created_at")
+    .eq("restaurant_id", session.restaurantId)
+    .eq("late_shift_entry", true)
+    .eq("status", "Completed")
+    .in("shift_id", shiftIds)
+    .gte("created_at", dayClosedAtIso)
+    .order("created_at")
+    .limit(200);
+  if (error) throw new Error("Late offline orders could not be loaded.");
+  return (data ?? []).map((row) => ({
+    id: String(row.id),
+    shift_id: String(row.shift_id),
+    total: Number(row.total),
+    payment_method: String(row.payment_method ?? ""),
+    punched_at: row.punched_at ? String(row.punched_at) : null,
+    created_at: String(row.created_at)
+  }));
+}

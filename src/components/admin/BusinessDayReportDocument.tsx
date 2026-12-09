@@ -4,13 +4,15 @@ import {
   cashDrawerLines,
   differenceStatus,
   formatBusinessDate,
+  lateOrdersSummary,
+  orderPaymentLabel,
   formatReportMoney,
   paymentLines,
   salesLines,
   type DifferenceStatus
 } from "@/lib/business-day-report-view";
 import { formatRestaurantShortDateTime, formatRestaurantTime, getRestaurantDateKey } from "@/lib/date-time";
-import type { DayCardPaidOut } from "@/lib/business-day-data";
+import type { DayCardPaidOut, DayLateOrder } from "@/lib/business-day-data";
 import type { BusinessDayCloseReportSnapshot } from "@/lib/types";
 import type { UnbilledSales } from "@/lib/unbilled-sales";
 
@@ -21,6 +23,8 @@ type Props = {
   /** Unbilled sales split by payment method (read from the entries). */
   unbilledSales: UnbilledSales;
   cardPaidOuts: { total: number; entries: DayCardPaidOut[] };
+  /** Offline orders of these shifts that synced after the day was closed. */
+  lateOrders?: DayLateOrder[];
 };
 
 const toneText: Record<DifferenceStatus["tone"], string> = {
@@ -79,7 +83,7 @@ function SummaryBox({
   );
 }
 
-export function BusinessDayReportDocument({ report, unbilledTotal, unbilledSales, cardPaidOuts }: Props) {
+export function BusinessDayReportDocument({ report, unbilledTotal, unbilledSales, cardPaidOuts, lateOrders = [] }: Props) {
   const money = (value: number) => formatReportMoney(value, report);
   const time = (value: string) => formatRestaurantTime(value, report);
   const dateTime = (value: string) => formatRestaurantShortDateTime(value, report);
@@ -97,6 +101,8 @@ export function BusinessDayReportDocument({ report, unbilledTotal, unbilledSales
   const paidOutTotal = report.cash_paid_out_total + cardPaidOuts.total;
   const shiftNames = new Map(report.shifts.map((shift) => [shift.id, shift.name]));
   const sameDay = getRestaurantDateKey(report.opened_at, report) === getRestaurantDateKey(report.closed_at, report);
+  const late = lateOrdersSummary(lateOrders);
+  const shiftsSection = report.credit ? 6 : 5;
 
   return (
     <article className="business-day-report mt-5 rounded-lg border border-stone-200 bg-white p-5 text-[15px] leading-snug text-ink shadow-sm sm:p-8 print:mt-0 print:rounded-none print:border-0 print:p-0 print:text-[9.5pt] print:leading-tight print:shadow-none">
@@ -151,6 +157,20 @@ export function BusinessDayReportDocument({ report, unbilledTotal, unbilledSales
         />
       </div>
 
+      {late.count ? (
+        <div className="keep-together mt-4 rounded-lg border-2 border-amber-500 bg-amber-50 px-4 py-3 text-amber-950 print:mt-2 print:px-2 print:py-1.5">
+          <p className="font-black">
+            {late.count} offline {late.count === 1 ? "order" : "orders"} ({money(late.total)}) synced after this day was closed
+          </p>
+          <p className="mt-0.5 text-sm print:text-[8.5pt]">
+            Paid during the day but not in the totals above, because this report is final. See section {shiftsSection + 1}.
+            {late.cash > 0 && cashStatus.tone === "short"
+              ? ` ${money(late.cash)} of it was cash, which may explain the cash shortage.`
+              : ""}
+          </p>
+        </div>
+      ) : null}
+
       <div className="mt-2 grid gap-x-10 md:grid-cols-2 print:grid-cols-2 print:gap-x-6">
         <Section title="1. What we sold" hint="Sales taken today. This is not profit: purchases, rent and wages are not included.">
           {sales.map((line) => (
@@ -198,7 +218,7 @@ export function BusinessDayReportDocument({ report, unbilledTotal, unbilledSales
             />
           </div>
           <p className="mt-1.5 text-sm text-stone-600 print:hidden">
-            Each shift starts with its own float, so floats are shown per shift (section {report.credit ? 6 : 5}).
+            Each shift starts with its own float, so floats are shown per shift (section {shiftsSection}).
           </p>
         </Section>
 
@@ -258,7 +278,7 @@ export function BusinessDayReportDocument({ report, unbilledTotal, unbilledSales
         </div>
       </div>
 
-      <Section title={`${report.credit ? 6 : 5}. Shifts`}>
+      <Section title={`${shiftsSection}. Shifts`}>
         <div className="space-y-2 md:hidden print:hidden">
           {report.shifts.map((shift) => {
             const status = differenceStatus(shift.cash_difference);
@@ -319,6 +339,33 @@ export function BusinessDayReportDocument({ report, unbilledTotal, unbilledSales
           Order sales are WhatsOrder orders only. Cash expected = float + cash received − cash paid out.
         </p>
       </Section>
+
+      {late.count ? (
+        <Section
+          title={`${shiftsSection + 1}. Offline orders synced after close`}
+          hint="Payments taken during the day while offline. They reached the system after the day was closed, so they are not in any total above. Do not record them again as new sales."
+        >
+          {lateOrders.map((order) => (
+            <Row
+              amount={money(order.total)}
+              detail={`${orderPaymentLabel(order.payment_method)} · ${shiftNames.get(order.shift_id) ?? "Shift"}${order.punched_at ? ` · paid ${time(order.punched_at)}` : ""} · synced ${dateTime(order.created_at)}`}
+              key={order.id}
+              label={`#${order.id.slice(-8).toUpperCase()}`}
+            />
+          ))}
+          <Row
+            amount={money(late.total)}
+            detail={late.byMethod.map((line) => `${line.label} ${money(line.amount)}`).join(" · ")}
+            label="Total synced after close"
+            strong
+          />
+          <Row
+            amount={money(report.total_operational_receipts + late.total)}
+            className="border-b-0"
+            label="Total sales including these orders"
+          />
+        </Section>
+      ) : null}
 
       <footer className="mt-8 border-t border-stone-300 pt-2 text-xs text-stone-500 print:mt-3 print:text-[7.5pt]">
         Final report, cannot be changed. Generated {dateTime(report.report_generated_at)} · Ref {report.business_day_id.slice(0, 8).toUpperCase()}

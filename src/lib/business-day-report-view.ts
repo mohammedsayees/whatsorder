@@ -159,3 +159,46 @@ export function cashDrawerLines(
   lines.push({ key: "paid_out", label: "Less cash paid out from the till", amount: -round(report.cash_paid_out_total) });
   return lines;
 }
+
+const orderPaymentLabels: Record<string, string> = {
+  "Cash on Delivery": "Cash",
+  "Card on Delivery": "Card",
+  UPI: "UPI",
+  "Customer Credit": "On credit",
+  "Online Payment": "Online"
+};
+
+/** Short payment label for an order's payment method. */
+export function orderPaymentLabel(method: string) {
+  return orderPaymentLabels[method] ?? (method || "Not recorded");
+}
+
+export type LateOrdersSummary = {
+  count: number;
+  total: number;
+  /** By short payment label, in a stable order. */
+  byMethod: Array<{ label: string; amount: number }>;
+  cash: number;
+};
+
+/** Totals of offline orders that synced after the day report was closed. */
+export function lateOrdersSummary(orders: Array<{ total: number; payment_method: string }>): LateOrdersSummary {
+  const byLabel = new Map<string, number>();
+  let totalMinor = 0;
+  for (const order of orders) {
+    const minor = Math.round(order.total * 100);
+    totalMinor += minor;
+    const label = orderPaymentLabel(order.payment_method);
+    byLabel.set(label, (byLabel.get(label) ?? 0) + minor);
+  }
+  const order = ["Cash", "Card", "UPI", "Online", "On credit"];
+  const byMethod = [...byLabel.entries()]
+    .sort(([a], [b]) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99))
+    .map(([label, minor]) => ({ label, amount: minor / 100 }));
+  return {
+    count: orders.length,
+    total: totalMinor / 100,
+    byMethod,
+    cash: (byLabel.get("Cash") ?? 0) / 100
+  };
+}
