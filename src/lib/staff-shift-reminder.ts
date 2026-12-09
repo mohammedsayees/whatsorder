@@ -66,3 +66,35 @@ export function shiftReminderMessage(input: {
   const until = input.minutesUntil <= 1 ? "in a minute" : `in ${input.minutesUntil} min`;
   return `⏰ Hi ${firstName}, reminder: your shift at ${input.restaurantName} starts at ${input.shiftStart} (${until}). Remember to clock in on your staff page.`;
 }
+
+/**
+ * The person's next shift that hasn't started yet, skipping days on leave.
+ * `entries` are their published roster entries.
+ */
+export function nextUpcomingShift(input: {
+  nowIso: string;
+  utcOffset: string;
+  entries: ReadonlyArray<Pick<RosterEntry, "work_date" | "entry_kind" | "start_time" | "end_time">>;
+  leaveDates?: { has(date: string): boolean };
+}): { workDate: string; startIso: string } | null {
+  const now = Date.parse(input.nowIso);
+  let next: { workDate: string; startIso: string; start: number } | null = null;
+  for (const entry of input.entries) {
+    if (entry.entry_kind !== "shift" || !entry.start_time || !entry.end_time) continue;
+    if (input.leaveDates?.has(entry.work_date)) continue;
+    const span = shiftSpan(entry.start_time, entry.end_time);
+    if (!span) continue;
+    const midnight = localToIso(entry.work_date, "00:00", input.utcOffset);
+    if (!midnight) continue;
+    const start = Date.parse(midnight) + span.start * 60_000;
+    if (start <= now || (next && next.start <= start)) continue;
+    next = { workDate: entry.work_date, startIso: new Date(start).toISOString(), start };
+  }
+  return next ? { workDate: next.workDate, startIso: next.startIso } : null;
+}
+
+/** Whether a shift starting at `startIso` is inside the reminder window now. */
+export function isWithinReminderWindow(startIso: string, nowIso: string, minutes: number): boolean {
+  const lead = Date.parse(startIso) - Date.parse(nowIso);
+  return lead > 0 && lead <= minutes * 60_000;
+}

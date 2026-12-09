@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Banknote, CalendarDays, FileText, Plane, ReceiptText } from "lucide-react";
+import { BellRing, Banknote, CalendarDays, FileText, Plane, ReceiptText } from "lucide-react";
 import { cancelAdvanceRequestAction } from "@/app/staff/[token]/advance-actions";
 import { cancelLeaveRequestAction } from "@/app/staff/[token]/leave-actions";
 import { AdvanceRequestForm } from "@/components/staff/AdvanceRequestForm";
@@ -13,7 +13,8 @@ import {
   getCafeLocation,
   getLatestDecidedClockRequest,
   getOpenSession,
-  getPendingClockRequests
+  getPendingClockRequests,
+  getShiftReminderSettings
 } from "@/lib/staff-attendance-data";
 import { formatRestaurantDate, formatRestaurantTime, getRestaurantDateKey } from "@/lib/date-time";
 import {
@@ -24,7 +25,13 @@ import {
   serviceLengthLabel
 } from "@/lib/staff";
 import { STAFF_DEVICE_COOKIE, getStaffPortalView } from "@/lib/staff-portal-data";
-import { addDays, dayLines, mondayOf, shortDate, weekRangeLabel } from "@/lib/staff-roster";
+import { WEEKDAY_LABELS, addDays, dayLines, isoWeekday, mondayOf, shortDate, weekRangeLabel } from "@/lib/staff-roster";
+import {
+  DEFAULT_SHIFT_REMINDER_SETTINGS,
+  isWithinReminderWindow,
+  nextUpcomingShift,
+  type ShiftReminderSettings
+} from "@/lib/staff-shift-reminder";
 import {
   LEAVE_STATUS_LABELS,
   LEAVE_TYPE_LABELS,
@@ -129,9 +136,36 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
   } catch {
     advanceRoom = null;
   }
+  let reminders: ShiftReminderSettings = DEFAULT_SHIFT_REMINDER_SETTINGS;
+  try {
+    reminders = await getShiftReminderSettings(restaurant.id);
+  } catch {
+    reminders = DEFAULT_SHIFT_REMINDER_SETTINGS;
+  }
   const leaveDates = approvedLeaveByDate(leaveRequests, thisWeek, addDays(thisWeek, 13)).get(staff.id);
   const linesFor = (week: (typeof roster)[number]) => dayLines(week.weekStart, week.entries, leaveDates);
   const todayLine = roster.flatMap(linesFor).find((line) => line.date === today);
+  const nowIso = new Date().toISOString();
+  const nextShift = nextUpcomingShift({
+    nowIso,
+    utcOffset: getRestaurantLocalization(restaurant).utcOffset,
+    entries: roster.flatMap((week) => week.entries),
+    leaveDates
+  });
+  const nextShiftTime = nextShift ? formatRestaurantTime(nextShift.startIso, restaurant) : null;
+  const nextShiftDay = !nextShift
+    ? null
+    : nextShift.workDate === today
+      ? "Today"
+      : nextShift.workDate === addDays(today, 1)
+        ? "Tomorrow"
+        : `${WEEKDAY_LABELS[isoWeekday(nextShift.workDate) - 1]} ${shortDate(nextShift.workDate)}`;
+  const shiftStartsSoon = Boolean(
+    nextShift &&
+      !openSession &&
+      reminders.enabled &&
+      isWithinReminderWindow(nextShift.startIso, nowIso, reminders.minutes)
+  );
   const balance = annualBalance({
     today,
     requests: leaveRequests,
@@ -152,6 +186,16 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
       <p className="text-stone-600">
         {[staff.job_title, EMPLOYMENT_TYPE_LABELS[staff.employment_type]].filter(Boolean).join(" · ")}
       </p>
+
+      {shiftStartsSoon ? (
+        <p
+          className="mt-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-bold text-amber-900"
+          role="status"
+        >
+          <BellRing className="mt-0.5 shrink-0" size={16} />
+          Your shift starts soon, at {nextShiftTime}. Clock in when you arrive.
+        </p>
+      ) : null}
 
       <ClockCard
         clockedInSince={openSession ? formatRestaurantTime(openSession.clock_in_at, restaurant) : null}
@@ -187,6 +231,19 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
         <h2 className="flex items-center gap-2 font-black">
           <CalendarDays size={18} /> My duty roster
         </h2>
+        {nextShift ? (
+          <p className="mt-2 text-sm">
+            <span className="font-bold text-stone-500">Next shift:</span>{" "}
+            <span className="font-black">
+              {nextShiftDay} at {nextShiftTime}
+            </span>
+          </p>
+        ) : null}
+        {reminders.enabled && roster.length > 0 ? (
+          <p className="mt-1 flex items-center gap-1 text-xs text-stone-500">
+            <BellRing size={12} /> You&apos;ll get a WhatsApp reminder {reminders.minutes} minutes before each shift.
+          </p>
+        ) : null}
         {roster.length === 0 ? (
           <p className="mt-2 text-sm text-stone-600">Your roster will appear here once your manager publishes it.</p>
         ) : (
