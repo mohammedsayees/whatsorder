@@ -9,6 +9,8 @@ import { AdvanceRequestForm } from "@/components/staff/AdvanceRequestForm";
 import { ActivateStaffLink } from "@/components/staff/ActivateStaffLink";
 import { ClockCard } from "@/components/staff/ClockCard";
 import { LeaveRequestForm } from "@/components/staff/LeaveRequestForm";
+import { ShiftAlertsCard } from "@/components/staff/ShiftAlertsCard";
+import { staffPushPublicKey } from "@/lib/staff-push";
 import {
   getCafeLocation,
   getLatestDecidedClockRequest,
@@ -160,6 +162,7 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
       : nextShift.workDate === addDays(today, 1)
         ? "Tomorrow"
         : `${WEEKDAY_LABELS[isoWeekday(nextShift.workDate) - 1]} ${shortDate(nextShift.workDate)}`;
+  const pushPublicKey = staffPushPublicKey();
   const shiftStartsSoon = Boolean(
     nextShift &&
       !openSession &&
@@ -213,6 +216,10 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
         todayRoster={todayLine && todayLine.text !== "Not scheduled" ? todayLine.text : null}
         token={token}
       />
+
+      {reminders.enabled && pushPublicKey ? (
+        <ShiftAlertsCard minutes={reminders.minutes} publicKey={pushPublicKey} token={token} />
+      ) : null}
 
       <section className="mt-4 rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
         <dl className="grid grid-cols-2 gap-3 text-sm">

@@ -10,16 +10,19 @@ import { getApprovedLeave } from "@/lib/staff-leave-data";
 import { addDays, mondayOf, worksOn } from "@/lib/staff-roster";
 import { getRosterEntries } from "@/lib/staff-roster-data";
 import { findDueShiftReminders, shiftReminderMessage } from "@/lib/staff-shift-reminder";
+import { sendStaffPush, shiftReminderPushPayload, staffWithPush } from "@/lib/staff-push";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 export type ShiftReminderResult = { reminded: number; skipped?: string };
 
 /**
- * For one restaurant: send each rostered person a WhatsApp reminder when one
+ * For one restaurant: send each rostered person a WhatsApp reminder and a
+ * staff-page push notification (where they turned shift alerts on) when one
  * of their shifts starts within the configured minutes. Published weeks only;
  * skips people who have left, aren't employed that day or are on approved
  * leave. Each shift is claimed in staff_shift_reminders before sending and
- * released if the send fails, so the next check retries while still in time.
+ * released if both channels fail, so the next check retries while still in
+ * time.
  */
 export async function runShiftReminders(restaurantId: string, nowIso: string): Promise<ShiftReminderResult> {
   const admin = getSupabaseAdmin();
@@ -44,14 +47,15 @@ export async function runShiftReminders(restaurantId: string, nowIso: string): P
 
   const staffIds = [...new Set(entries.map((entry) => entry.staff_id))];
   const weeks = [...new Set([mondayOf(today), mondayOf(tomorrow)])];
-  const [staffResult, weeksResult, leave] = await Promise.all([
+  const [staffResult, weeksResult, leave, withPush] = await Promise.all([
     admin
       .from("staff_members")
       .select("id,full_name,phone,status,joining_date,leaving_date")
       .eq("restaurant_id", restaurantId)
       .in("id", staffIds),
     admin.from("staff_roster_weeks").select("week_start").eq("restaurant_id", restaurantId).in("week_start", weeks),
-    getApprovedLeave(restaurantId, today, tomorrow)
+    getApprovedLeave(restaurantId, today, tomorrow),
+    staffWithPush(admin, restaurantId, staffIds)
   ]);
   if (staffResult.error || weeksResult.error) throw new Error("Shift reminder lookup failed.");
 
@@ -79,7 +83,8 @@ export async function runShiftReminders(restaurantId: string, nowIso: string): P
     eligible: (staffId, date) => {
       const member = staff.get(staffId);
       return Boolean(
-        member?.phone &&
+        member &&
+          (member.phone || withPush.has(staffId)) &&
           member.status !== "left" &&
           worksOn(member, date) &&
           published.has(mondayOf(date)) &&
@@ -107,23 +112,32 @@ export async function runShiftReminders(restaurantId: string, nowIso: string): P
   for (const row of due) {
     if (!claimedKeys.has(`${row.staffId}|${row.shiftStartIso}`)) continue;
     const member = staff.get(row.staffId);
-    if (!member?.phone) continue;
+    if (!member) continue;
+    const restaurantName = localized?.name ?? "work";
+    const shiftStart = formatRestaurantTime(row.shiftStartIso, localized);
+    const minutesUntil = Math.max(1, Math.ceil((Date.parse(row.shiftStartIso) - now) / 60_000));
     let delivered = false;
-    try {
-      const result = await sendRiderWhatsApp({
+    if (member.phone) {
+      try {
+        const result = await sendRiderWhatsApp({
+          restaurantId,
+          phone: member.phone,
+          phoneCountryCode: localized?.phone_country_code,
+          message: shiftReminderMessage({ staffName: member.full_name, restaurantName, shiftStart, minutesUntil })
+        });
+        delivered = result.delivered;
+      } catch {
+        delivered = false;
+      }
+    }
+    if (withPush.has(row.staffId)) {
+      const pushed = await sendStaffPush({
+        admin,
         restaurantId,
-        phone: member.phone,
-        phoneCountryCode: localized?.phone_country_code,
-        message: shiftReminderMessage({
-          staffName: member.full_name,
-          restaurantName: localized?.name ?? "work",
-          shiftStart: formatRestaurantTime(row.shiftStartIso, localized),
-          minutesUntil: Math.max(1, Math.ceil((Date.parse(row.shiftStartIso) - now) / 60_000))
-        })
+        staffId: row.staffId,
+        payload: shiftReminderPushPayload({ restaurantName, shiftStart, minutesUntil, shiftStartIso: row.shiftStartIso })
       });
-      delivered = result.delivered;
-    } catch {
-      delivered = false;
+      delivered = delivered || pushed > 0;
     }
     if (delivered) {
       reminded += 1;

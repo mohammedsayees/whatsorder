@@ -12,6 +12,13 @@ const send = vi.fn(async (..._args: unknown[]): Promise<{ delivered: boolean; re
 let tables: Record<string, { data: unknown; error: null }>;
 const ops: Array<{ table: string; op: string; args: unknown[]; filters: unknown[][] }> = [];
 
+let withPush = new Set<string>();
+const push = vi.fn(async (..._args: unknown[]) => 1);
+vi.mock("@/lib/staff-push", () => ({
+  staffWithPush: async () => withPush,
+  sendStaffPush: (...args: unknown[]) => push(...args),
+  shiftReminderPushPayload: (input: { shiftStart: string }) => ({ title: `Shift at ${input.shiftStart}`, body: "b", tag: "t" })
+}));
 vi.mock("@/lib/staff-attendance-data", () => ({ getShiftReminderSettings: async () => settings }));
 vi.mock("@/lib/rider-whatsapp", () => ({ sendRiderWhatsApp: (...args: unknown[]) => send(...args) }));
 vi.mock("@/lib/staff-leave-data", () => ({
@@ -74,6 +81,9 @@ describe("runShiftReminders", () => {
   beforeEach(() => {
     settings = { enabled: true, minutes: 15 };
     send.mockClear();
+    push.mockClear();
+    push.mockResolvedValue(1);
+    withPush = new Set();
     send.mockResolvedValue({ delivered: true, reason: "accepted", messageId: "m" });
     ops.length = 0;
     tables = {
@@ -138,5 +148,31 @@ describe("runShiftReminders", () => {
       ["staff_id", "ali"],
       ["shift_start", "2026-12-07T13:00:00.000Z"]
     ]);
+  });
+
+  it("also pushes to the staff page, and push alone counts as delivered", async () => {
+    withPush = new Set(["ali"]);
+    send.mockResolvedValue({ delivered: false, reason: "transport_failed", messageId: null });
+    expect(await runShiftReminders(restaurantId, now)).toEqual({ reminded: 1 });
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push.mock.calls[0][0]).toMatchObject({ restaurantId, staffId: "ali" });
+    expect(ops.some((entry) => entry.table === "staff_shift_reminders" && entry.op === "delete")).toBe(false);
+  });
+
+  it("reminds people with no phone when they turned shift alerts on", async () => {
+    withPush = new Set(["no-phone"]);
+    tables["staff_shift_reminders.upsert"] = {
+      data: [
+        { staff_id: "ali", shift_start: "2026-12-07T13:00:00+00:00" },
+        { staff_id: "no-phone", shift_start: "2026-12-07T13:00:00+00:00" }
+      ],
+      error: null
+    };
+    expect(await runShiftReminders(restaurantId, now)).toEqual({ reminded: 2 });
+    const claim = ops.find((entry) => entry.op === "upsert");
+    expect((claim?.args[0] as Array<{ staff_id: string }>).map((row) => row.staff_id).sort()).toEqual(["ali", "no-phone"]);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push.mock.calls[0][0]).toMatchObject({ staffId: "no-phone" });
   });
 });
