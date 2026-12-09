@@ -1,13 +1,14 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Loader2, Plus, Send } from "lucide-react";
+import { BellRing, Loader2, Plus, Send } from "lucide-react";
 import {
   addRosterShiftAction,
   copyPreviousWeekAction,
   createShiftTemplateAction,
   fillDaysOffAction,
   publishRosterWeekAction,
+  saveShiftRemindersAction,
   setRosterDayOffAction,
   type PublishRosterState,
   type RosterFormState
@@ -201,6 +202,42 @@ export function PublishRosterForm({
         </div>
       ) : null}
     </div>
+  );
+}
+
+export function ShiftRemindersForm({ enabled, minutes }: { enabled: boolean; minutes: number }) {
+  const [state, formAction, pending] = useActionState(saveShiftRemindersAction, initialState);
+  return (
+    <form action={formAction} className="grid gap-2">
+      <label className="inline-flex items-center gap-2 text-sm font-bold">
+        <input className="h-4 w-4 accent-leaf" defaultChecked={enabled} name="shift_reminders_enabled" type="checkbox" />
+        WhatsApp each person a reminder before their shift
+      </label>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="text-xs font-bold">
+          Minutes before
+          <input
+            className={`${inputClass} w-24`}
+            defaultValue={minutes}
+            inputMode="numeric"
+            max={240}
+            min={5}
+            name="shift_reminder_minutes"
+            required
+            type="number"
+          />
+        </label>
+        <button className={`${buttonClass} bg-white text-leaf ring-1 ring-stone-200`} disabled={pending} type="submit">
+          {pending ? <Loader2 className="animate-spin" size={14} /> : <BellRing size={14} />}
+          Save
+        </button>
+      </div>
+      <p className="text-xs text-stone-500">
+        Every shift, including split shifts, in published weeks. Nobody on leave is reminded. Sent from the
+        restaurant&apos;s linked WhatsApp number (Settings → WhatsApp).
+      </p>
+      <Feedback state={state} />
+    </form>
   );
 }
 

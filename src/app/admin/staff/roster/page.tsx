@@ -5,6 +5,7 @@ import { deleteRosterEntryAction, deleteShiftTemplateAction } from "@/app/admin/
 import {
   PublishRosterForm,
   RosterCellEditor,
+  ShiftRemindersForm,
   ShiftTemplateForm,
   WeekShortcutForms
 } from "@/components/admin/RosterForms";
@@ -27,7 +28,8 @@ import {
   worksOn
 } from "@/lib/staff-roster";
 import { getRosterWeek } from "@/lib/staff-roster-data";
-import { getLateRules } from "@/lib/staff-attendance-data";
+import { getLateRules, getShiftReminderSettings } from "@/lib/staff-attendance-data";
+import { DEFAULT_SHIFT_REMINDER_SETTINGS } from "@/lib/staff-shift-reminder";
 import { LEAVE_TYPE_LABELS, approvedLeaveByDate } from "@/lib/staff-leave";
 import { getApprovedLeave } from "@/lib/staff-leave-data";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
@@ -45,12 +47,13 @@ export default async function StaffRosterPage({ searchParams }: { searchParams: 
   const today = staffToday(restaurant);
   const weekStart = resolveWeekStart(query.week, today);
   const dates = weekDates(weekStart);
-  const [{ staff, entries, templates, publication }, leave, alertGroupName] = await Promise.all([
+  const [{ staff, entries, templates, publication }, leave, alertGroupName, reminders] = await Promise.all([
     getRosterWeek(session.restaurantId, weekStart),
     getApprovedLeave(session.restaurantId, weekStart, addDays(weekStart, 6)),
     getLateRules(session.restaurantId)
       .then((rules) => (rules.alertGroupJid ? rules.alertGroupName || "staff" : null))
-      .catch(() => null)
+      .catch(() => null),
+    getShiftReminderSettings(session.restaurantId).catch(() => DEFAULT_SHIFT_REMINDER_SETTINGS)
   ]);
   const leaveByStaff = approvedLeaveByDate(leave, weekStart, addDays(weekStart, 6));
   const totals = weeklyMinutesByStaff(entries);
@@ -212,6 +215,18 @@ export default async function StaffRosterPage({ searchParams }: { searchParams: 
         Hours exclude breaks. UAE law generally limits normal working time to {WEEKLY_HOURS_LIMIT} hours a week; extra hours
         count as overtime.
       </p>
+
+      <section aria-label="Shift reminders" className="mt-6 rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
+        <h2 className="text-lg font-black">Shift reminders</h2>
+        <p className="mt-1 text-sm text-stone-600">
+          {reminders.enabled
+            ? `On: staff get a WhatsApp reminder ${reminders.minutes} minutes before each shift.`
+            : "Off: staff aren't reminded before their shifts."}
+        </p>
+        <div className="mt-3">
+          <ShiftRemindersForm enabled={reminders.enabled} minutes={reminders.minutes} />
+        </div>
+      </section>
 
       <section aria-label="Shift templates" className="mt-6 rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
         <h2 className="text-lg font-black">Saved shifts</h2>

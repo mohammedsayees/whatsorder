@@ -20,6 +20,7 @@ import { ROSTER_ENTRY_COLUMNS, getRosterEntries, getRosterStaff } from "@/lib/st
 import { LEAVE_TYPE_LABELS, approvedLeaveByDate } from "@/lib/staff-leave";
 import { getApprovedLeave } from "@/lib/staff-leave-data";
 import { getLateRules } from "@/lib/staff-attendance-data";
+import { parseShiftReminderSettings } from "@/lib/staff-shift-reminder";
 import { sendRestaurantWhatsAppText } from "@/lib/whatsapp-integration";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -504,4 +505,34 @@ export async function publishRosterWeekAction(
     }
   }
   return { success: parts.join(" "), manual };
+}
+
+/** Owners and managers: WhatsApp each person N minutes before their shifts. */
+export async function saveShiftRemindersAction(_previous: RosterFormState, formData: FormData): Promise<RosterFormState> {
+  const session = await managers();
+  const admin = getSupabaseAdmin();
+  if (!admin) return { error: "The roster is unavailable." };
+  const parsed = parseShiftReminderSettings({
+    enabled: formData.get("shift_reminders_enabled") === "on",
+    minutes: field(formData, "shift_reminder_minutes", 4)
+  });
+  if (!parsed.ok) return { error: parsed.error };
+
+  const { error } = await admin.from("staff_attendance_settings").upsert(
+    {
+      restaurant_id: session.restaurantId,
+      shift_reminders_enabled: parsed.value.enabled,
+      shift_reminder_minutes: parsed.value.minutes,
+      updated_by_user_id: session.userId,
+      updated_at: new Date().toISOString()
+    },
+    { onConflict: "restaurant_id" }
+  );
+  if (error) return { error: "Shift reminders could not be saved. Please try again." };
+  revalidateRoster();
+  return {
+    success: parsed.value.enabled
+      ? `Saved. Staff get a WhatsApp reminder ${parsed.value.minutes} minutes before each shift.`
+      : "Saved. Shift reminders are off."
+  };
 }

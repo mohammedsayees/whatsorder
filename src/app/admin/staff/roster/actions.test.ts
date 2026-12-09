@@ -26,7 +26,8 @@ import {
   addRosterShiftAction,
   copyPreviousWeekAction,
   fillDaysOffAction,
-  publishRosterWeekAction
+  publishRosterWeekAction,
+  saveShiftRemindersAction
 } from "./actions";
 import type { RosterEntry } from "@/lib/staff-roster";
 
@@ -352,5 +353,37 @@ describe("publishRosterWeekAction", () => {
     expect(result.error).toContain("Add some shifts");
     expect(calls.some((call) => call.op === "upsert")).toBe(false);
     expect(sendRiderWhatsApp).not.toHaveBeenCalled();
+  });
+});
+
+describe("saveShiftRemindersAction", () => {
+  it("lets managers save reminders for their own restaurant", async () => {
+    const { admin, calls } = fakeAdmin();
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+
+    const result = await saveShiftRemindersAction(
+      {},
+      form({ shift_reminders_enabled: "on", shift_reminder_minutes: "20" })
+    );
+
+    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner", "manager"]);
+    const upsert = calls.find((call) => call.table === "staff_attendance_settings" && call.op === "upsert");
+    expect(upsert?.args[0]).toMatchObject({
+      restaurant_id: restaurantId,
+      shift_reminders_enabled: true,
+      shift_reminder_minutes: 20
+    });
+    expect(upsert?.args[1]).toEqual({ onConflict: "restaurant_id" });
+    expect(result.success).toContain("20 minutes before each shift");
+  });
+
+  it("rejects minutes out of range without saving", async () => {
+    const { admin, calls } = fakeAdmin();
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+
+    const result = await saveShiftRemindersAction({}, form({ shift_reminder_minutes: "1" }));
+
+    expect(result.error).toContain("5 to 240");
+    expect(calls.some((call) => call.op === "upsert")).toBe(false);
   });
 });

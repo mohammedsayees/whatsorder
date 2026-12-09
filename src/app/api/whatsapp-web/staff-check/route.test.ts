@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let signatureOk = true;
 const runCheck = vi.fn(async (..._args: unknown[]) => ({ alerted: 1 }));
+const runReminders = vi.fn(async (..._args: unknown[]) => ({ reminded: 2 }));
 const posAllowed = vi.fn(async (..._args: unknown[]) => true);
 let integrations: Array<{ restaurant_id: string; connector_session_id: string }> = [];
 const filters: Array<[string, unknown]> = [];
@@ -13,6 +14,7 @@ vi.mock("@/lib/whatsapp-web-signing", () => ({
   verifyConnectorPayload: (input: { target: string }) => signatureOk && input.target === "POST:/api/whatsapp-web/staff-check"
 }));
 vi.mock("@/lib/staff-no-show", () => ({ runNoShowCheck: (...args: unknown[]) => runCheck(...args) }));
+vi.mock("@/lib/staff-shift-reminders", () => ({ runShiftReminders: (...args: unknown[]) => runReminders(...args) }));
 vi.mock("@/lib/plan-gates", () => ({ posAllowed: (...args: unknown[]) => posAllowed(...args) }));
 vi.mock("@/lib/supabase", () => ({
   getSupabaseAdmin: () => ({
@@ -50,6 +52,7 @@ describe("POST /api/whatsapp-web/staff-check", () => {
   beforeEach(() => {
     signatureOk = true;
     runCheck.mockClear();
+    runReminders.mockClear();
     posAllowed.mockClear();
     posAllowed.mockResolvedValue(true);
     filters.length = 0;
@@ -73,9 +76,11 @@ describe("POST /api/whatsapp-web/staff-check", () => {
         ]
       })
     );
-    expect(await response.json()).toEqual({ ok: true, checked: 1, alerted: 1 });
+    expect(await response.json()).toEqual({ ok: true, checked: 1, alerted: 1, reminded: 2 });
     expect(runCheck).toHaveBeenCalledTimes(1);
     expect(runCheck.mock.calls[0][0]).toBe(A);
+    expect(runReminders).toHaveBeenCalledTimes(1);
+    expect(runReminders.mock.calls[0][0]).toBe(A);
     expect(filters).toEqual(
       expect.arrayContaining([
         ["provider", "whatsapp_web"],
@@ -95,8 +100,11 @@ describe("POST /api/whatsapp-web/staff-check", () => {
     const response = await POST(
       request({ sessions: [{ sessionId: "sess-a", restaurantId: A }, { sessionId: "sess-b", restaurantId: B }] })
     );
-    expect(await response.json()).toEqual({ ok: true, checked: 0, alerted: 0 });
+    expect(await response.json()).toEqual({ ok: true, checked: 0, alerted: 0, reminded: 2 });
     expect(runCheck).toHaveBeenCalledTimes(1);
     expect(runCheck.mock.calls[0][0]).toBe(B);
+    // A failing no-show check doesn't stop that restaurant's shift reminders.
+    expect(runReminders).toHaveBeenCalledTimes(1);
+    expect(runReminders.mock.calls[0][0]).toBe(B);
   });
 });
