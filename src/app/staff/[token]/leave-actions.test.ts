@@ -11,6 +11,7 @@ const afterTasks: Array<() => Promise<void>> = [];
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/server", () => ({ after: (task: () => Promise<void>) => afterTasks.push(task) }));
+vi.mock("@/lib/public-app-url", () => ({ publicAppUrl: () => "https://app.example" }));
 vi.mock("@/lib/staff-alerts", () => ({ sendStaffAlert: vi.fn() }));
 vi.mock("@/lib/staff-attendance-data", () => ({ getLateRules: vi.fn() }));
 vi.mock("next/headers", () => ({
@@ -118,7 +119,7 @@ describe("requestLeaveAction", () => {
     expect(sendStaffAlert).toHaveBeenCalledTimes(1);
     const input = vi.mocked(sendStaffAlert).mock.calls[0][0];
     expect(input).toMatchObject({ restaurantId, phoneCountryCode: "971", rules: { alertPhones: ["971501234567"] } });
-    expect(input.message).toMatch(/^🏖️ Chai Xpress: Ali Khan asked for 1 day of sick leave \(.+\)\. Review it in Staff → Leave\.$/);
+    expect(input.message).toMatch(/^🏖️ Chai Xpress: Ali Khan asked for 1 day of sick leave \(.+\)\. Review it in Staff → Leave: https:\/\/app\.example\/admin\/staff\/leave$/);
     expect(input.message).not.toContain("Fever");
   });
 

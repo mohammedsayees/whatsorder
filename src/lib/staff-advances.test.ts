@@ -53,8 +53,8 @@ describe("advanceDeductionFils", () => {
 
 describe("messages", () => {
   it("never puts the amount in the managers' alert", () => {
-    expect(advanceRequestAlert({ staffName: "Ali Khan", restaurantName: "Café" })).toBe(
-      "💵 Café: Ali Khan asked for a salary advance. Review it in Staff → Advances."
+    expect(advanceRequestAlert({ staffName: "Ali Khan", restaurantName: "Café", appUrl: "https://app.example/" })).toBe(
+      "💵 Café: Ali Khan asked for a salary advance. Review it in Staff → Advances: https://app.example/admin/staff/advances"
     );
   });
   it("tells the staff member the decision", () => {

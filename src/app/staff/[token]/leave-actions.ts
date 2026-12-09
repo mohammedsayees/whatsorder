@@ -9,6 +9,7 @@ import { getLateRules } from "@/lib/staff-attendance-data";
 import { hasAlertTargets } from "@/lib/staff-late";
 import { formatDays, leaveRequestAlert, validateLeaveRequest } from "@/lib/staff-leave";
 import { hasOverlappingLeave } from "@/lib/staff-leave-data";
+import { publicAppUrl } from "@/lib/public-app-url";
 import { shortDate } from "@/lib/staff-roster";
 import { STAFF_DEVICE_COOKIE, STAFF_TOKEN_PATTERN, resolveStaffForDevice } from "@/lib/staff-portal-data";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -108,7 +109,8 @@ export async function requestLeaveAction(_previous: StaffLeaveState, formData: F
     leaveType: leave.leaveType,
     days: leave.days,
     startLabel: shortDate(leave.start),
-    endLabel: shortDate(leave.end)
+    endLabel: shortDate(leave.end),
+    appUrl: publicAppUrl()
   });
   const phoneCountryCode = restaurant?.phone_country_code;
   after(async () => {

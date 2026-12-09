@@ -15,6 +15,7 @@ vi.mock("next/headers", () => ({
   cookies: vi.fn(async () => ({ get: () => ({ value: "device-secret" }) }))
 }));
 vi.mock("@/lib/supabase", () => ({ getSupabaseAdmin: vi.fn() }));
+vi.mock("@/lib/public-app-url", () => ({ publicAppUrl: () => "https://app.example" }));
 vi.mock("@/lib/staff-alerts", () => ({ sendStaffAlert: vi.fn() }));
 vi.mock("@/lib/staff-attendance-data", () => ({ getLateRules: vi.fn() }));
 vi.mock("@/lib/staff-advances-data", () => ({ getAdvanceRoom: vi.fn() }));
@@ -92,6 +93,7 @@ describe("requestAdvanceAction", () => {
     const alert = vi.mocked(sendStaffAlert).mock.calls[0][0];
     expect(alert.message).toContain("Ali Khan asked for a salary advance");
     expect(alert.message).not.toContain("500");
+    expect(alert.message).toMatch(/ https:\/\/app\.example\/admin\/staff\/advances$/);
   });
 
   it("rejects bad input, unknown phones and a second waiting request", async () => {

@@ -223,6 +223,10 @@ export function leaveDecisionMessage(input: {
     .join("\n");
 }
 
+function reviewLink(appUrl: string, path: string): string {
+  return `${appUrl.replace(/\/+$/, "")}${path}`;
+}
+
 /** Alert to the owner's numbers/group. Leaves out the reason (it can be medical). */
 export function leaveRequestAlert(input: {
   staffName: string;
@@ -231,9 +235,11 @@ export function leaveRequestAlert(input: {
   days: number;
   startLabel: string;
   endLabel: string;
+  /** Public app origin; the link opens the dashboard page, which still needs a staff-manager login. */
+  appUrl: string;
 }): string {
   const range = input.startLabel === input.endLabel ? input.startLabel : `${input.startLabel} – ${input.endLabel}`;
   return `🏖️ ${input.restaurantName}: ${input.staffName} asked for ${formatDays(input.days)} of ${LEAVE_TYPE_LABELS[
     input.leaveType
-  ].toLowerCase()} (${range}). Review it in Staff → Leave.`;
+  ].toLowerCase()} (${range}). Review it in Staff → Leave: ${reviewLink(input.appUrl, "/admin/staff/leave")}`;
 }
