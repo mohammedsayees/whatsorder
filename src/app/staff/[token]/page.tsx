@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { BellRing, Banknote, CalendarDays, FileText, Plane, ReceiptText } from "lucide-react";
+import { BellRing, Banknote, CalendarDays, FileText, MessageSquareText, Plane, ReceiptText } from "lucide-react";
 import { cancelAdvanceRequestAction } from "@/app/staff/[token]/advance-actions";
 import { cancelLeaveRequestAction } from "@/app/staff/[token]/leave-actions";
 import { AdvanceRequestForm } from "@/components/staff/AdvanceRequestForm";
 import { ActivateStaffLink } from "@/components/staff/ActivateStaffLink";
 import { ClockCard } from "@/components/staff/ClockCard";
+import { FeedbackForm } from "@/components/staff/FeedbackForm";
 import { LeaveRequestForm } from "@/components/staff/LeaveRequestForm";
 import { ShiftAlertsCard } from "@/components/staff/ShiftAlertsCard";
 import { staffPushPublicKey } from "@/lib/staff-push";
@@ -50,6 +51,8 @@ import { getPublishedRosterForStaff } from "@/lib/staff-roster-data";
 import { ADVANCE_STATUS_LABELS, advanceBalances, type AdvanceRepayment, type SalaryAdvance } from "@/lib/staff-advances";
 import { getAdvanceRoom, getAdvances, getRepayments } from "@/lib/staff-advances-data";
 import { getRestaurantLocalization } from "@/lib/localization";
+import { FEEDBACK_CATEGORY_LABELS, FEEDBACK_STATUS_LABELS, type StaffFeedback } from "@/lib/staff-feedback";
+import { getMyFeedback } from "@/lib/staff-feedback-data";
 
 // Private page a staff member opens from the WhatsApp link (no login).
 export const dynamic = "force-dynamic";
@@ -137,6 +140,12 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
     advanceRoom = await getAdvanceRoom(restaurant.id, staff.id);
   } catch {
     advanceRoom = null;
+  }
+  let myFeedback: StaffFeedback[] = [];
+  try {
+    myFeedback = (await getMyFeedback(restaurant.id, staff.id)).slice(0, 8);
+  } catch {
+    myFeedback = [];
   }
   let reminders: ShiftReminderSettings = DEFAULT_SHIFT_REMINDER_SETTINGS;
   try {
@@ -387,6 +396,48 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
         {waitingAdvance || (advanceRoom && (!advanceRoom.salaryKnown || advanceRoom.availableFils === 0)) ? null : (
           <AdvanceRequestForm currency={getRestaurantLocalization(restaurant).currency_code} token={token} />
         )}
+      </section>
+
+      <section className="mt-4 rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
+        <h2 className="flex items-center gap-2 font-black">
+          <MessageSquareText size={18} /> Ideas &amp; feedback
+        </h2>
+        <p className="mt-2 text-sm text-stone-600">
+          Seen something that wastes money, slows the team down, or upsets customers? Have an idea or a complaint? Tell
+          management directly. You can send it without your name.
+        </p>
+        {myFeedback.length > 0 ? (
+          <ul className="mt-3 divide-y divide-stone-100 text-sm">
+            {myFeedback.map((item) => (
+              <li className="py-2" key={item.id}>
+                <div className="flex justify-between gap-3">
+                  <span className="font-bold">
+                    {FEEDBACK_CATEGORY_LABELS[item.category]} · {shortDate(getRestaurantDateKey(new Date(item.created_at), restaurant))}
+                  </span>
+                  <span
+                    className={`shrink-0 text-xs font-black ${
+                      item.status === "done" ? "text-leaf" : item.status === "not_now" ? "text-stone-500" : "text-amber-700"
+                    }`}
+                  >
+                    {FEEDBACK_STATUS_LABELS[item.status]}
+                  </span>
+                </div>
+                <p className="line-clamp-2 text-xs text-stone-500">
+                  {item.anonymous ? "Without your name · " : item.owner_only ? "Owner only · " : ""}
+                  {item.message}
+                </p>
+                {item.reply ? <p className="mt-1 rounded bg-stone-50 p-2 text-xs font-semibold">Reply: {item.reply}</p> : null}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <FeedbackForm token={token} />
+        <p className="mt-2 text-xs text-stone-500">
+          This isn&apos;t a formal complaint to the authorities.
+          {getRestaurantLocalization(restaurant).country_code === "AE"
+            ? " For serious issues such as unpaid wages, you can also contact MOHRE."
+            : null}
+        </p>
       </section>
 
       <section className="mt-4 rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
