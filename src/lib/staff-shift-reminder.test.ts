@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { findDueShiftReminders, parseShiftReminderSettings, shiftReminderMessage } from "./staff-shift-reminder";
+import {
+  findDueShiftReminders,
+  isWithinReminderWindow,
+  nextUpcomingShift,
+  parseShiftReminderSettings,
+  shiftReminderMessage
+} from "./staff-shift-reminder";
 
 const shift = (staff_id: string, work_date: string, start_time: string, end_time: string) => ({
   staff_id,
@@ -77,5 +83,43 @@ describe("shift reminder settings and message", () => {
     ).toBe(
       "⏰ Hi Ali, reminder: your shift at Chai Xpress starts at 5:00 pm (in 15 min). Remember to clock in on your staff page."
     );
+  });
+});
+
+describe("next shift on the staff page", () => {
+  const entries = [
+    shift("ali", "2026-12-07", "07:00:00", "11:00:00"),
+    shift("ali", "2026-12-07", "17:00:00", "23:00:00"),
+    shift("ali", "2026-12-08", "07:00:00", "15:00:00"),
+    { ...shift("ali", "2026-12-09", "07:00:00", "15:00:00"), entry_kind: "day_off" as const }
+  ];
+
+  it("picks the earliest shift that hasn't started", () => {
+    // 4:50 pm Dubai on the 7th: the morning shift is over, the evening one is next.
+    expect(nextUpcomingShift({ nowIso: "2026-12-07T12:50:00.000Z", utcOffset: "+04:00", entries })).toEqual({
+      workDate: "2026-12-07",
+      startIso: "2026-12-07T13:00:00.000Z"
+    });
+    // After the evening shift starts, tomorrow's is next.
+    expect(nextUpcomingShift({ nowIso: "2026-12-07T13:30:00.000Z", utcOffset: "+04:00", entries })?.workDate).toBe(
+      "2026-12-08"
+    );
+  });
+
+  it("skips leave days and returns nothing when no shifts are left", () => {
+    expect(
+      nextUpcomingShift({
+        nowIso: "2026-12-07T13:30:00.000Z",
+        utcOffset: "+04:00",
+        entries,
+        leaveDates: new Set(["2026-12-08"])
+      })
+    ).toBeNull();
+  });
+
+  it("knows when a shift is inside the reminder window", () => {
+    expect(isWithinReminderWindow("2026-12-07T13:00:00.000Z", "2026-12-07T12:50:00.000Z", 15)).toBe(true);
+    expect(isWithinReminderWindow("2026-12-07T13:00:00.000Z", "2026-12-07T12:40:00.000Z", 15)).toBe(false);
+    expect(isWithinReminderWindow("2026-12-07T13:00:00.000Z", "2026-12-07T13:00:00.000Z", 15)).toBe(false);
   });
 });
