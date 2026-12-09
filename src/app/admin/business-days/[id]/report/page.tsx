@@ -36,11 +36,16 @@ export default async function BusinessDayReportPage({
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 print:max-w-none print:px-0 print:py-0">
-      <div className="flex items-center justify-between gap-4 print:hidden">
+      <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
         <Link className="focus-ring inline-flex items-center gap-2 text-sm font-black text-leaf" href="/admin/shifts">
           <ArrowLeft size={16} /> Back to shifts
         </Link>
-        <BusinessDayReportActions />
+        <BusinessDayReportActions
+          cardPaidOuts={cardPaidOuts}
+          report={report}
+          unbilledSales={unbilledSales}
+          unbilledTotal={unbilledTotal}
+        />
       </div>
       <BusinessDayReportDocument
         cardPaidOuts={cardPaidOuts}
