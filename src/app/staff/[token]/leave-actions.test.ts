@@ -3,9 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { resolveStaffForDevice } from "@/lib/staff-portal-data";
 import { hasOverlappingLeave } from "@/lib/staff-leave-data";
+import { sendStaffAlert } from "@/lib/staff-alerts";
+import { getLateRules } from "@/lib/staff-attendance-data";
+import { DEFAULT_LATE_RULES } from "@/lib/staff-late";
 
+const afterTasks: Array<() => Promise<void>> = [];
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/server", () => ({ after: (task: () => Promise<void>) => afterTasks.push(task) }));
+vi.mock("@/lib/staff-alerts", () => ({ sendStaffAlert: vi.fn() }));
+vi.mock("@/lib/staff-attendance-data", () => ({ getLateRules: vi.fn() }));
 vi.mock("next/headers", () => ({
   cookies: vi.fn(async () => ({ get: () => ({ value: "device-secret" }) }))
 }));
@@ -63,6 +70,7 @@ const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOS
 
 beforeEach(() => {
   vi.resetAllMocks();
+  afterTasks.length = 0;
   vi.mocked(resolveStaffForDevice).mockResolvedValue({ restaurantId, staffId, fullName: "Ali Khan" });
   vi.mocked(hasOverlappingLeave).mockResolvedValue(false);
 });
@@ -70,7 +78,7 @@ beforeEach(() => {
 function withMember() {
   const fake = fakeAdmin({
     "staff_members.select": { data: { joining_date: "2024-01-01", leaving_date: null } },
-    "restaurants.select": { data: { country_code: "AE", time_zone: "Asia/Dubai" } }
+    "restaurants.select": { data: { name: "Chai Xpress", country_code: "AE", phone_country_code: "971", time_zone: "Asia/Dubai" } }
   });
   vi.mocked(getSupabaseAdmin).mockReturnValue(fake.admin as never);
   return fake;
@@ -96,6 +104,40 @@ describe("requestLeaveAction", () => {
       status: "pending",
       requested_via: "staff_link"
     });
+  });
+
+  it("alerts the owner's numbers with type and dates but not the reason", async () => {
+    withMember();
+    vi.mocked(getLateRules).mockResolvedValue({ ...DEFAULT_LATE_RULES, alertPhones: ["971501234567"] });
+    vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 1, failed: 0 });
+
+    await requestLeaveAction({}, form({ leave_type: "sick", start_date: today, reason: "Fever and flu" }));
+    expect(afterTasks).toHaveLength(1);
+    await afterTasks[0]();
+
+    expect(sendStaffAlert).toHaveBeenCalledTimes(1);
+    const input = vi.mocked(sendStaffAlert).mock.calls[0][0];
+    expect(input).toMatchObject({ restaurantId, phoneCountryCode: "971", rules: { alertPhones: ["971501234567"] } });
+    expect(input.message).toMatch(/^🏖️ Chai Xpress: Ali Khan asked for 1 day of sick leave \(.+\)\. Review it in Staff → Leave\.$/);
+    expect(input.message).not.toContain("Fever");
+  });
+
+  it("sends nothing when no alert numbers or group are set, and nothing when the insert fails", async () => {
+    withMember();
+    vi.mocked(getLateRules).mockResolvedValue({ ...DEFAULT_LATE_RULES });
+    await requestLeaveAction({}, form({ leave_type: "annual", start_date: inDays(5) }));
+    await Promise.all(afterTasks.map((task) => task()));
+    expect(sendStaffAlert).not.toHaveBeenCalled();
+
+    afterTasks.length = 0;
+    const failing = fakeAdmin({
+      "staff_members.select": { data: { joining_date: "2024-01-01", leaving_date: null } },
+      "staff_leave_requests.insert": { error: { code: "XX000" } }
+    });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(failing.admin as never);
+    const result = await requestLeaveAction({}, form({ leave_type: "annual", start_date: inDays(5) }));
+    expect(result.error).toContain("could not be sent");
+    expect(afterTasks).toHaveLength(0);
   });
 
   it("refuses when the link isn't locked to this phone", async () => {

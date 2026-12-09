@@ -222,3 +222,18 @@ export function leaveDecisionMessage(input: {
     .filter(Boolean)
     .join("\n");
 }
+
+/** Alert to the owner's numbers/group. Leaves out the reason (it can be medical). */
+export function leaveRequestAlert(input: {
+  staffName: string;
+  restaurantName: string;
+  leaveType: LeaveType;
+  days: number;
+  startLabel: string;
+  endLabel: string;
+}): string {
+  const range = input.startLabel === input.endLabel ? input.startLabel : `${input.startLabel} – ${input.endLabel}`;
+  return `🏖️ ${input.restaurantName}: ${input.staffName} asked for ${formatDays(input.days)} of ${LEAVE_TYPE_LABELS[
+    input.leaveType
+  ].toLowerCase()} (${range}). Review it in Staff → Leave.`;
+}
