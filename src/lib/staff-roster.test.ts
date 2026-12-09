@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
+  buildRosterGroupMessage,
   buildRosterMessage,
   dayLines,
   formatClock,
@@ -139,6 +140,29 @@ describe("weekly totals and messages", () => {
     expect(message).toContain("Hi Ali, your updated duty roster at Chai Xpress for 7–13 Dec:");
     expect(message).toContain("Tue 8 Dec: Day off");
     expect(message).toContain("Sun 13 Dec: Not scheduled");
+  });
+});
+
+describe("group roster message", () => {
+  it("lists who works each day and skips people with nothing that day", () => {
+    const aliEntries = [
+      entry({ id: "a" }),
+      entry({ id: "b", work_date: "2026-12-08", entry_kind: "day_off", start_time: null, end_time: null })
+    ];
+    const binaEntries = [entry({ id: "c", staff_id: "s2", start_time: "15:00:00", end_time: "23:00:00" })];
+    const message = buildRosterGroupMessage({
+      restaurantName: "Chai Xpress",
+      weekStart: "2026-12-07",
+      updated: true,
+      people: [
+        { name: "Ali Khan", entries: aliEntries },
+        { name: "Bina Roy", entries: binaEntries }
+      ]
+    });
+    expect(message).toContain("Updated duty roster at Chai Xpress for 7–13 Dec:");
+    expect(message).toContain("*Mon 7 Dec*\nAli Khan: 7am–3pm\nBina Roy: 3pm–11pm");
+    expect(message).toContain("*Tue 8 Dec*\nAli Khan: Day off\n");
+    expect(message).toContain("*Sun 13 Dec*\nNo one scheduled");
   });
 });
 
