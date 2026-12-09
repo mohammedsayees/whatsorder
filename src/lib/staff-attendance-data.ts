@@ -3,6 +3,7 @@ import "server-only";
 import type { AttendanceSession, CafeLocation, ClockLocationMode, LocationStatus } from "@/lib/staff-attendance";
 import { DEFAULT_ATTENDANCE_RADIUS_M } from "@/lib/staff-attendance";
 import { DEFAULT_LATE_RULES, type LateRules } from "@/lib/staff-late";
+import { DEFAULT_SHIFT_REMINDER_SETTINGS, type ShiftReminderSettings } from "@/lib/staff-shift-reminder";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 // Attendance reads. Callers must already have checked the session's role or
@@ -66,6 +67,21 @@ export async function getLateRules(restaurantId: string): Promise<LateRules> {
     deductionCount: Number(row.late_deduction_count ?? DEFAULT_LATE_RULES.deductionCount),
     deductionDays: Number(row.late_deduction_days ?? DEFAULT_LATE_RULES.deductionDays),
     deductionRepeats: row.late_deduction_repeats ?? DEFAULT_LATE_RULES.deductionRepeats
+  };
+}
+
+/** Shift reminder settings (off when none are saved). */
+export async function getShiftReminderSettings(restaurantId: string): Promise<ShiftReminderSettings> {
+  const { data, error } = await requireAdmin()
+    .from("staff_attendance_settings")
+    .select("shift_reminders_enabled,shift_reminder_minutes")
+    .eq("restaurant_id", restaurantId)
+    .maybeSingle();
+  if (error) throw new Error("Shift reminder settings could not be loaded.");
+  if (!data) return { ...DEFAULT_SHIFT_REMINDER_SETTINGS };
+  return {
+    enabled: Boolean(data.shift_reminders_enabled),
+    minutes: Number(data.shift_reminder_minutes ?? DEFAULT_SHIFT_REMINDER_SETTINGS.minutes)
   };
 }
 

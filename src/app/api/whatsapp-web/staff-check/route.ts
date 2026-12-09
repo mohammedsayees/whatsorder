@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { posAllowed } from "@/lib/plan-gates";
 import { runNoShowCheck } from "@/lib/staff-no-show";
+import { runShiftReminders } from "@/lib/staff-shift-reminders";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import {
   CONNECTOR_SIGNATURE_HEADER,
@@ -16,8 +17,9 @@ const MAX_SESSIONS = 200;
 
 /**
  * Called every few minutes by the WhatsApp Web connector (signed) with the
- * sessions it holds. Runs the staff no-show check for each restaurant whose
- * WhatsApp Web connection is active and matches the session.
+ * sessions it holds. Runs the staff no-show check and the shift reminders for
+ * each restaurant whose WhatsApp Web connection is active and matches the
+ * session.
  */
 export async function POST(req: NextRequest): Promise<NextResponse> {
   const rawBody = await req.text();
@@ -47,7 +49,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         typeof (item as { restaurantId?: unknown }).restaurantId === "string"
     )
     .slice(0, MAX_SESSIONS);
-  if (sessions.length === 0) return NextResponse.json({ ok: true, checked: 0, alerted: 0 });
+  if (sessions.length === 0) return NextResponse.json({ ok: true, checked: 0, alerted: 0, reminded: 0 });
 
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ ok: false, error: "Database unavailable" }, { status: 503 });
@@ -77,18 +79,36 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const nowIso = new Date().toISOString();
   let checked = 0;
   let alerted = 0;
+  let reminded = 0;
   for (const restaurantId of restaurantIds) {
     try {
       if (!(await posAllowed(restaurantId))) continue;
+    } catch (gateError) {
+      console.error("WhatsOrder staff check plan lookup failed", gateError instanceof Error ? gateError.message : "unknown");
+      continue;
+    }
+    let ok = true;
+    try {
       const result = await runNoShowCheck(restaurantId, nowIso);
-      checked += 1;
       alerted += result.alerted;
     } catch (checkError) {
+      ok = false;
       console.error(
         "WhatsOrder staff no-show check failed",
         checkError instanceof Error ? checkError.message : "unknown"
       );
     }
+    try {
+      const result = await runShiftReminders(restaurantId, nowIso);
+      reminded += result.reminded;
+    } catch (reminderError) {
+      ok = false;
+      console.error(
+        "WhatsOrder staff shift reminders failed",
+        reminderError instanceof Error ? reminderError.message : "unknown"
+      );
+    }
+    if (ok) checked += 1;
   }
-  return NextResponse.json({ ok: true, checked, alerted });
+  return NextResponse.json({ ok: true, checked, alerted, reminded });
 }
