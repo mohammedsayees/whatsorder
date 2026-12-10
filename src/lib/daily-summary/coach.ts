@@ -19,6 +19,8 @@ export type CoachRestaurant = Partial<RestaurantLocalization> & {
 
 type PeriodDefinition = {
   key: DailyPeriodKey;
+  // Minutes on the trading-day timeline: 0 is 00:00 of the report date, so
+  // the after-midnight period (00:00–04:00 the next morning) is 24:00–28:00.
   start: number;
   end: number;
 };
@@ -29,7 +31,7 @@ const periodDefinitions: PeriodDefinition[] = [
   { key: "lunch", start: 11 * 60, end: 15 * 60 },
   { key: "evening", start: 15 * 60, end: 19 * 60 },
   { key: "night", start: 19 * 60, end: 24 * 60 },
-  { key: "midnight", start: 0, end: 4 * 60 }
+  { key: "midnight", start: 24 * 60, end: 28 * 60 }
 ];
 
 export const dailyPeriodKeys: DailyPeriodKey[] = periodDefinitions.map(
@@ -48,6 +50,12 @@ function intersects(
   return first.start < second.end && second.start < first.end;
 }
 
+/**
+ * Whether a period was inside the report day's opening hours. The report
+ * covers one trading day (see daily_coach_insights): the after-midnight
+ * period is the early hours AFTER the report date, so it is open when that
+ * day's hours run past midnight (e.g. 10:00–03:00).
+ */
 export function isDailyPeriodOpen(
   periodKey: DailyPeriodKey,
   targetDay: string,
@@ -68,36 +76,20 @@ export function isDailyPeriodOpen(
   }
 
   const jsDay = date.getUTCDay();
-  const currentIndex = jsDay === 0 ? 6 : jsDay - 1;
-  const previousIndex = (currentIndex + weekDays.length - 1) % weekDays.length;
+  const dayIndex = jsDay === 0 ? 6 : jsDay - 1;
   const hours = normalizeOpeningHours(restaurant.opening_hours);
-  const current = hours[weekDays[currentIndex]];
-  const previous = hours[weekDays[previousIndex]];
-  const openIntervals: { start: number; end: number }[] = [];
-
-  if (!current.closed) {
-    const start = minutes(current.open);
-    const end = minutes(current.close);
-    if (start === end) {
-      openIntervals.push({ start: 0, end: 24 * 60 });
-    } else if (end > start) {
-      openIntervals.push({ start, end });
-    } else {
-      openIntervals.push({ start, end: 24 * 60 });
-    }
+  const day = hours[weekDays[dayIndex]];
+  if (day.closed) {
+    return false;
   }
 
-  if (!previous.closed) {
-    const previousStart = minutes(previous.open);
-    const previousEnd = minutes(previous.close);
-    if (previousStart === previousEnd) {
-      openIntervals.push({ start: 0, end: 24 * 60 });
-    } else if (previousEnd < previousStart) {
-      openIntervals.push({ start: 0, end: previousEnd });
-    }
-  }
-
-  return openIntervals.some((interval) => intersects(period, interval));
+  const start = minutes(day.open);
+  const end = minutes(day.close);
+  const open =
+    start === end
+      ? { start: 0, end: 48 * 60 } // open around the clock
+      : { start, end: end > start ? end : end + 24 * 60 };
+  return intersects(period, open);
 }
 
 // ── Thresholds ─────────────────────────────────────────────────────────────

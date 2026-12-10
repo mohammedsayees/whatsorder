@@ -86,15 +86,40 @@ describe("isDailyPeriodOpen", () => {
     expect(isDailyPeriodOpen("midnight", "2026-07-13", restaurant)).toBe(false);
   });
 
-  it("recognizes the previous day's overnight hours", () => {
-    const restaurant = {
+  it("treats after midnight as the end of the report day's own night", () => {
+    // Monday 10:00–03:00: Monday's report includes the early hours of Tuesday.
+    const lateMonday = {
+      opening_hours_enabled: true,
+      opening_hours: {
+        ...mondayHours,
+        monday: { closed: false, open: "10:00", close: "03:00" }
+      }
+    };
+    expect(isDailyPeriodOpen("midnight", "2026-07-13", lateMonday)).toBe(true);
+    expect(isDailyPeriodOpen("early_morning", "2026-07-13", lateMonday)).toBe(false);
+
+    // Sunday's late night belongs to Sunday's report, not Monday's.
+    const lateSunday = {
       opening_hours_enabled: true,
       opening_hours: {
         ...mondayHours,
         sunday: { closed: false, open: "20:00", close: "02:00" }
       }
     };
-    expect(isDailyPeriodOpen("midnight", "2026-07-13", restaurant)).toBe(true);
+    expect(isDailyPeriodOpen("midnight", "2026-07-13", lateSunday)).toBe(false);
+    expect(isDailyPeriodOpen("midnight", "2026-07-12", lateSunday)).toBe(true);
+  });
+
+  it("keeps every period open for a 24-hour day", () => {
+    const allDay = {
+      opening_hours_enabled: true,
+      opening_hours: {
+        ...mondayHours,
+        monday: { closed: false, open: "00:00", close: "00:00" }
+      }
+    };
+    expect(isDailyPeriodOpen("early_morning", "2026-07-13", allDay)).toBe(true);
+    expect(isDailyPeriodOpen("midnight", "2026-07-13", allDay)).toBe(true);
   });
 });
 

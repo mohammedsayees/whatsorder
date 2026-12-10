@@ -308,6 +308,62 @@ describe("buildTemplateMessage", () => {
   });
 });
 
+describe("business-day sales line", () => {
+  // Intl currency formatting uses a non-breaking space after the code.
+  const plain = (text: string) => text.replace(/\u00a0/g, " ");
+  // 2026-06-25 is a Thursday.
+  const businessDay = (overrides: Partial<DailyNumbers> = {}) =>
+    withDailyCoach(
+      numbers({
+        summary_date: "2026-06-25",
+        day_basis: "business_day",
+        gross_revenue: 843.5,
+        order_count: 82,
+        avg_order_value: 10.29,
+        dow_avg_sales: 958,
+        dow_trading_days: 4,
+        last_week_sales: 700,
+        periods: [],
+        ...overrides
+      })
+    );
+
+  it("leads with money compared with a usual same weekday", () => {
+    const message = plain(buildTemplateMessage(businessDay(), "Chai Xpress"));
+    expect(message).toContain(
+      "Sales: AED 843.50 — 12% less than a usual Thursday (AED 958)."
+    );
+    expect(message).toContain("Orders: 82 completed • Average order: AED 10.29.");
+    expect(message).toContain("including sales after midnight");
+    expect(message).not.toContain("Performance:");
+    expect(message).not.toContain("Comparison:");
+  });
+
+  it("falls back to last week's same day when the average is too thin", () => {
+    const message = plain(buildTemplateMessage(
+      businessDay({ dow_trading_days: 1, dow_avg_sales: 700 }),
+      "Chai Xpress"
+    ));
+    expect(message).toContain("Sales: AED 843.50 — 21% more than last Thursday (AED 700).");
+  });
+
+  it("calls a small difference about the same", () => {
+    const message = plain(buildTemplateMessage(
+      businessDay({ dow_avg_sales: 850 }),
+      "Chai Xpress"
+    ));
+    expect(message).toContain("about the same as a usual Thursday (AED 850)");
+  });
+
+  it("shows sales without a comparison when there is no history", () => {
+    const message = plain(buildTemplateMessage(
+      businessDay({ dow_avg_sales: 0, dow_trading_days: 0, last_week_sales: 0 }),
+      "Chai Xpress"
+    ));
+    expect(message).toContain("Sales: AED 843.50.\n");
+  });
+});
+
 describe("narrate (fallback behaviour)", () => {
   const originalFetch = global.fetch;
 

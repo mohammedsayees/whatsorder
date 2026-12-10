@@ -143,5 +143,54 @@ describe("computeDailyNumbers", () => {
 
     expect(result.unfinished_order_count).toBe(0);
     expect(result.dow_trading_days).toBeUndefined();
+    expect(result.day_basis).toBeUndefined();
+    expect(result.dow_avg_sales).toBeUndefined();
+  });
+
+  it("maps business-day sales comparisons from the coach payload", async () => {
+    const rpc = vi.fn(async (name: string) => {
+      if (name === "daily_summary_numbers") {
+        return { data: legacyNumbers, error: null };
+      }
+      if (name === "daily_coach_insights") {
+        return {
+          data: {
+            summary_date: "2026-11-27",
+            day_basis: "business_day",
+            completed_order_count: 82,
+            completed_sales: 843.5,
+            avg_order_value: 10.29,
+            previous_day_count: 71,
+            previous_day_sales: 720,
+            last_week_count: 70,
+            last_week_sales: 700,
+            same_weekday_average: 80,
+            same_weekday_average_sales: 958,
+            same_weekday_trading_days: 4,
+            cancelled_count: 0,
+            contact_count: 2,
+            marketable_count: 1,
+            repeat_customer_orders: 2,
+            new_customer_orders: 1,
+            periods: [],
+            location_insights: []
+          },
+          error: null
+        };
+      }
+      return { data: { top_items: [], payment_breakdown: {} }, error: null };
+    });
+    const admin = { rpc } as unknown as SupabaseClient;
+
+    const result = await computeDailyNumbers(admin, "restaurant-1", "2026-11-27");
+
+    expect(result).toMatchObject({
+      day_basis: "business_day",
+      gross_revenue: 843.5,
+      prev_sales: 720,
+      last_week_sales: 700,
+      dow_avg_sales: 958,
+      dow_trading_days: 4
+    });
   });
 });

@@ -91,6 +91,12 @@ describe("public order database boundary", () => {
   const dailyCoachTradingDayMigration = readProjectFile(
     "supabase/migrations/20261118090000_daily_coach_trading_day_baselines.sql"
   );
+  const dailyCoachBusinessDayMigration = readProjectFile(
+    "supabase/migrations/20270109090000_daily_coach_business_day.sql"
+  );
+  const dailyCoachBusinessDayTest = readProjectFile(
+    "supabase/tests/daily_coach_business_day.sql"
+  );
   const inviteActions = readProjectFile("src/app/auth/invite/actions.ts");
   const readme = readProjectFile("README.md");
   const setupGuide = readProjectFile("SUPABASE_SETUP.md");
@@ -569,5 +575,43 @@ describe("public order database boundary", () => {
     expect(dailyCoachIntegrationTest).toContain(
       "Cross-tenant unfinished order must never affect Tenant A"
     );
+  });
+
+  it("keeps the business-day Daily Coach revision tenant-scoped and service-role only", () => {
+    const migration = dailyCoachBusinessDayMigration;
+    for (const name of ["daily_coach_insights", "daily_owner_report_insights"]) {
+      expect(migration).toContain(`create or replace function public.${name}(`);
+      expect(migration).toMatch(
+        new RegExp(
+          `revoke all on function public\\.${name}\\(uuid, date\\)[\\s\\S]*?from public, anon, authenticated;`
+        )
+      );
+      expect(migration).toMatch(
+        new RegExp(
+          `grant execute on function public\\.${name}\\(uuid, date\\)[\\s\\S]*?to service_role;`
+        )
+      );
+    }
+    expect(migration.match(/^security definer$/gm)?.length).toBe(2);
+    expect(migration.match(/^set search_path = public$/gm)?.length).toBe(2);
+    // Every orders, shifts and business-day read is scoped to the tenant.
+    const reads =
+      migration.match(/from public\.(orders|restaurant_shifts|business_days) \w+|join public\.(restaurant_shifts|business_days) \w+/g) ?? [];
+    const scopes = migration.match(/\.restaurant_id = rid/g) ?? [];
+    expect(reads.length).toBeGreaterThan(0);
+    expect(scopes.length).toBeGreaterThanOrEqual(reads.length);
+    expect(migration).not.toMatch(/grant execute[\s\S]*?to (anon|authenticated|public)/);
+    expect(migration).not.toMatch(/\b(create|alter|drop) policy\b/i);
+    expect(migration).not.toMatch(/grant [a-z, ]+ on table/i);
+    // Privacy threshold for delivery areas is unchanged.
+    expect(migration.match(/having count\(\*\) >= 3/g)?.length).toBe(2);
+    expect(migration).toContain("business_day.business_date");
+    expect(migration).toContain("'day_basis', 'business_day'");
+
+    expect(dailyCoachBusinessDayTest).toContain(
+      "Business day must include after-midnight and in-shift orders"
+    );
+    expect(dailyCoachBusinessDayTest).toContain("Tenant B must only see its own order");
+    expect(dailyCoachBusinessDayTest).toContain("rollback;");
   });
 });
