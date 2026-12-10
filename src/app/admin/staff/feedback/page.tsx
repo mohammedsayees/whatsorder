@@ -12,6 +12,7 @@ import {
   FEEDBACK_STATUS_LABELS,
   isFeedbackCategory,
   isFeedbackStatus,
+  formatFeedbackShare,
   summarizeFeedback
 } from "@/lib/staff-feedback";
 import { getFeedbackForManagers } from "@/lib/staff-feedback-data";
@@ -91,11 +92,11 @@ export default async function StaffFeedbackPage({
           </div>
           <div>
             <dt className="text-xs font-bold uppercase text-stone-500">Sent anonymously</dt>
-            <dd className="text-2xl font-black">{summary.anonymousShare === null ? "–" : `${summary.anonymousShare}%`}</dd>
+            <dd className="text-2xl font-black">{formatFeedbackShare(summary.anonymousCount, summary.total)}</dd>
           </div>
           <div>
             <dt className="text-xs font-bold uppercase text-stone-500">Acted on</dt>
-            <dd className="text-2xl font-black">{summary.actedOnShare === null ? "–" : `${summary.actedOnShare}%`}</dd>
+            <dd className="text-2xl font-black">{formatFeedbackShare(summary.actedOnCount, summary.total)}</dd>
           </div>
         </dl>
         <p className="mt-3 text-xs text-stone-500">

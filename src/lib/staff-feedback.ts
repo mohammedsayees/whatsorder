@@ -158,20 +158,35 @@ export function feedbackReplyMessage(input: {
 
 export type FeedbackSummary = {
   total: number;
-  anonymousShare: number | null;
-  actedOnShare: number | null;
+  anonymousCount: number;
+  actedOnCount: number;
   waiting: number;
+};
+
+/** Below this many messages a percentage misleads ("100% anonymous" from one message). */
+export const FEEDBACK_SHARE_MIN = 5;
+
+/** "1 of 3" for small numbers, "40%" once there are enough messages, "–" for none. */
+export function formatFeedbackShare(count: number, total: number): string {
+  if (total === 0) return "–";
+  if (total < FEEDBACK_SHARE_MIN) return `${count} of ${total}`;
+  return `${Math.round((count / total) * 100)}%`;
+}
+
+/** Shown under the reply box: a closed message needs a reason, or staff stop sharing. */
+export const FEEDBACK_REPLY_HINTS: Partial<Record<FeedbackStatus, string>> = {
+  not_now: "Say why, and when you might look at it again. It helps staff keep sharing.",
+  done: "Say what changed. It shows staff their ideas make a difference."
 };
 
 /** Header numbers for the dashboard: last 30 days, plus everything still waiting. */
 export function summarizeFeedback(rows: ReadonlyArray<Pick<StaffFeedback, "anonymous" | "acted_on" | "status" | "created_at">>, now: Date): FeedbackSummary {
   const since = now.getTime() - 30 * 86_400_000;
   const recent = rows.filter((row) => new Date(row.created_at).getTime() >= since);
-  const share = (count: number) => (recent.length ? Math.round((count / recent.length) * 100) : null);
   return {
     total: recent.length,
-    anonymousShare: share(recent.filter((row) => row.anonymous).length),
-    actedOnShare: share(recent.filter((row) => row.acted_on).length),
+    anonymousCount: recent.filter((row) => row.anonymous).length,
+    actedOnCount: recent.filter((row) => row.acted_on).length,
     waiting: rows.filter((row) => row.status === "new").length
   };
 }

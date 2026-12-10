@@ -108,7 +108,8 @@ send it.
 - Saving a reply also sends a push notification ("Management replied to your message") to the sender's phone if they enabled staff alerts. For anonymous messages the server finds the sender by checking the receipt against the restaurant's staff; the identity is never returned to the dashboard.
 - Replying to a *Received* message moves it to *Looking into it* unless another status is chosen.
 - Filter chips scroll sideways on phones instead of wrapping.
-- Header strip: messages in the last 30 days, share anonymous, share acted on.
+- Header strip: messages in the last 30 days, share anonymous, share acted on. Below 5 messages these show as counts ("1 of 1"), because a percentage of one message misleads.
+- Choosing *Not now* or *Done* shows a hint under the reply box: say why / say what changed. A closed message with no reason reads as a brush-off.
 - Dashboard home shows "N new staff messages" when any are *Received*.
 
 **S7. See what happened (staff).**

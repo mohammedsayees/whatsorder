@@ -3,7 +3,7 @@
 import { startTransition, useActionState, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { updateFeedbackAction, type FeedbackFormState } from "@/app/admin/staff/feedback/actions";
-import { FEEDBACK_REPLY_MAX, FEEDBACK_STATUSES, FEEDBACK_STATUS_LABELS, type FeedbackStatus } from "@/lib/staff-feedback";
+import { FEEDBACK_REPLY_HINTS, FEEDBACK_REPLY_MAX, FEEDBACK_STATUSES, FEEDBACK_STATUS_LABELS, type FeedbackStatus } from "@/lib/staff-feedback";
 
 const initialState: FeedbackFormState = {};
 const inputClass = "focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-2 py-1.5 text-sm font-semibold";
@@ -68,6 +68,9 @@ export function FeedbackUpdateForm({
             rows={2}
             value={currentReply}
           />
+          {FEEDBACK_REPLY_HINTS[currentStatus] ? (
+            <span className="mt-1 block font-semibold text-amber-700">{FEEDBACK_REPLY_HINTS[currentStatus]}</span>
+          ) : null}
         </label>
       </div>
       <div className="flex flex-wrap items-center gap-3">
