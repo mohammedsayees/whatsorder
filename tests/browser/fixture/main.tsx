@@ -1,4 +1,5 @@
 import { InstallStaffAppCard } from "@/components/staff/InstallStaffAppCard";
+import { DashboardAppCards } from "@/components/admin/DashboardAppCards";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect } from "react";
 import { SavedOrderConfirmation } from "@/components/customer/SavedOrderConfirmation";
@@ -89,6 +90,7 @@ function Fixture() {
   const stale = mode === "status-rider-stale";
   return <SavedOrderConfirmation restaurant={demoRestaurant} webPushPublicKey={null} order={{ id: "43000000-0000-4000-8000-0000000000cc", status: "Out for Delivery", items:[{item_id:"tea",name:"Tea",price:5,quantity:2}], total:10, whatsapp_message:"Rider order", created_at: new Date(Date.now() - 25 * 60_000).toISOString(), fulfilment_type:"delivery", status_events: [], customer_arrived_at: null, customer_arrival_note: null, rider: { name: "Ravi", phone: "971501234567", location: stale ? null : { distanceKm: 1.24, updatedAt: new Date(Date.now() - 30_000).toISOString(), mapsUrl: "https://www.google.com/maps?q=25.4,55.5" } } }} />;
  }
+ if (mode === "dashboard-app") return <main style={{ maxWidth: 720, padding: 20 }}><DashboardAppCards pushPublicKey="BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U" restaurantId="restaurant-a" /></main>;
  if (mode === "staff-install") return <main style={{ maxWidth: 420, padding: 20 }}><InstallStaffAppCard /></main>;
  if (mode === "staff-feedback") return <main style={{ maxWidth: 420, padding: 20 }}><FeedbackForm token="staffTokenAAAAAAAAAAAAAAAAAAAAAAAA" /></main>;
  if (mode === "promo") return <PromoFixture />;

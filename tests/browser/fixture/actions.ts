@@ -48,3 +48,9 @@ export async function sendFeedbackAction(_previous: unknown, data: FormData) {
  const result = await fetch("/__feedback", { method: "POST", body: JSON.stringify(Object.fromEntries(data)) });
  return result.json();
 }
+export async function saveDashboardPushSubscriptionAction() {
+ return { ok: true };
+}
+export async function removeDashboardPushSubscriptionAction() {
+ return { ok: true };
+}

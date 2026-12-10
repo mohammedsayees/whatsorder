@@ -8,6 +8,7 @@ import { ONBOARDING_TEST_SOURCE, sanitizeAttributionSource } from "@/lib/attribu
 import { isEatsAttributionSource } from "@/lib/eats";
 import { checkEatsAutoPause } from "@/lib/eats-admin-data";
 import { reportError } from "@/lib/error-monitoring";
+import { sendNewOrderDashboardPush } from "@/lib/dashboard-push";
 import {
   getMenu,
   getMenuOffers,
@@ -562,6 +563,17 @@ export async function createOrderAction(
       );
     }
   }
+  // "New order" alert on the dashboard app (owners/staff who turned it on).
+  // After the response; never blocks or fails the order.
+  after(() =>
+    sendNewOrderDashboardPush({
+      admin: getSupabaseAdmin(),
+      restaurant,
+      orderId,
+      fulfilmentType,
+      total
+    }).catch(() => undefined)
+  );
   const confirmationAuthorized = await setOrderPushAuthorization({
     orderId,
     restaurantId: restaurant.id

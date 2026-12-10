@@ -14,6 +14,10 @@ import {
   resendSecondsLeft
 } from "@/lib/owner-whatsapp-login/pending-phone";
 import { getRestaurantAdminSession } from "@/lib/super-admin-auth";
+import { dashboardAppMetadata } from "@/lib/dashboard-app-metadata";
+
+// Installing from the login page gives the dashboard app (with its icon).
+export const metadata = dashboardAppMetadata;
 
 export default async function RestaurantAdminLoginPage({
   searchParams

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f2937"/>
+      <stop offset="1" stop-color="#0b1220"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- screen -->
+  <rect x="112" y="128" width="288" height="216" rx="26" fill="#ffffff"/>
+  <rect x="112" y="128" width="288" height="44" rx="22" fill="#1f8a5b"/>
+  <rect x="112" y="150" width="288" height="22" fill="#1f8a5b"/>
+  <!-- order rows -->
+  <rect x="140" y="196" width="22" height="22" rx="6" fill="#1f8a5b"/>
+  <rect x="176" y="199" width="150" height="16" rx="8" fill="#c9d6cf"/>
+  <rect x="140" y="240" width="22" height="22" rx="6" fill="#f2a516"/>
+  <rect x="176" y="243" width="120" height="16" rx="8" fill="#c9d6cf"/>
+  <rect x="140" y="284" width="22" height="22" rx="6" fill="#1f8a5b"/>
+  <rect x="176" y="287" width="96" height="16" rx="8" fill="#c9d6cf"/>
+  <!-- stand -->
+  <rect x="236" y="344" width="40" height="30" fill="#9fe3bf"/>
+  <rect x="186" y="370" width="140" height="18" rx="9" fill="#9fe3bf"/>
+  <!-- bell -->
+  <circle cx="352" cy="340" r="58" fill="#f2a516" stroke="#0b1220" stroke-width="10"/>
+  <path d="M326 356 C 330 346, 330 334, 330 322 C 330 308, 340 298, 352 298 C 364 298, 374 308, 374 322 C 374 334, 374 346, 378 356 Z" fill="#0b1220"/>
+  <circle cx="352" cy="366" r="8" fill="#0b1220"/>
+</svg>
