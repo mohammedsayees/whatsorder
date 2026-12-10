@@ -8,6 +8,11 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
   if (!STAFF_TOKEN_PATTERN.test(token)) return {};
   return {
     manifest: `/staff/${token}/manifest.webmanifest`,
+    // iPhone uses the touch icon, not the manifest, for the home-screen icon.
+    icons: {
+      icon: [{ url: "/icons/staff-icon-192.png", sizes: "192x192", type: "image/png" }],
+      apple: [{ url: "/icons/staff-icon-192.png", sizes: "192x192", type: "image/png" }]
+    },
     appleWebApp: { capable: true, title: "Staff", statusBarStyle: "default" }
   };
 }

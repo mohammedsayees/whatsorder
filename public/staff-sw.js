@@ -29,7 +29,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title || "Shift reminder", {
       body: payload.body || "Your shift starts soon.",
-      icon: "/icons/icon-192.png",
+      icon: "/icons/staff-icon-192.png",
       badge: "/icons/icon-192.png",
       tag: payload.tag || "shift-reminder",
       renotify: true,
