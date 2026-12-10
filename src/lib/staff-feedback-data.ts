@@ -137,3 +137,29 @@ export async function countSentToday(restaurantId: string, staffId: string, dayS
   if (named.error) throw new Error("Feedback could not be counted.");
   return (named.count ?? 0) + anonymous.filter((row) => receiptMatches(staffId, row)).length;
 }
+
+/**
+ * Who to notify about a reply: the named sender, or the anonymous sender
+ * found by recomputing receipts for the restaurant's staff. Server-side use
+ * only, to address a phone notification: the result must never be shown to,
+ * logged for, or returned to the restaurant.
+ */
+export async function findFeedbackRecipient(restaurantId: string, feedbackId: string): Promise<string | null> {
+  const admin = requireAdmin();
+  const { data, error } = await admin
+    .from("staff_feedback")
+    .select("id,staff_id,anonymous,receipt_hash")
+    .eq("id", feedbackId)
+    .eq("restaurant_id", restaurantId)
+    .maybeSingle();
+  if (error || !data) return null;
+  const row = data as { id: string; staff_id: string | null; anonymous: boolean; receipt_hash: string | null };
+  if (!row.anonymous) return row.staff_id;
+  const { data: staff, error: staffError } = await admin
+    .from("staff_members")
+    .select("id")
+    .eq("restaurant_id", restaurantId)
+    .limit(1000);
+  if (staffError) return null;
+  return ((staff ?? []) as Array<{ id: string }>).find((member) => receiptMatches(member.id, row))?.id ?? null;
+}

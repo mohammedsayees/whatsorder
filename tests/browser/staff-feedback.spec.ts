@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("staff can send feedback without their name and see the honesty note first", async ({ page }) => {
+test("staff can send feedback without their name and see the privacy note first", async ({ page }) => {
   let submitted: Record<string, string> | null = null;
   await page.route("**/__feedback", async (route) => {
     submitted = route.request().postDataJSON();
@@ -11,9 +11,9 @@ test("staff can send feedback without their name and see the honesty note first"
 
   await page.getByLabel("What is it about?").selectOption("complaint");
   await page.getByLabel("Your message").fill("Fryer oil is changed too late on weekends.");
-  await expect(page.getByText("What you write can still give you away", { exact: false })).toHaveCount(0);
+  await expect(page.getByText("Your name won't be saved", { exact: false })).toHaveCount(0);
   await page.getByLabel("Send without my name").check();
-  await expect(page.getByText("What you write can still give you away", { exact: false })).toBeVisible();
+  await expect(page.getByText("Your name won't be saved", { exact: false })).toBeVisible();
   await page.getByLabel("Only the owner can read this").check();
   await page.getByRole("button", { name: "Send", exact: true }).click();
 

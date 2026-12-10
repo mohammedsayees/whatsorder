@@ -68,6 +68,8 @@ export async function sendStaffPush(input: {
   restaurantId: string;
   staffId: string;
   payload: StaffPushPayload;
+  /** How long the push service keeps trying. Default 30 minutes (shift reminders). */
+  ttlSeconds?: number;
 }): Promise<number> {
   try {
     if (!configure()) return 0;
@@ -88,8 +90,8 @@ export async function sendStaffPush(input: {
         await webPush.sendNotification(
           { endpoint: row.endpoint, keys: { auth: row.auth, p256dh: row.p256dh } },
           JSON.stringify(input.payload),
-          // A reminder is useless once the shift has started.
-          { TTL: 30 * 60, urgency: "high", timeout: 10000 }
+          // A shift reminder is useless once the shift has started.
+          { TTL: input.ttlSeconds ?? 30 * 60, urgency: "high", timeout: 10000 }
         );
         accepted += 1;
         await input.admin

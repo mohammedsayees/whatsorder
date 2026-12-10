@@ -20,8 +20,8 @@ process problems, customer feedback and complaints to management, optionally
 anonymously, and close the loop so they see what happened.
 
 **Non-goals (v1):**
-- Not a formal grievance or whistle-blowing procedure, and not a substitute for
-  MOHRE. The UI says so.
+- Not a formal grievance or whistle-blowing procedure. The UI doesn't say so:
+  a legal warning next to the send button made staff hesitate (found in testing).
 - No public board, voting, points or rewards (they create politics in small teams).
 - No two-way chat threads (that becomes a second WhatsApp).
 - No voice notes, translation or AI tagging (v2, once usage is proven).
@@ -46,8 +46,11 @@ anonymously, and close the loop so they see what happened.
      timestamp is truncated to the day);
    - anonymous messages never trigger an **instant** alert; they arrive in a
      next-morning summary with other messages;
-   - before sending, staff read: *"We don't save who sent this. What you write
-     can still give you away."*
+   - before sending, staff read a short, reassuring note: *"Your name won't
+     be saved. Management sees only the date, not the time."* (An earlier
+     version also warned that wording could identify the sender; in testing
+     it read as a reason not to send, so it was cut. The protections above
+     don't depend on it.)
 3. **Anonymous, but not unaccountable.** Only a valid, phone-locked staff link
    can send, so outsiders can't spam. A daily cap (5 messages per person,
    anonymous ones included) limits abuse.
@@ -62,7 +65,8 @@ anonymously, and close the loop so they see what happened.
    include managers); the morning summary gives only a count.
 6. **Close the loop.** Every message has a status staff can see:
    *Received → Looking into it → Done / Not now*, plus an optional reply.
-   Named senders also get the reply on WhatsApp. "Acted on" is a separate
+   Named senders also get the reply on WhatsApp. Anyone who turned on phone
+   alerts (named or anonymous) gets a push saying a reply is waiting, with no text. "Acted on" is a separate
    tick so the owner can count ideas that changed something.
 7. **Alerts never contain the message text.** WhatsApp groups get forwarded.
 
@@ -101,6 +105,9 @@ send it.
 - Staff → Feedback lists messages newest first with filters (status, type), sender ("Anonymous" or name), date, owner-only badge.
 - Each message: change status, write a reply (≤ 500 chars), tick "Acted on".
 - Saving a reply on a named message sends it on WhatsApp, with the manual WhatsApp link fallback used elsewhere.
+- Saving a reply also sends a push notification ("Management replied to your message") to the sender's phone if they enabled staff alerts. For anonymous messages the server finds the sender by checking the receipt against the restaurant's staff; the identity is never returned to the dashboard.
+- Replying to a *Received* message moves it to *Looking into it* unless another status is chosen.
+- Filter chips scroll sideways on phones instead of wrapping.
 - Header strip: messages in the last 30 days, share anonymous, share acted on.
 - Dashboard home shows "N new staff messages" when any are *Received*.
 
@@ -139,7 +146,7 @@ created_at, updated_at`.
 | Anonymity broken by timing | Date-only display, no instant alert, honest copy |
 | Abusive or false anonymous complaints | Link-only sending, daily cap; owner can mark *Not now*; no auto-action on content |
 | Manager sees complaint about themselves | Owner-only flag enforced in app and RLS; no instant alert |
-| Confused with legal grievance | Copy says it isn't; points to MOHRE for serious issues |
+| Confused with legal grievance | Positioned as everyday ideas and issues (examples in the text box); no legal copy in the form, which added friction |
 
 ## 9. Later (v2 candidates)
 

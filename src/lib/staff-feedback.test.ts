@@ -5,6 +5,9 @@ import {
   feedbackAlert,
   feedbackDigestMessage,
   feedbackReplyMessage,
+  feedbackReplyPushPayload,
+  FEEDBACK_CATEGORIES,
+  FEEDBACK_PLACEHOLDERS,
   summarizeFeedback,
   utcDayStartIso,
   validateFeedback
@@ -95,5 +98,19 @@ describe("summarizeFeedback", () => {
 describe("utcDayStartIso", () => {
   it("cuts to the UTC day", () => {
     expect(utcDayStartIso(new Date("2026-12-09T23:59:00+04:00"))).toBe("2026-12-09T00:00:00.000Z");
+  });
+});
+
+describe("reply notification and placeholders", () => {
+  it("never puts the message or reply on the lock screen", () => {
+    expect(feedbackReplyPushPayload({ restaurantName: "Café", feedbackId: "f1" })).toEqual({
+      title: "💬 Reply from Café",
+      body: "Management replied to your message. Tap to read it on your staff page.",
+      tag: "feedback-reply-f1"
+    });
+  });
+
+  it("has an example for every type", () => {
+    for (const category of FEEDBACK_CATEGORIES) expect(FEEDBACK_PLACEHOLDERS[category].length).toBeGreaterThan(10);
   });
 });

@@ -23,7 +23,9 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Staff feedback" };
 
 const card = "mt-6 rounded-lg border border-stone-200 bg-white p-5 shadow-sm";
-const chip = "focus-ring rounded-full border px-3 py-1 text-xs font-black";
+const chip = "focus-ring flex-none whitespace-nowrap rounded-full border px-3 py-1 text-xs font-black";
+// One scrolling row on phones so messages start on the first screen; wraps on wider screens.
+const chipRow = "-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0";
 
 export default async function StaffFeedbackPage({
   searchParams
@@ -101,7 +103,7 @@ export default async function StaffFeedbackPage({
         </p>
       </section>
 
-      <nav aria-label="Filter messages" className="mt-6 flex flex-wrap gap-2">
+      <nav aria-label="Filter messages" className={`mt-6 ${chipRow}`}>
         {statusFilters.map((filter) => (
           <Link
             className={`${chip} ${filter.value === status ? "border-leaf bg-leaf text-white" : "border-stone-200 bg-white"}`}
@@ -112,7 +114,7 @@ export default async function StaffFeedbackPage({
           </Link>
         ))}
       </nav>
-      <nav aria-label="Filter by type" className="mt-2 flex flex-wrap gap-2">
+      <nav aria-label="Filter by type" className={`mt-2 ${chipRow}`}>
         <Link
           className={`${chip} ${!category ? "border-stone-900 bg-stone-900 text-white" : "border-stone-200 bg-white"}`}
           href={href({ category: null })}
