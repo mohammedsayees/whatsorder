@@ -7,6 +7,8 @@ import { discountLimitPercentForRole } from "@/lib/order-discount";
 import { OrderList } from "@/components/admin/OrderList";
 import { PaginationNav } from "@/components/admin/PaginationNav";
 import { CurrentShiftBanner } from "@/components/admin/CurrentShiftBanner";
+import { DashboardAppCards } from "@/components/admin/DashboardAppCards";
+import { dashboardPushPublicKey } from "@/lib/dashboard-push";
 import { OrderFilterPanel } from "@/components/admin/OrderFilterPanel";
 import {
   getCustomersByPhones,
@@ -192,6 +194,8 @@ export default async function AdminOrdersPage({
         <NotificationDeliveryStatus restaurantId={restaurant.id} />
       </Suspense>
       <CurrentShiftBanner currentShift={currentShift} restaurant={restaurant} />
+      {/* Install the dashboard as an app; new-order alerts on this device. */}
+      <DashboardAppCards pushPublicKey={dashboardPushPublicKey()} restaurantId={restaurant.id} />
 
       {query.onboarding === "test-order" && visibleHighlightedOrderId ? (
         <section className="mt-3 rounded-xl border border-violet-200 bg-violet-50 px-4 py-4 text-violet-950">

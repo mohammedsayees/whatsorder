@@ -1,25 +1,31 @@
 {
+  "id": "/admin",
   "name": "WhatsOrder Dashboard",
   "short_name": "WhatsOrder",
-  "description": "Restaurant dashboard for managing WhatsOrder menus, orders and customers.",
-  "start_url": "/login",
+  "description": "Restaurant dashboard for managing WhatsOrder orders, menus and customers.",
+  "start_url": "/admin",
   "scope": "/",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#1f8a5b",
-  "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "/icons/icon-192.png",
+      "src": "/icons/dashboard-icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-512.png",
+      "src": "/icons/dashboard-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/icons/dashboard-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

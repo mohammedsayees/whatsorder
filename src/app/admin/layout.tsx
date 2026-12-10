@@ -11,6 +11,9 @@ import { resolveFinanceAccess } from "@/lib/finance";
 import { requireRestaurantAdmin } from "@/lib/super-admin-auth";
 import { OwnerEmailBanner } from "@/components/admin/OwnerEmailBanner";
 import { daysUntil, ownerEmailVerificationState } from "@/lib/owner-email-verification";
+import { dashboardAppMetadata } from "@/lib/dashboard-app-metadata";
+
+export const metadata = dashboardAppMetadata;
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const session = await requireRestaurantAdmin({ allowJobsOnly: true });
