@@ -14,6 +14,7 @@ import { BillingBanner } from "@/components/admin/BillingBanner";
 import { ItemOptionsSheet } from "@/components/customer/ItemOptionsSheet";
 import { CartSheet } from "@/components/customer/CartSheet";
 import { CartProvider } from "@/components/customer/CartProvider";
+import { FeedbackForm } from "@/components/staff/FeedbackForm";
 import type { MenuCategory, MenuItem, MenuOptionCatalog, MenuWithCategories } from "@/lib/types";
 const billingMenu: MenuWithCategories = {
  categories: [{ id: "43000000-0000-4000-8000-000000000002", restaurant_id: "restaurant-a", name: "Drinks", is_active: true, display_order: 0, created_at: "" }],
@@ -87,6 +88,7 @@ function Fixture() {
   const stale = mode === "status-rider-stale";
   return <SavedOrderConfirmation restaurant={demoRestaurant} webPushPublicKey={null} order={{ id: "43000000-0000-4000-8000-0000000000cc", status: "Out for Delivery", items:[{item_id:"tea",name:"Tea",price:5,quantity:2}], total:10, whatsapp_message:"Rider order", created_at: new Date(Date.now() - 25 * 60_000).toISOString(), fulfilment_type:"delivery", status_events: [], customer_arrived_at: null, customer_arrival_note: null, rider: { name: "Ravi", phone: "971501234567", location: stale ? null : { distanceKm: 1.24, updatedAt: new Date(Date.now() - 30_000).toISOString(), mapsUrl: "https://www.google.com/maps?q=25.4,55.5" } } }} />;
  }
+ if (mode === "staff-feedback") return <main style={{ maxWidth: 420, padding: 20 }}><FeedbackForm token="staffTokenAAAAAAAAAAAAAAAAAAAAAAAA" /></main>;
  if (mode === "promo") return <PromoFixture />;
  if (mode === "item-sheet") return <ItemSheetFixture />;
  if (mode === "cart-sheet") return <CartSheetFixture />;

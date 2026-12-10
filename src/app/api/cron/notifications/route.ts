@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { processOrderNotifications } from "@/lib/notification-jobs";
 import { processCustomerCreditReminders } from "@/lib/customer-credit-reminders";
+import { processStaffFeedbackDigest } from "@/lib/staff-feedback-digest";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -11,11 +12,13 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
-    const [orders, customerCredit] = await Promise.all([
+    const [orders, customerCredit, staffFeedback] = await Promise.all([
       processOrderNotifications(),
-      processCustomerCreditReminders()
+      processCustomerCreditReminders(),
+      // Its own failure must not fail the order and credit jobs.
+      processStaffFeedbackDigest().catch(() => ({ error: "Staff feedback digest failed" }))
     ]);
-    return NextResponse.json({ orders, customerCredit });
+    return NextResponse.json({ orders, customerCredit, staffFeedback });
   } catch {
     return NextResponse.json({ error: "Notification worker failed" }, { status: 500 });
   }

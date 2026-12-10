@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Banknote, CalendarDays, ChevronRight, Clock, Plane, Wallet } from "lucide-react";
+import { Banknote, CalendarDays, ChevronRight, Clock, MessageSquareText, Plane, Wallet } from "lucide-react";
 import { AddStaffForm } from "@/components/admin/StaffForms";
 import { formatRestaurantDate } from "@/lib/date-time";
 import {
@@ -55,7 +55,7 @@ export default async function AdminStaffPage({
       <p className="text-sm font-bold uppercase tracking-wide text-leaf">Team</p>
       <h1 className="text-3xl font-black">Staff</h1>
       <p className="mt-2 max-w-3xl text-stone-600">
-        Keep each person&apos;s joining date, documents, duty roster, attendance, leave, payroll, salary advances and private staff link in
+        Keep each person&apos;s joining date, documents, duty roster, attendance, leave, payroll, salary advances, staff feedback and private staff link in
         one place.
       </p>
       <Link
@@ -75,6 +75,12 @@ export default async function AdminStaffPage({
         href="/admin/staff/leave"
       >
         <Plane size={16} /> Leave
+      </Link>
+      <Link
+        className="focus-ring ml-2 mt-4 inline-flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-4 py-2 text-sm font-black"
+        href="/admin/staff/feedback"
+      >
+        <MessageSquareText size={16} /> Feedback
       </Link>
       {canViewStaffSalaries(session.role) ? (
         <Link

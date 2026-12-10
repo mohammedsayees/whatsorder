@@ -44,3 +44,7 @@ export async function issueTaxInvoiceForReceiptAction(_orderId: string) {
 export async function listOrderTaxDocumentsAction(_orderId: string) {
   return { ok: true as const, documents: [] };
 }
+export async function sendFeedbackAction(_previous: unknown, data: FormData) {
+ const result = await fetch("/__feedback", { method: "POST", body: JSON.stringify(Object.fromEntries(data)) });
+ return result.json();
+}
