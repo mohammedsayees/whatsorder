@@ -75,9 +75,14 @@ export async function updateFeedbackAction(_previous: FeedbackFormState, formDat
     after(async () => {
       try {
         const staffId = await findFeedbackRecipient(restaurantId, feedbackId);
-        if (staffId) await sendStaffPush({ admin, restaurantId, staffId, payload, ttlSeconds: 24 * 60 * 60 });
-      } catch {
+        const delivered = staffId
+          ? await sendStaffPush({ admin, restaurantId, staffId, payload, ttlSeconds: 24 * 60 * 60 })
+          : 0;
+        // No staff id or message text in the log: only whether it reached a phone.
+        console.info(`[staff-feedback] reply push ${feedbackId}: ${staffId ? `${delivered} device(s)` : "no sender found"}`);
+      } catch (error) {
         // Best effort: the reply is on their staff page either way.
+        console.warn(`[staff-feedback] reply push ${feedbackId} failed`, error instanceof Error ? error.message : error);
       }
     });
   }

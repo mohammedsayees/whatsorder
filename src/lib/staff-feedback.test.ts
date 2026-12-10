@@ -8,6 +8,8 @@ import {
   feedbackReplyPushPayload,
   FEEDBACK_CATEGORIES,
   FEEDBACK_PLACEHOLDERS,
+  FEEDBACK_REPLY_HINTS,
+  formatFeedbackShare,
   summarizeFeedback,
   utcDayStartIso,
   validateFeedback
@@ -87,11 +89,11 @@ describe("summarizeFeedback", () => {
         ],
         now
       )
-    ).toEqual({ total: 4, anonymousShare: 50, actedOnShare: 25, waiting: 2 });
+    ).toEqual({ total: 4, anonymousCount: 2, actedOnCount: 1, waiting: 2 });
   });
 
   it("has no shares without recent messages", () => {
-    expect(summarizeFeedback([], now)).toEqual({ total: 0, anonymousShare: null, actedOnShare: null, waiting: 0 });
+    expect(summarizeFeedback([], now)).toEqual({ total: 0, anonymousCount: 0, actedOnCount: 0, waiting: 0 });
   });
 });
 
@@ -112,5 +114,24 @@ describe("reply notification and placeholders", () => {
 
   it("has an example for every type", () => {
     for (const category of FEEDBACK_CATEGORIES) expect(FEEDBACK_PLACEHOLDERS[category].length).toBeGreaterThan(10);
+  });
+});
+
+describe("formatFeedbackShare", () => {
+  it("shows counts until there are enough messages for a percentage", () => {
+    expect(formatFeedbackShare(0, 0)).toBe("–");
+    expect(formatFeedbackShare(1, 1)).toBe("1 of 1");
+    expect(formatFeedbackShare(0, 4)).toBe("0 of 4");
+    expect(formatFeedbackShare(2, 5)).toBe("40%");
+    expect(formatFeedbackShare(1, 3 * 3)).toBe("11%");
+  });
+});
+
+describe("reply hints", () => {
+  it("asks for a reason when closing a message, and nothing otherwise", () => {
+    expect(FEEDBACK_REPLY_HINTS.not_now).toMatch(/why/);
+    expect(FEEDBACK_REPLY_HINTS.done).toMatch(/changed/);
+    expect(FEEDBACK_REPLY_HINTS.new).toBeUndefined();
+    expect(FEEDBACK_REPLY_HINTS.looking).toBeUndefined();
   });
 });
