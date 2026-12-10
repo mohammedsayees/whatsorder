@@ -294,6 +294,61 @@ function summaryDay(
   }).format(parsed);
 }
 
+function weekdayName(
+  isoDate: string,
+  restaurant?: Partial<RestaurantLocalization> | null
+) {
+  const parsed = new Date(`${isoDate}T12:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) {
+    return null;
+  }
+  return new Intl.DateTimeFormat(getRestaurantLocalization(restaurant).locale, {
+    weekday: "long",
+    timeZone: "UTC"
+  }).format(parsed);
+}
+
+/**
+ * Plain-language money line for business-day payloads, e.g.
+ * "Sales: AED 843.50 — 12% less than a usual Friday (AED 958.00)."
+ * Compares against the average of recent same weekdays the restaurant was
+ * open (needs at least two), else last week's same day, else nothing.
+ */
+function salesLine(
+  numbers: DailyNumbers,
+  restaurant?: Partial<RestaurantLocalization> | null
+) {
+  const sales = formatCurrency(numbers.gross_revenue, restaurant);
+  const weekday = weekdayName(numbers.summary_date, restaurant) ?? "day";
+  const average = Number(numbers.dow_avg_sales) || 0;
+  const tradingDays = Number(numbers.dow_trading_days) || 0;
+  const lastWeek = Number(numbers.last_week_sales) || 0;
+
+  let baseline = 0;
+  let label = "";
+  if (average > 0 && tradingDays >= MIN_BASELINE_TRADING_DAYS) {
+    baseline = average;
+    label = `a usual ${weekday}`;
+  } else if (lastWeek > 0) {
+    baseline = lastWeek;
+    label = `last ${weekday}`;
+  }
+  if (baseline <= 0) {
+    return `Sales: ${sales}.`;
+  }
+
+  const percentage = Math.round(
+    ((Number(numbers.gross_revenue) - baseline) / baseline) * 100
+  );
+  const usual = formatCurrency(baseline, restaurant);
+  if (Math.abs(percentage) < 3) {
+    return `Sales: ${sales} — about the same as ${label} (${usual}).`;
+  }
+  return `Sales: ${sales} — ${Math.abs(percentage)}% ${
+    percentage > 0 ? "more" : "less"
+  } than ${label} (${usual}).`;
+}
+
 function comparisonLine(numbers: DailyNumbers) {
   const baseline =
     numbers.last_week_count > 0
@@ -456,19 +511,30 @@ function buildDailyCoachMessage(
     return lines.join("\n");
   }
 
-  const lines = [
-    heading,
-    name,
-    `Performance: ${formatCurrency(numbers.gross_revenue, restaurant)} sales • ${numbers.order_count} completed order${
-      numbers.order_count === 1 ? "" : "s"
-    } • ${formatCurrency(
-      numbers.avg_order_value,
-      restaurant
-    )} average order.`
-  ];
-  const comparison = comparisonLine(numbers);
-  if (comparison) {
-    lines.push(comparison);
+  const lines = [heading, name];
+  if (numbers.day_basis === "business_day") {
+    // Money first, compared with a normal day of the same weekday.
+    lines.push(
+      salesLine(numbers, restaurant),
+      `Orders: ${numbers.order_count} completed • Average order: ${formatCurrency(
+        numbers.avg_order_value,
+        restaurant
+      )}.`,
+      "Covers the full business day, including sales after midnight."
+    );
+  } else {
+    lines.push(
+      `Performance: ${formatCurrency(numbers.gross_revenue, restaurant)} sales • ${numbers.order_count} completed order${
+        numbers.order_count === 1 ? "" : "s"
+      } • ${formatCurrency(
+        numbers.avg_order_value,
+        restaurant
+      )} average order.`
+    );
+    const comparison = comparisonLine(numbers);
+    if (comparison) {
+      lines.push(comparison);
+    }
   }
 
   if (numbers.order_count === 0) {

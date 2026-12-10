@@ -8,6 +8,13 @@ import type {
   DailyOwnerReportRpcResult
 } from "./types";
 
+// numeric columns can arrive as strings; keep absent values absent.
+function optionalNumber(value: unknown): number | undefined {
+  if (value === null || value === undefined) return undefined;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : undefined;
+}
+
 /**
  * Returns yesterday's deterministic numbers for one restaurant by delegating to
  * the public.daily_summary_numbers SQL function. ALL figures are computed in
@@ -105,6 +112,10 @@ export async function computeDailyNumbers(
     // Optional until the trading-day migration is applied; undefined is
     // handled by the coach and message builder.
     dow_trading_days: coach.same_weekday_trading_days,
+    day_basis: coach.day_basis,
+    prev_sales: optionalNumber(coach.previous_day_sales),
+    last_week_sales: optionalNumber(coach.last_week_sales),
+    dow_avg_sales: optionalNumber(coach.same_weekday_average_sales),
     cancelled_count: coach.cancelled_count,
     unfinished_order_count: coach.unfinished_order_count ?? 0,
     contact_capture_rate: contactCaptureRate,

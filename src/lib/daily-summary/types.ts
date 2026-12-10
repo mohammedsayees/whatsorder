@@ -18,6 +18,15 @@ export type DailyNumbers = {
   // when the payload predates the trading-day migration.
   dow_avg_count: number;
   dow_trading_days?: number;
+  // Sales (money) for the same comparisons. Absent on payloads that predate
+  // the business-day migration; the message then compares order counts.
+  prev_sales?: number;
+  last_week_sales?: number;
+  dow_avg_sales?: number;
+  // "business_day": the day runs shift-open to day-close (orders without a
+  // shift: 04:00 to 04:00), so after-midnight sales belong to the night
+  // before. Absent = legacy midnight-to-midnight payload.
+  day_basis?: "business_day";
   cancelled_count: number;
   // Orders created on the summary day that are neither Completed nor
   // Cancelled. They are excluded from every sales figure. Absent = 0.
@@ -150,6 +159,10 @@ export type DailyCoachRpcResult = {
   last_week_count: number;
   same_weekday_average: number;
   same_weekday_trading_days?: number;
+  day_basis?: "business_day";
+  previous_day_sales?: number;
+  last_week_sales?: number;
+  same_weekday_average_sales?: number;
   cancelled_count: number;
   unfinished_order_count?: number;
   contact_count: number;
