@@ -16,6 +16,7 @@ import {
   isoToLocal,
   parseLocationError,
   parseReportedPosition,
+  punchAlertMessage,
   type ClockBlockReason
 } from "@/lib/staff-attendance";
 import { getAttendanceSessions, getCafeLocation, getLateRules, getOpenSession } from "@/lib/staff-attendance-data";
@@ -110,6 +111,7 @@ export async function clockAction(_previous: ClockState, formData: FormData): Pr
   };
 
   let lateWarning: string | null = null;
+  let lateAlerted = false;
   if (intent === "in") {
     const workDate = isoToLocal(now, utcOffset).date;
     const { error } = await admin.from("staff_attendance_sessions").insert({
@@ -125,7 +127,7 @@ export async function clockAction(_previous: ClockState, formData: FormData): Pr
         error: error.code === "23505" ? "You're already clocked in." : "Couldn't clock you in. Please try again."
       };
     }
-    lateWarning = await checkLateClockIn({
+    ({ warning: lateWarning, alerted: lateAlerted } = await checkLateClockIn({
       restaurantId: staff.restaurantId,
       staffId: staff.staffId,
       staffName: staff.fullName,
@@ -133,7 +135,7 @@ export async function clockAction(_previous: ClockState, formData: FormData): Pr
       nowIso: now,
       utcOffset,
       restaurant
-    });
+    }));
   } else {
     const open = await getOpenSession(staff.restaurantId, staff.staffId);
     if (!open) return { error: "You're not clocked in." };
@@ -160,6 +162,27 @@ export async function clockAction(_previous: ClockState, formData: FormData): Pr
 
   revalidatePath(`/staff/${token}`);
   const time = formatRestaurantTime(now, restaurant);
+  if (!lateAlerted) {
+    const restaurantId = staff.restaurantId;
+    const message = punchAlertMessage({
+      staffName: staff.fullName,
+      restaurantName: restaurant?.name ?? "Staff",
+      intent,
+      time,
+      status: location.status,
+      distanceM: location.distanceM
+    });
+    // Optional group post (owner's setting), after the response; never fails the punch.
+    after(async () => {
+      try {
+        const rules = await getLateRules(restaurantId);
+        if (!rules.punchAlertsEnabled || !rules.alertGroupJid) return;
+        await sendStaffAlert({ restaurantId, rules: { alertPhones: [], alertGroupJid: rules.alertGroupJid }, message });
+      } catch {
+        // Best effort.
+      }
+    });
+  }
   const success = intent === "in" ? `Clocked in at ${time}.` : `Clocked out at ${time}.`;
   if (isFlaggedLocation(location.status)) {
     return {
@@ -303,25 +326,27 @@ async function checkLateClockIn(input: {
   nowIso: string;
   utcOffset: string;
   restaurant: (Partial<RestaurantLocalization> & { name?: string }) | null;
-}): Promise<string | null> {
+}): Promise<{ warning: string | null; alerted: boolean }> {
+  const none = { warning: null, alerted: false };
   try {
     const [entries, sessions, rules] = await Promise.all([
       getRosterEntries(input.restaurantId, input.workDate, input.workDate),
       getAttendanceSessions(input.restaurantId, input.workDate, input.workDate, input.staffId),
       getLateRules(input.restaurantId)
     ]);
-    if (sessions.some((session) => session.clock_in_at < input.nowIso)) return null;
+    if (sessions.some((session) => session.clock_in_at < input.nowIso)) return none;
     const shiftStart = firstShiftStartIso(
       input.workDate,
       entries.filter((entry) => entry.staff_id === input.staffId),
       input.utcOffset
     );
-    if (!shiftStart) return null;
+    if (!shiftStart) return none;
     const lateMinutes = lateMinutesAt(shiftStart, input.nowIso);
-    if (lateMinutes <= ATTENDANCE_GRACE_MINUTES) return null;
+    if (lateMinutes <= ATTENDANCE_GRACE_MINUTES) return none;
     const shiftStartLabel = formatRestaurantTime(shiftStart, input.restaurant);
 
-    if (lateMinutes > rules.alertMinutes && hasAlertTargets(rules)) {
+    const alerted = lateMinutes > rules.alertMinutes && hasAlertTargets(rules);
+    if (alerted) {
       const message = lateAlertMessage({
         staffName: input.staffName,
         restaurantName: input.restaurant?.name ?? "Staff",
@@ -339,8 +364,8 @@ async function checkLateClockIn(input: {
         });
       });
     }
-    return lateWarningText({ lateMinutes, shiftStart: shiftStartLabel, rules });
+    return { warning: lateWarningText({ lateMinutes, shiftStart: shiftStartLabel, rules }), alerted };
   } catch {
-    return null;
+    return none;
   }
 }

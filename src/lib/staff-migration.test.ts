@@ -235,3 +235,12 @@ describe("staff clock location rule migration", () => {
     expect(sql).toContain("revoke all on table public.staff_clock_requests from public, anon, authenticated");
   });
 });
+
+describe("staff punch alerts migration", () => {
+  const sql = readFileSync(join(process.cwd(), "supabase/migrations/20270104090000_staff_punch_alerts.sql"), "utf8").toLowerCase();
+
+  it("adds an off-by-default setting without policy or grant changes", () => {
+    expect(sql).toContain("add column if not exists clock_punch_alerts_enabled boolean not null default false");
+    expect(sql).not.toMatch(/create policy|^\s*grant /m);
+  });
+});

@@ -180,6 +180,24 @@ export function clockRequestAlert(input: {
   return lines.join("\n");
 }
 
+/** Optional group post for every staff clock-in/out (owner's on/off setting). */
+export function punchAlertMessage(input: {
+  staffName: string;
+  restaurantName: string;
+  intent: "in" | "out";
+  time: string;
+  status: LocationStatus;
+  distanceM: number | null;
+}): string {
+  const where =
+    input.status === "not_configured"
+      ? ""
+      : input.status === "outside" || input.status === "low_accuracy"
+        ? ` · ${LOCATION_STATUS_LABELS[input.status].toLowerCase()}${input.distanceM !== null ? ` (${distanceText(input.distanceM)} away)` : ""}`
+        : ` · ${LOCATION_STATUS_LABELS[input.status].toLowerCase()}`;
+  return `${input.intent === "in" ? "✅" : "👋"} ${input.restaurantName}: ${input.staffName} clocked ${input.intent} at ${input.time}${where}`;
+}
+
 // ---------------------------------------------------------------------------
 // Local time conversion (fixed-offset zones)
 // ---------------------------------------------------------------------------

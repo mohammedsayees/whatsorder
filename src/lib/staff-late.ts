@@ -20,6 +20,8 @@ export type LateRules = {
   /** Alert when someone's shift started `noShowMinutes` ago and they haven't clocked in. */
   noShowEnabled: boolean;
   noShowMinutes: number;
+  /** Post every staff clock-in and clock-out to the alert group (group only). */
+  punchAlertsEnabled: boolean;
   /** Tell the manager when someone is more than this many minutes late. */
   alertMinutes: number;
   deductionEnabled: boolean;
@@ -39,6 +41,7 @@ export const DEFAULT_LATE_RULES: LateRules = {
   alertGroupName: null,
   noShowEnabled: true,
   noShowMinutes: 15,
+  punchAlertsEnabled: false,
   alertMinutes: 5,
   deductionEnabled: false,
   deductionAfterMinutes: 15,
@@ -184,6 +187,7 @@ export function parseLateRules(
     groupName: string;
     noShowEnabled: boolean;
     noShowMinutes: string;
+    punchAlertsEnabled?: boolean;
     alertMinutes: string;
     deductionEnabled: boolean;
     deductionAfterMinutes: string;
@@ -227,6 +231,7 @@ export function parseLateRules(
       alertGroupName: groupJid ? raw.groupName.trim().slice(0, 100) || "WhatsApp group" : null,
       noShowEnabled: raw.noShowEnabled,
       noShowMinutes,
+      punchAlertsEnabled: Boolean(raw.punchAlertsEnabled && groupJid),
       alertMinutes,
       deductionEnabled: raw.deductionEnabled,
       deductionAfterMinutes,
