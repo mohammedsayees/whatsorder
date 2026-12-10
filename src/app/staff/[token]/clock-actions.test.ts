@@ -6,6 +6,7 @@ import { getAttendanceSessions, getCafeLocation, getLateRules, getOpenSession } 
 import { getRosterEntries } from "@/lib/staff-roster-data";
 import { sendRiderWhatsApp } from "@/lib/rider-whatsapp";
 import { DEFAULT_LATE_RULES } from "@/lib/staff-late";
+import { sendRestaurantWhatsAppText } from "@/lib/whatsapp-integration";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -26,6 +27,7 @@ vi.mock("@/lib/staff-attendance-data", () => ({
 }));
 vi.mock("@/lib/staff-roster-data", () => ({ getRosterEntries: vi.fn() }));
 vi.mock("@/lib/rider-whatsapp", () => ({ sendRiderWhatsApp: vi.fn() }));
+vi.mock("@/lib/whatsapp-integration", () => ({ sendRestaurantWhatsAppText: vi.fn() }));
 const afterTasks: Array<() => Promise<void>> = [];
 vi.mock("next/server", () => ({ after: (task: () => Promise<void>) => afterTasks.push(task) }));
 
@@ -129,7 +131,8 @@ describe("late clock-in", () => {
     vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
 
     expect((await clockAction({}, form({ intent: "in", ...atCafe }))).warning).toBeDefined();
-    expect(afterTasks).toHaveLength(0);
+    await Promise.all(afterTasks.map((task) => task()));
+    expect(sendRiderWhatsApp).not.toHaveBeenCalled();
 
     vi.mocked(getAttendanceSessions).mockResolvedValue([
       { clock_in_at: "2026-12-07T12:58:00.000Z" },
@@ -331,5 +334,45 @@ describe("requestClockAction", () => {
     });
     vi.mocked(getOpenSession).mockResolvedValue(null);
     expect((await requestClockAction({}, form({ intent: "out" }))).error).toContain("not clocked in");
+  });
+});
+
+describe("clock-in/out group posts", () => {
+  const group = "120363000000000000@g.us";
+
+  it("posts every punch to the group only, when the owner turned it on", async () => {
+    const { admin } = fakeAdmin({
+      "restaurants.select": { data: { name: "Chai Xpress", time_zone: "Asia/Dubai" } },
+      "staff_attendance_sessions.update": { data: [{ id: "s1" }] }
+    });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(sendRestaurantWhatsAppText).mockResolvedValue(true as never);
+    vi.mocked(getLateRules).mockResolvedValue({
+      ...DEFAULT_LATE_RULES,
+      alertPhones: ["971500000001"],
+      alertGroupJid: group,
+      punchAlertsEnabled: true
+    });
+
+    await clockAction({}, form({ intent: "in", ...atCafe }));
+    vi.mocked(getOpenSession).mockResolvedValue({ id: "s1", clock_in_at: "2020-01-01T00:00:00.000Z" } as never);
+    await clockAction({}, form({ intent: "out", ...staffRoom }));
+    await Promise.all(afterTasks.map((task) => task()));
+
+    const posts = vi.mocked(sendRestaurantWhatsAppText).mock.calls;
+    expect(posts).toHaveLength(2);
+    expect(posts[0][1]).toBe(group);
+    expect(posts[0][2]).toMatch(/^✅ Chai Xpress: Ali Khan clocked in at .* · at the cafe$/);
+    expect(posts[1][2]).toMatch(/^👋 Chai Xpress: Ali Khan clocked out at .* · outside the cafe \(about \d+ m away\)$/);
+    expect(sendRiderWhatsApp).not.toHaveBeenCalled();
+  });
+
+  it("posts nothing when it's off", async () => {
+    const { admin } = fakeAdmin();
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(getLateRules).mockResolvedValue({ ...DEFAULT_LATE_RULES, alertGroupJid: group, punchAlertsEnabled: false });
+    await clockAction({}, form({ intent: "in", ...atCafe }));
+    await Promise.all(afterTasks.map((task) => task()));
+    expect(sendRestaurantWhatsAppText).not.toHaveBeenCalled();
   });
 });

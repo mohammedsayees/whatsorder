@@ -97,11 +97,12 @@ export async function requestAdvanceAction(_previous: StaffAdvanceState, formDat
   const phoneCountryCode = loaded?.phone_country_code;
   after(async () => {
     try {
+      // Salary matters: the owner's alert numbers only, never the staff group.
       const rules = await getLateRules(restaurantId);
-      if (!hasAlertTargets(rules)) return;
+      if (!hasAlertTargets({ alertPhones: rules.alertPhones, alertGroupJid: null })) return;
       await sendStaffAlert({
         restaurantId,
-        rules,
+        rules: { alertPhones: rules.alertPhones, alertGroupJid: null },
         phoneCountryCode,
         message: advanceRequestAlert({ staffName, restaurantName, appUrl: publicAppUrl() })
       });

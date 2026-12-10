@@ -301,7 +301,8 @@ export function LateRulesForm({ rules }: { rules: LateRules }) {
           ))}
         </div>
         <p className="text-xs text-stone-500">
-          Leave the group and numbers empty to turn alerts off. Numbers only get WhatsApp messages if they messaged the
+          Salary advance requests go to these numbers only, never the group. Leave the group and numbers empty to turn
+          alerts off. Numbers only get WhatsApp messages if they messaged the
           restaurant&apos;s WhatsApp in the last 24 hours (unless your WhatsApp connection allows messages any time).
         </p>
       </fieldset>
@@ -322,6 +323,14 @@ export function LateRulesForm({ rules }: { rules: LateRules }) {
         </label>
         <p className="text-xs text-stone-500">
           Checked every 5 minutes for rostered staff who aren&apos;t on approved leave. One alert per person per day.
+        </p>
+        <label className="flex items-center gap-2 text-sm font-semibold">
+          <input defaultChecked={rules.punchAlertsEnabled} name="punch_alerts_enabled" type="checkbox" />
+          Post every clock-in and clock-out to the WhatsApp group
+        </label>
+        <p className="text-xs text-stone-500">
+          Group only (not the numbers above), e.g. “✅ Ali clocked in at 10:58 · at the cafe”. Needs a group chosen above.
+          A late clock-in posts the late alert instead.
         </p>
       </fieldset>
 

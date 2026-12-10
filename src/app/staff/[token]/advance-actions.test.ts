@@ -76,7 +76,11 @@ describe("requestAdvanceAction", () => {
   it("saves a waiting request for this person and alerts managers without the amount", async () => {
     const { admin, calls } = fakeAdmin({ "restaurants.select": { data: { name: "Café", phone_country_code: "971" } } });
     vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
-    vi.mocked(getLateRules).mockResolvedValue({ ...DEFAULT_LATE_RULES, alertPhones: ["971501234567"] });
+    vi.mocked(getLateRules).mockResolvedValue({
+      ...DEFAULT_LATE_RULES,
+      alertPhones: ["971501234567"],
+      alertGroupJid: "120363000000000000@g.us"
+    });
 
     const result = await requestAdvanceAction({}, form({ amount: "500", reason: "Rent" }));
     expect(result.success).toContain("Request sent");
@@ -91,6 +95,7 @@ describe("requestAdvanceAction", () => {
 
     await Promise.all(afterTasks.map((task) => task()));
     const alert = vi.mocked(sendStaffAlert).mock.calls[0][0];
+    expect(alert.rules).toEqual({ alertPhones: ["971501234567"], alertGroupJid: null });
     expect(alert.message).toContain("Ali Khan asked for a salary advance");
     expect(alert.message).not.toContain("500");
     expect(alert.message).toMatch(/ https:\/\/app\.example\/admin\/staff\/advances$/);

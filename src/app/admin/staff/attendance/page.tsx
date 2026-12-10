@@ -435,7 +435,10 @@ export default async function StaffAttendancePage({
             : "Payroll deduction for late arrivals is off."}{" "}
           {lateRules.noShowEnabled
             ? `Managers are alerted when someone hasn't clocked in ${lateRules.noShowMinutes} minutes after their shift starts.`
-            : "No-show alerts are off."}
+            : "No-show alerts are off."}{" "}
+          {lateRules.punchAlertsEnabled && lateRules.alertGroupJid
+            ? `Every clock-in and clock-out is posted to ${lateRules.alertGroupName ?? "the WhatsApp group"}.`
+            : ""}
         </p>
         {canViewStaffSalaries(session.role) ? (
           <div className="mt-4">
