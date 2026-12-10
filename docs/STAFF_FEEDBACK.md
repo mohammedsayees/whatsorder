@@ -46,8 +46,11 @@ anonymously, and close the loop so they see what happened.
      timestamp is truncated to the day);
    - anonymous messages never trigger an **instant** alert; they arrive in a
      next-morning summary with other messages;
-   - before sending, staff read: *"We don't save who sent this. What you write
-     can still give you away."*
+   - before sending, staff read a short, reassuring note: *"Your name won't
+     be saved. Management sees only the date, not the time."* (An earlier
+     version also warned that wording could identify the sender; in testing
+     it read as a reason not to send, so it was cut. The protections above
+     don't depend on it.)
 3. **Anonymous, but not unaccountable.** Only a valid, phone-locked staff link
    can send, so outsiders can't spam. A daily cap (5 messages per person,
    anonymous ones included) limits abuse.

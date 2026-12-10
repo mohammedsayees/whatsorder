@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, Lock } from "lucide-react";
 import { sendFeedbackAction, type StaffFeedbackState } from "@/app/staff/[token]/feedback-actions";
 import { FEEDBACK_CATEGORIES, FEEDBACK_CATEGORY_LABELS, FEEDBACK_MESSAGE_MAX } from "@/lib/staff-feedback";
 
@@ -89,9 +89,9 @@ export function FeedbackForm({ token }: { token: string }) {
         Send without my name
       </label>
       {anonymous ? (
-        <p className="-mt-1 rounded-lg bg-amber-50 p-2 text-xs font-semibold text-amber-900">
-          We don&apos;t save who sent this, and management sees only the date, not the time. What you write can still give
-          you away, so leave out details only you would know.
+        <p className="-mt-1 flex items-start gap-2 rounded-lg bg-mint p-2 text-xs font-semibold text-leaf">
+          <Lock aria-hidden className="mt-0.5 shrink-0" size={14} />
+          Your name won&apos;t be saved. Management sees only the date, not the time.
         </p>
       ) : null}
       <label className="flex items-start gap-2 text-sm font-bold">
