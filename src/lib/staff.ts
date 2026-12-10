@@ -348,6 +348,8 @@ export function buildStaffLinkMessage(input: {
     `Hi ${firstName}, this is your personal staff page for ${input.restaurantName}:`,
     input.url,
     "",
-    "Open it on your own phone. It locks to the first phone that opens it, so please don't share it."
+    "Open it on your own phone. It locks to the first phone that opens it, so please don't share it.",
+    "",
+    "Then use *Get the staff app* at the top of the page to add it to your home screen, so it opens like an app."
   ].join("\n");
 }

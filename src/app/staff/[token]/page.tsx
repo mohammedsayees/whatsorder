@@ -10,6 +10,7 @@ import { ActivateStaffLink } from "@/components/staff/ActivateStaffLink";
 import { ClockCard } from "@/components/staff/ClockCard";
 import { FeedbackForm } from "@/components/staff/FeedbackForm";
 import { LeaveRequestForm } from "@/components/staff/LeaveRequestForm";
+import { InstallStaffAppCard } from "@/components/staff/InstallStaffAppCard";
 import { ShiftAlertsCard } from "@/components/staff/ShiftAlertsCard";
 import { staffPushPublicKey } from "@/lib/staff-push";
 import {
@@ -208,6 +209,8 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
           Your shift starts soon, at {nextShiftTime}. Clock in when you arrive.
         </p>
       ) : null}
+
+      <InstallStaffAppCard />
 
       <ClockCard
         clockedInSince={openSession ? formatRestaurantTime(openSession.clock_in_at, restaurant) : null}
@@ -492,7 +495,7 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
         )}
       </section>
 
-      <p className="mt-6 text-center text-xs text-stone-400">Keep this link private. Save it to your home screen for quick access.</p>
+      <p className="mt-6 text-center text-xs text-stone-400">Keep this link private. Only you can open it, on this phone.</p>
     </main>
   );
 }
