@@ -212,5 +212,6 @@ describe("buildStaffLinkMessage", () => {
     expect(message).toContain("Hi Ali,");
     expect(message).toContain("https://example.com/staff/abc");
     expect(message).toContain("don't share");
+    expect(message).toContain("Get the staff app");
   });
 });
