@@ -17,6 +17,13 @@ describe("staff page manifest", () => {
     expect(body.scope).toBe(`/staff/${token}`);
   });
 
+  it("uses the staff icon, not the customer app icon, including a maskable one", async () => {
+    const response = await GET(new Request("https://app.test"), { params: Promise.resolve({ token }) });
+    const icons = (await response.json()).icons as Array<{ src: string; purpose: string }>;
+    expect(icons.every((icon) => icon.src.startsWith("/icons/staff-icon-"))).toBe(true);
+    expect(icons.some((icon) => icon.purpose === "maskable")).toBe(true);
+  });
+
   it("404s for anything that isn't a staff link", async () => {
     const response = await GET(new Request("https://app.test"), { params: Promise.resolve({ token: "../admin" }) });
     expect(response.status).toBe(404);

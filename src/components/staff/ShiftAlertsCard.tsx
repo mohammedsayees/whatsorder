@@ -100,7 +100,7 @@ export function ShiftAlertsCard({ token, publicKey, minutes }: { token: string; 
       // Show one right away so they know what it looks like.
       await registration.showNotification("Shift alerts are on", {
         body: `You'll get an alert like this ${minutes} minutes before each shift.`,
-        icon: "/icons/icon-192.png",
+        icon: "/icons/staff-icon-192.png",
         tag: "shift-alerts-on"
       });
     } catch {
