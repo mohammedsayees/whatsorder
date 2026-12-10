@@ -3,7 +3,13 @@
 import { startTransition, useActionState, useState } from "react";
 import { Loader2, Lock } from "lucide-react";
 import { sendFeedbackAction, type StaffFeedbackState } from "@/app/staff/[token]/feedback-actions";
-import { FEEDBACK_CATEGORIES, FEEDBACK_CATEGORY_LABELS, FEEDBACK_MESSAGE_MAX } from "@/lib/staff-feedback";
+import {
+  FEEDBACK_CATEGORIES,
+  FEEDBACK_CATEGORY_LABELS,
+  FEEDBACK_MESSAGE_MAX,
+  FEEDBACK_PLACEHOLDERS,
+  isFeedbackCategory
+} from "@/lib/staff-feedback";
 
 const initialState: StaffFeedbackState = {};
 const inputClass = "focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2 text-base font-semibold";
@@ -73,6 +79,7 @@ export function FeedbackForm({ token }: { token: string }) {
           maxLength={FEEDBACK_MESSAGE_MAX}
           name="message"
           onChange={(event) => setMessage(event.target.value)}
+          placeholder={FEEDBACK_PLACEHOLDERS[isFeedbackCategory(category) ? category : "other"]}
           required
           rows={4}
           value={message}

@@ -1,10 +1,18 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { sendRiderWhatsApp } from "@/lib/rider-whatsapp";
 import { STAFF_MANAGEMENT_ROLES, canViewStaffSalaries } from "@/lib/staff";
-import { FEEDBACK_REPLY_MAX, feedbackReplyMessage, isFeedbackStatus } from "@/lib/staff-feedback";
-import { getFeedbackItem } from "@/lib/staff-feedback-data";
+import {
+  FEEDBACK_REPLY_MAX,
+  feedbackReplyMessage,
+  feedbackReplyPushPayload,
+  isFeedbackStatus,
+  type FeedbackStatus
+} from "@/lib/staff-feedback";
+import { findFeedbackRecipient, getFeedbackItem } from "@/lib/staff-feedback-data";
+import { sendStaffPush } from "@/lib/staff-push";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
@@ -25,8 +33,8 @@ export async function updateFeedbackAction(_previous: FeedbackFormState, formDat
   const session = await requireRestaurantRole([...STAFF_MANAGEMENT_ROLES]);
   const feedbackId = field(formData, "feedback_id", 80);
   if (!UUID_PATTERN.test(feedbackId)) return { error: "Message not found." };
-  const status = field(formData, "status", 20);
-  if (!isFeedbackStatus(status)) return { error: "Choose a status." };
+  const chosenStatus = field(formData, "status", 20);
+  if (!isFeedbackStatus(chosenStatus)) return { error: "Choose a status." };
   const reply = String(formData.get("reply") ?? "").replace(/\r\n/g, "\n").trim();
   if (reply.length > FEEDBACK_REPLY_MAX) return { error: `Keep the reply under ${FEEDBACK_REPLY_MAX} characters.` };
   const actedOn = formData.get("acted_on") === "on";
@@ -43,6 +51,8 @@ export async function updateFeedbackAction(_previous: FeedbackFormState, formDat
   if (!item) return { error: "Message not found." };
 
   const replyChanged = reply !== (item.reply ?? "");
+  // Replying is looking into it: a reply never leaves a message at "Received".
+  const status: FeedbackStatus = replyChanged && reply && chosenStatus === "new" ? "looking" : chosenStatus;
   const update: Record<string, unknown> = { status, acted_on: actedOn };
   if (replyChanged) {
     update.reply = reply || null;
@@ -56,9 +66,27 @@ export async function updateFeedbackAction(_previous: FeedbackFormState, formDat
   revalidatePath("/admin/staff/feedback");
   revalidatePath("/admin");
 
-  // Named senders get the reply on WhatsApp. Anonymous senders see it on their
-  // staff page only: there's no number to send to, by design.
-  if (!replyChanged || !reply || item.anonymous || !item.staff_id) return { success: "Saved." };
+  if (replyChanged && reply) {
+    // Phone notification to whoever sent it, anonymous senders included. The
+    // recipient is worked out and used on the server only; nothing about it
+    // reaches this response, so the restaurant learns nothing.
+    const restaurantId = session.restaurantId;
+    const payload = feedbackReplyPushPayload({ restaurantName: session.restaurant.name, feedbackId });
+    after(async () => {
+      try {
+        const staffId = await findFeedbackRecipient(restaurantId, feedbackId);
+        if (staffId) await sendStaffPush({ admin, restaurantId, staffId, payload, ttlSeconds: 24 * 60 * 60 });
+      } catch {
+        // Best effort: the reply is on their staff page either way.
+      }
+    });
+  }
+
+  const visible = "They can see it on their staff page now.";
+  if (!replyChanged || !reply) return { success: "Saved." };
+  // Named senders also get the reply on WhatsApp. Anonymous senders have no
+  // number to send to, by design.
+  if (item.anonymous || !item.staff_id) return { success: "Saved. The sender can see it on their staff page now." };
   const { data: member } = await admin
     .from("staff_members")
     .select("full_name,phone")
@@ -66,7 +94,7 @@ export async function updateFeedbackAction(_previous: FeedbackFormState, formDat
     .eq("restaurant_id", session.restaurantId)
     .maybeSingle();
   const person = member as { full_name: string; phone: string } | null;
-  if (!person?.phone) return { success: "Saved. The reply is on their staff page." };
+  if (!person?.phone) return { success: `Saved. ${visible}` };
   const message = feedbackReplyMessage({
     staffName: person.full_name,
     restaurantName: session.restaurant.name,
@@ -84,7 +112,7 @@ export async function updateFeedbackAction(_previous: FeedbackFormState, formDat
     });
     if (result.delivered) return { success: `Saved and sent to ${person.full_name} on WhatsApp.` };
     return {
-      success: "Saved.",
+      success: `Saved. ${visible}`,
       warning:
         result.reason === "no_open_service_window"
           ? "WhatsApp couldn't send because this number hasn't messaged the restaurant in the last 24 hours. Send it yourself:"
@@ -92,6 +120,6 @@ export async function updateFeedbackAction(_previous: FeedbackFormState, formDat
       ...manual
     };
   } catch {
-    return { success: "Saved.", warning: "WhatsApp is not connected. Send it yourself:", ...manual };
+    return { success: `Saved. ${visible}`, warning: "WhatsApp is not connected. Send it yourself:", ...manual };
   }
 }

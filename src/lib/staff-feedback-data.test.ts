@@ -5,7 +5,7 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase", () => ({ getSupabaseAdmin: vi.fn() }));
 
-import { countSentToday, feedbackReceiptHash, getMyFeedback } from "@/lib/staff-feedback-data";
+import { countSentToday, feedbackReceiptHash, findFeedbackRecipient, getMyFeedback } from "@/lib/staff-feedback-data";
 
 const restaurantId = "23000000-0000-0000-0000-000000000001";
 const ali = "63000000-0000-4000-8000-000000000001";
@@ -103,5 +103,37 @@ describe("countSentToday", () => {
       anonymous: [anon(ali, "93000000-0000-4000-8000-000000000001"), anon(sara, "93000000-0000-4000-8000-000000000002")]
     });
     expect(await countSentToday(restaurantId, ali, "2026-12-09T00:00:00.000Z")).toBe(3);
+  });
+});
+
+describe("findFeedbackRecipient", () => {
+  function single(row: Row | null, staff: Row[]) {
+    const from = vi.fn((table: string) => {
+      const builder: Record<string, unknown> = {};
+      for (const name of ["select", "eq", "limit"]) builder[name] = () => builder;
+      builder.maybeSingle = () => Promise.resolve({ data: row, error: null });
+      builder.then = (resolve: (value: unknown) => unknown) =>
+        Promise.resolve(table === "staff_members" ? { data: staff, error: null } : { data: null, error: null }).then(resolve);
+      return builder;
+    });
+    vi.mocked(getSupabaseAdmin).mockReturnValue({ from } as never);
+  }
+
+  it("returns the named sender", async () => {
+    single({ id: "f1", staff_id: ali, anonymous: false, receipt_hash: null }, []);
+    expect(await findFeedbackRecipient(restaurantId, "f1")).toBe(ali);
+  });
+
+  it("finds the anonymous sender among the restaurant's staff by receipt", async () => {
+    const id = "93000000-0000-4000-8000-000000000009";
+    single({ id, staff_id: null, anonymous: true, receipt_hash: feedbackReceiptHash(sara, id) }, [{ id: ali }, { id: sara }]);
+    expect(await findFeedbackRecipient(restaurantId, id)).toBe(sara);
+  });
+
+  it("returns nobody when no receipt matches or the message is gone", async () => {
+    single({ id: "f2", staff_id: null, anonymous: true, receipt_hash: "0".repeat(64) }, [{ id: ali }]);
+    expect(await findFeedbackRecipient(restaurantId, "f2")).toBeNull();
+    single(null, []);
+    expect(await findFeedbackRecipient(restaurantId, "f3")).toBeNull();
   });
 });

@@ -416,7 +416,11 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
                   </span>
                   <span
                     className={`shrink-0 text-xs font-black ${
-                      item.status === "done" ? "text-leaf" : item.status === "not_now" ? "text-stone-500" : "text-amber-700"
+                      item.status === "done"
+                        ? "text-leaf"
+                        : item.status === "looking"
+                          ? "text-sky-700"
+                          : "text-stone-500"
                     }`}
                   >
                     {FEEDBACK_STATUS_LABELS[item.status]}
@@ -432,12 +436,6 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
           </ul>
         ) : null}
         <FeedbackForm token={token} />
-        <p className="mt-2 text-xs text-stone-500">
-          This isn&apos;t a formal complaint to the authorities.
-          {getRestaurantLocalization(restaurant).country_code === "AE"
-            ? " For serious issues such as unpaid wages, you can also contact MOHRE."
-            : null}
-        </p>
       </section>
 
       <section className="mt-4 rounded-lg border border-stone-200 bg-white p-4 shadow-sm">

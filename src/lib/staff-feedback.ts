@@ -14,6 +14,15 @@ export const FEEDBACK_CATEGORY_LABELS: Record<FeedbackCategory, string> = {
   other: "Other"
 };
 
+/** Example shown in the empty message box, so staff know what helps. */
+export const FEEDBACK_PLACEHOLDERS: Record<FeedbackCategory, string> = {
+  idea: "e.g. We throw away milk every Friday. Could we order less on Thursdays?",
+  process: "e.g. Delivery orders wait at the counter because nobody calls the rider.",
+  customer: "e.g. Three customers this week said the karak is too sweet.",
+  complaint: "e.g. Breaks are often cut short on busy evenings.",
+  other: "Tell us what's on your mind."
+};
+
 /** Short form used inside alerts: "Ali Khan sent an idea". */
 const CATEGORY_NOUNS: Record<FeedbackCategory, string> = {
   idea: "an idea",
@@ -164,5 +173,17 @@ export function summarizeFeedback(rows: ReadonlyArray<Pick<StaffFeedback, "anony
     anonymousShare: share(recent.filter((row) => row.anonymous).length),
     actedOnShare: share(recent.filter((row) => row.acted_on).length),
     waiting: rows.filter((row) => row.status === "new").length
+  };
+}
+
+/**
+ * Phone notification when management replies. Carries no message or reply
+ * text: lock screens are seen by others, and the sender may be anonymous.
+ */
+export function feedbackReplyPushPayload(input: { restaurantName: string; feedbackId: string }) {
+  return {
+    title: `💬 Reply from ${input.restaurantName}`,
+    body: "Management replied to your message. Tap to read it on your staff page.",
+    tag: `feedback-reply-${input.feedbackId}`
   };
 }
