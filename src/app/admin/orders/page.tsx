@@ -59,7 +59,7 @@ const sourceOptions: { label: string; value: OrderSourceView }[] = [
 ];
 
 const selectClassName =
-  "focus-ring w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm font-bold text-stone-700";
+  "focus-ring w-full rounded-lg border border-stone-200 bg-white py-2 pl-3 pr-8 text-sm font-bold text-stone-700";
 
 const orderIdPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
@@ -257,13 +257,13 @@ export default async function AdminOrdersPage({
 
         <form
           action="/admin/orders"
-          className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-t border-stone-100 pt-2 sm:mt-3 sm:pt-3 lg:grid-cols-[minmax(13rem,1fr)_repeat(4,auto)]"
+          className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-t border-stone-100 pt-2 sm:mt-3 sm:pt-3 lg:flex lg:flex-wrap"
           method="get"
           role="search"
         >
           {!isOperational ? <input name="status" type="hidden" value={status} /> : null}
           {!isOperational ? <input name="sort" type="hidden" value={sort} /> : null}
-          <label className="relative min-w-0">
+          <label className="relative min-w-0 lg:min-w-[13rem] lg:flex-1">
             <span className="sr-only">Search orders</span>
             <Search
               aria-hidden="true"
@@ -291,7 +291,7 @@ export default async function AdminOrdersPage({
           </label>
           <OrderFilterPanel activeCount={activeFilterCount}>
             {isOperational ? (
-              <label>
+              <label className="lg:shrink-0">
                 <span className="sr-only">Order status</span>
                 <select
                   className={selectClassName}
@@ -304,7 +304,7 @@ export default async function AdminOrdersPage({
                 </select>
               </label>
             ) : null}
-            <label>
+            <label className="lg:shrink-0">
               <span className="sr-only">Order type</span>
               <select
                 className={selectClassName}
@@ -318,7 +318,7 @@ export default async function AdminOrdersPage({
                 ))}
               </select>
             </label>
-            <label>
+            <label className="lg:shrink-0">
               <span className="sr-only">Order source</span>
               <select
                 className={selectClassName}
@@ -331,7 +331,7 @@ export default async function AdminOrdersPage({
               </select>
             </label>
             {isOperational ? (
-              <label>
+              <label className="lg:shrink-0">
                 <span className="sr-only">Order sorting</span>
                 <select
                   className={selectClassName}
