@@ -1,5 +1,5 @@
 {
-  "id": "/admin",
+  "id": "/",
   "name": "WhatsOrder Dashboard",
   "short_name": "WhatsOrder",
   "description": "Restaurant dashboard for managing WhatsOrder orders, menus and customers.",
