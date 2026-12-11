@@ -7,6 +7,7 @@ import { getRosterEntries } from "@/lib/staff-roster-data";
 import { sendRiderWhatsApp } from "@/lib/rider-whatsapp";
 import { DEFAULT_LATE_RULES } from "@/lib/staff-late";
 import { sendRestaurantWhatsAppText } from "@/lib/whatsapp-integration";
+import { closeChecklistRuns, getChecklistAlertsEnabled } from "@/lib/staff-checklist-data";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -26,6 +27,7 @@ vi.mock("@/lib/staff-attendance-data", () => ({
   getOpenSession: vi.fn()
 }));
 vi.mock("@/lib/staff-roster-data", () => ({ getRosterEntries: vi.fn() }));
+vi.mock("@/lib/staff-checklist-data", () => ({ closeChecklistRuns: vi.fn(), getChecklistAlertsEnabled: vi.fn() }));
 vi.mock("@/lib/rider-whatsapp", () => ({ sendRiderWhatsApp: vi.fn() }));
 vi.mock("@/lib/whatsapp-integration", () => ({ sendRestaurantWhatsAppText: vi.fn() }));
 const afterTasks: Array<() => Promise<void>> = [];
@@ -81,6 +83,8 @@ beforeEach(() => {
   vi.mocked(getRosterEntries).mockResolvedValue([]);
   vi.mocked(getAttendanceSessions).mockResolvedValue([]);
   vi.mocked(getLateRules).mockResolvedValue({ ...DEFAULT_LATE_RULES });
+  vi.mocked(closeChecklistRuns).mockResolvedValue([]);
+  vi.mocked(getChecklistAlertsEnabled).mockResolvedValue(false);
   vi.mocked(resolveStaffForDevice).mockResolvedValue({ restaurantId, staffId, fullName: "Ali Khan" });
   vi.mocked(getCafeLocation).mockResolvedValue({
     cafe: { latitude: 25.2, longitude: 55.27, radiusM: 100 },
@@ -374,5 +378,103 @@ describe("clock-in/out group posts", () => {
     await clockAction({}, form({ intent: "in", ...atCafe }));
     await Promise.all(afterTasks.map((task) => task()));
     expect(sendRestaurantWhatsAppText).not.toHaveBeenCalled();
+  });
+});
+
+describe("closing checklist at clock-out", () => {
+  const group = "120363000000000000@g.us";
+  const outcome = (missed: string[]) => ({
+    checklistId: "c1",
+    name: "Closing",
+    itemCount: 5,
+    doneCount: 5 - missed.length,
+    missed
+  });
+
+  beforeEach(() => {
+    vi.mocked(getOpenSession).mockResolvedValue({
+      id: "s1",
+      work_date: "2026-12-07",
+      clock_in_at: "2020-01-01T00:00:00.000Z"
+    } as never);
+    const { admin } = fakeAdmin({
+      "restaurants.select": { data: { name: "Chai Xpress", time_zone: "Asia/Dubai", phone_country_code: "971" } },
+      "staff_attendance_sessions.update": { data: [{ id: "s1" }] }
+    });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+  });
+
+  it("records the checklist for the closed session with the reason given", async () => {
+    vi.mocked(closeChecklistRuns).mockResolvedValue([outcome(["Gas valve off"])]);
+
+    const result = await clockAction(
+      {},
+      form({ intent: "out", ...atCafe, checklist_skip_reason: "  Ahmed is closing the gas  " })
+    );
+
+    expect(result.success).toMatch(/^Clocked out at .*\. Checklist: 4\/5 done\.$/);
+    expect(closeChecklistRuns).toHaveBeenCalledWith(
+      expect.objectContaining({
+        restaurantId,
+        staffId,
+        sessionId: "s1",
+        workDate: "2026-12-07",
+        skipReason: "Ahmed is closing the gas",
+        closedBy: "staff"
+      })
+    );
+  });
+
+  it("thanks them when everything is done, and never checks the list on clock-in", async () => {
+    vi.mocked(closeChecklistRuns).mockResolvedValue([outcome([])]);
+    expect((await clockAction({}, form({ intent: "out", ...atCafe }))).success).toMatch(/Checklist done, thank you\.$/);
+
+    vi.mocked(closeChecklistRuns).mockClear();
+    await clockAction({}, form({ intent: "in", ...atCafe }));
+    expect(closeChecklistRuns).not.toHaveBeenCalled();
+  });
+
+  it("never fails the clock-out when the checklist can't be saved", async () => {
+    vi.mocked(closeChecklistRuns).mockRejectedValue(new Error("down"));
+    const result = await clockAction({}, form({ intent: "out", ...atCafe }));
+    expect(result.error).toBeUndefined();
+    expect(result.success).toMatch(/^Clocked out at [^.]*\.$/);
+  });
+
+  it("alerts the group and numbers about missed duties instead of the plain punch post", async () => {
+    vi.mocked(closeChecklistRuns).mockResolvedValue([outcome(["Gas valve off", "Floor mopped"])]);
+    vi.mocked(getChecklistAlertsEnabled).mockResolvedValue(true);
+    vi.mocked(sendRestaurantWhatsAppText).mockResolvedValue(true as never);
+    vi.mocked(sendRiderWhatsApp).mockResolvedValue({ delivered: true } as never);
+    vi.mocked(getLateRules).mockResolvedValue({
+      ...DEFAULT_LATE_RULES,
+      alertPhones: ["971500000001"],
+      alertGroupJid: group,
+      punchAlertsEnabled: true
+    });
+
+    await clockAction({}, form({ intent: "out", ...atCafe, checklist_skip_reason: "Ran out of time" }));
+    await Promise.all(afterTasks.map((task) => task()));
+
+    const posts = vi.mocked(sendRestaurantWhatsAppText).mock.calls;
+    expect(posts).toHaveLength(1);
+    expect(posts[0][2]).toContain("Ali Khan clocked out at");
+    expect(posts[0][2]).toContain("Closing (3/5 done). Not done: Gas valve off, Floor mopped");
+    expect(posts[0][2]).toContain("Reason: Ran out of time");
+    expect(vi.mocked(sendRiderWhatsApp).mock.calls[0][0]).toMatchObject({ phone: "971500000001" });
+  });
+
+  it("falls back to the plain punch post when checklist alerts are off", async () => {
+    vi.mocked(closeChecklistRuns).mockResolvedValue([outcome(["Gas valve off"])]);
+    vi.mocked(sendRestaurantWhatsAppText).mockResolvedValue(true as never);
+    vi.mocked(getLateRules).mockResolvedValue({ ...DEFAULT_LATE_RULES, alertGroupJid: group, punchAlertsEnabled: true });
+
+    await clockAction({}, form({ intent: "out", ...atCafe }));
+    await Promise.all(afterTasks.map((task) => task()));
+
+    const posts = vi.mocked(sendRestaurantWhatsAppText).mock.calls;
+    expect(posts).toHaveLength(1);
+    expect(posts[0][2]).toMatch(/^👋 Chai Xpress: Ali Khan clocked out at /);
+    expect(sendRiderWhatsApp).not.toHaveBeenCalled();
   });
 });

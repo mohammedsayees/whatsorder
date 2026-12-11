@@ -1,0 +1,165 @@
+"use client";
+
+import { startTransition, useActionState, useEffect, useRef } from "react";
+import { Loader2, Trash2 } from "lucide-react";
+import {
+  deleteChecklistAction,
+  saveChecklistAction,
+  saveChecklistAlertsAction,
+  type ChecklistFormState
+} from "@/app/admin/staff/checklists/actions";
+import { CHECKLIST_ITEMS_MAX, CHECKLIST_NAME_MAX } from "@/lib/staff-checklist";
+
+const initialState: ChecklistFormState = {};
+const inputClass = "focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-2 py-1.5 text-sm font-semibold";
+
+function Status({ state }: { state: ChecklistFormState }) {
+  if (state.error) {
+    return (
+      <p className="text-sm font-semibold text-rose-700" role="alert">
+        {state.error}
+      </p>
+    );
+  }
+  if (state.success) {
+    return (
+      <p className="text-sm font-semibold text-leaf" role="status">
+        {state.success}
+      </p>
+    );
+  }
+  return null;
+}
+
+/** Create or edit one checklist: name, which shift, on/off and its duties. */
+export function ChecklistEditForm({
+  checklist,
+  templates
+}: {
+  checklist: { id: string; name: string; shift_template_id: string | null; active: boolean; items: string[] } | null;
+  templates: { id: string; name: string }[];
+}) {
+  const [state, formAction, pending] = useActionState(saveChecklistAction, initialState);
+  const formRef = useRef<HTMLFormElement>(null);
+  // The "new checklist" form empties once the checklist is added.
+  useEffect(() => {
+    if (!checklist && state.success) formRef.current?.reset();
+  }, [checklist, state]);
+  return (
+    <form
+      className="grid gap-3"
+      ref={formRef}
+      // Submitted by hand so React doesn't reset the fields: a failed save
+      // must keep what was typed.
+      onSubmit={(event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        startTransition(() => formAction(data));
+      }}
+    >
+      {checklist ? <input name="checklist_id" type="hidden" value={checklist.id} /> : null}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="text-xs font-bold text-stone-600">
+          Name
+          <input
+            className={inputClass}
+            defaultValue={checklist?.name ?? ""}
+            maxLength={CHECKLIST_NAME_MAX}
+            name="name"
+            placeholder="Closing"
+            required
+          />
+        </label>
+        <label className="text-xs font-bold text-stone-600">
+          Who sees it
+          <select className={inputClass} defaultValue={checklist?.shift_template_id ?? ""} name="shift_template_id">
+            <option value="">Everyone, every shift</option>
+            {templates.map((template) => (
+              <option key={template.id} value={template.id}>
+                Only people rostered on the {template.name} shift
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <label className="text-xs font-bold text-stone-600">
+        Duties, one per line (up to {CHECKLIST_ITEMS_MAX})
+        <textarea
+          className={`${inputClass} min-h-40 font-normal`}
+          defaultValue={checklist?.items.join("\n") ?? ""}
+          name="items"
+          placeholder={"Gas valve off\nFridges and freezers closed\nFloor mopped\nRubbish taken out\nCash drawer counted"}
+          required
+        />
+      </label>
+      <label className="flex items-center gap-2 text-sm font-bold">
+        <input defaultChecked={checklist?.active ?? true} name="active" type="checkbox" />
+        On: show it to staff while they&apos;re clocked in
+      </label>
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          className="focus-ring inline-flex items-center gap-2 rounded-lg bg-stone-900 px-4 py-2 text-sm font-black text-white disabled:opacity-60"
+          disabled={pending}
+          type="submit"
+        >
+          {pending ? <Loader2 className="animate-spin" size={14} /> : null}
+          {checklist ? "Save" : "Add checklist"}
+        </button>
+        <Status state={state} />
+      </div>
+    </form>
+  );
+}
+
+export function DeleteChecklistForm({ checklistId, name }: { checklistId: string; name: string }) {
+  const [state, formAction, pending] = useActionState(deleteChecklistAction, initialState);
+  return (
+    <form
+      action={formAction}
+      className="flex flex-wrap items-center gap-3"
+      onSubmit={(event) => {
+        if (!window.confirm(`Delete the ${name} checklist? Results already recorded are kept.`)) event.preventDefault();
+      }}
+    >
+      <input name="checklist_id" type="hidden" value={checklistId} />
+      <button
+        className="focus-ring inline-flex items-center gap-1 rounded text-sm font-bold text-rose-700 disabled:opacity-60"
+        disabled={pending}
+        type="submit"
+      >
+        <Trash2 size={14} /> Delete checklist
+      </button>
+      <Status state={state} />
+    </form>
+  );
+}
+
+export function ChecklistAlertsForm({ enabled, hasTargets }: { enabled: boolean; hasTargets: boolean }) {
+  const [state, formAction, pending] = useActionState(saveChecklistAlertsAction, initialState);
+  return (
+    <form action={formAction} className="grid gap-2">
+      <label className="flex items-start gap-2 text-sm font-bold">
+        <input className="mt-1" defaultChecked={enabled} name="checklist_alerts_enabled" type="checkbox" />
+        <span>
+          WhatsApp me when someone clocks out with duties not done
+          <span className="block text-xs font-semibold text-stone-500">
+            {hasTargets
+              ? "Sent to the alert group and numbers set in Attendance, with what was missed and their reason."
+              : "Set an alert group or numbers in Attendance first, or nothing will be sent."}
+          </span>
+        </span>
+      </label>
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          className="focus-ring inline-flex items-center gap-2 rounded-lg border border-stone-900 px-3 py-1.5 text-sm font-black disabled:opacity-60"
+          disabled={pending}
+          type="submit"
+        >
+          {pending ? <Loader2 className="animate-spin" size={14} /> : null}
+          Save
+        </button>
+        <Status state={state} />
+      </div>
+    </form>
+  );
+}

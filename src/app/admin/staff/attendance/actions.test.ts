@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
+import { closeChecklistRuns } from "@/lib/staff-checklist-data";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ getSupabaseAdmin: vi.fn() }));
 vi.mock("@/lib/super-admin-auth", () => ({ requireRestaurantRole: vi.fn() }));
+vi.mock("@/lib/staff-checklist-data", () => ({ closeChecklistRuns: vi.fn() }));
 
 import {
   addAttendanceSessionAction,
@@ -160,6 +162,15 @@ describe("editAttendanceSessionAction", () => {
       old_clock_out_at: null,
       new_clock_out_at: "2026-12-01T11:00:00.000Z",
       reason: "Forgot"
+    });
+    expect(closeChecklistRuns).toHaveBeenCalledWith({
+      restaurantId,
+      staffId: existing.staff_id,
+      sessionId,
+      workDate: "2026-12-01",
+      closedAt: "2026-12-01T11:00:00.000Z",
+      skipReason: null,
+      closedBy: "manager"
     });
   });
 
@@ -341,6 +352,9 @@ describe("decideClockRequestAction", () => {
     const close = calls.find((call) => call.table === "staff_attendance_sessions");
     expect(close?.args[0]).toMatchObject({ clock_out_at: outRequest.requested_at, out_source: "manager" });
     expect(close?.filters).toEqual(expect.arrayContaining([["id", sessionId], ["restaurant_id", restaurantId]]));
+    expect(closeChecklistRuns).toHaveBeenCalledWith(
+      expect.objectContaining({ restaurantId, sessionId, closedAt: outRequest.requested_at, closedBy: "manager" })
+    );
 
     const closed = fakeAdmin({
       "staff_clock_requests.select": { data: outRequest },
