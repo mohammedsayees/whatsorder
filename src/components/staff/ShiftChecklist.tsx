@@ -1,14 +1,21 @@
 "use client";
 
-import { CheckSquare, Loader2, Square } from "lucide-react";
+import { useState } from "react";
+import { CheckCircle2, CheckSquare, Loader2, Square } from "lucide-react";
 import type { ChecklistView } from "@/lib/staff-checklist";
 
+const HEADINGS: Record<ChecklistView["moment"], string> = {
+  clock_in: "start of shift",
+  clock_out: "before you clock out"
+};
+
 /**
- * The duties to tick before clocking out. Ticks are saved one by one, so the
- * list survives closing the page; state lives in the clock card, which needs
- * it to ask for a reason when something is left undone.
+ * The shift's duties: opening lists (to do right after clocking in) first,
+ * then closing lists. Ticks are saved one by one, so the lists survive
+ * closing the page; state lives in the clock card, which needs it to ask for
+ * a reason when something is left undone at clock-out.
  */
-export function ClosingChecklist({
+export function ShiftChecklist({
   checklists,
   saving,
   error,
@@ -20,16 +27,39 @@ export function ClosingChecklist({
   error: string | null;
   onToggle: (checklistId: string, itemId: string, done: boolean) => void;
 }) {
+  // Finished opening lists fold away so the closing duties come first on screen.
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   if (checklists.length === 0) return null;
   return (
     <div className="mt-4 grid gap-3">
       {checklists.map((checklist) => {
         const done = checklist.items.filter((item) => item.done).length;
+        const allDone = done === checklist.items.length;
+        if (checklist.moment === "clock_in" && allDone && !expanded.has(checklist.id)) {
+          return (
+            <button
+              className="focus-ring flex w-full items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-left text-sm font-black text-emerald-900"
+              key={checklist.id}
+              onClick={() => setExpanded((current) => new Set(current).add(checklist.id))}
+              type="button"
+            >
+              <span className="flex items-center gap-2">
+                <CheckCircle2 size={18} /> {checklist.name}: all {checklist.items.length} done
+              </span>
+              <span className="text-xs font-bold underline">Show</span>
+            </button>
+          );
+        }
         return (
-          <div className="rounded-lg border border-stone-200 p-3" key={checklist.id}>
+          <div
+            className={`rounded-lg border p-3 ${checklist.moment === "clock_in" && !allDone ? "border-amber-300" : "border-stone-200"}`}
+            key={checklist.id}
+          >
             <div className="flex items-baseline justify-between gap-2">
-              <h3 className="text-sm font-black">{checklist.name}: before you clock out</h3>
-              <span className={`text-xs font-black ${done === checklist.items.length ? "text-leaf" : "text-stone-500"}`}>
+              <h3 className="text-sm font-black">
+                {checklist.name}: {HEADINGS[checklist.moment]}
+              </h3>
+              <span className={`text-xs font-black ${allDone ? "text-leaf" : "text-stone-500"}`}>
                 {done}/{checklist.items.length}
               </span>
             </div>

@@ -47,9 +47,9 @@ function fakeAdmin(respond: Responder) {
 }
 
 const lists = [
-  { id: "c-all", name: "Closing", shift_template_id: null, active: true },
-  { id: "c-night", name: "Night bar", shift_template_id: "t-night", active: true },
-  { id: "c-old", name: "Old list", shift_template_id: null, active: false }
+  { id: "c-all", name: "Closing", moment: "clock_out", shift_template_id: null, active: true },
+  { id: "c-night", name: "Night bar", moment: "clock_in", shift_template_id: "t-night", active: true },
+  { id: "c-old", name: "Old list", moment: "clock_out", shift_template_id: null, active: false }
 ];
 const items = [
   { id: "i1", checklist_id: "c-all", label: "Gas valve off", sort_order: 0 },
@@ -82,7 +82,12 @@ describe("closeChecklistRuns", () => {
         };
       }
       if (call.table === "staff_checklist_ticks") {
-        return { data: [{ run_id: "r-all", item_id: "i2" }, { run_id: "r-old", item_id: "i4" }] };
+        return {
+          data: [
+            { run_id: "r-all", item_id: "i2", checked_at: "2026-12-07T18:40:00.000Z" },
+            { run_id: "r-old", item_id: "i4", checked_at: "2026-12-07T15:05:00.000Z" }
+          ]
+        };
       }
       if (call.table === "staff_checklist_runs" && call.op === "update") return { data: [{ id: "x" }] };
       return { data: null };
@@ -103,19 +108,33 @@ describe("closeChecklistRuns", () => {
     });
 
     expect(getRosterEntries).toHaveBeenCalledWith(restaurantId, "2026-12-07", "2026-12-07", staffId);
+    // The opening (start-of-shift) night list comes first.
     expect(outcomes).toEqual([
-      { checklistId: "c-all", name: "Closing", itemCount: 2, doneCount: 1, missed: ["Gas valve off"] },
-      { checklistId: "c-night", name: "Night bar", itemCount: 1, doneCount: 0, missed: ["Bar fridge locked"] },
-      { checklistId: "c-old", name: "Old list", itemCount: 1, doneCount: 1, missed: [] }
+      { checklistId: "c-night", name: "Night bar", itemCount: 1, doneCount: 0, missed: ["Bar fridge locked"], completedAt: null },
+      { checklistId: "c-all", name: "Closing", itemCount: 2, doneCount: 1, missed: ["Gas valve off"], completedAt: null },
+      {
+        checklistId: "c-old",
+        name: "Old list",
+        itemCount: 1,
+        doneCount: 1,
+        missed: [],
+        completedAt: "2026-12-07T15:05:00.000Z"
+      }
     ]);
     // The untouched night list got its run made at clock-out.
     const made = calls.find((call) => call.table === "staff_checklist_runs" && call.op === "upsert");
     expect(made?.args[0]).toMatchObject({ restaurant_id: restaurantId, session_id: "s1", checklist_id: "c-night" });
     const updates = calls.filter((call) => call.table === "staff_checklist_runs" && call.op === "update");
     expect(updates.map((call) => call.args[0])).toEqual([
-      expect.objectContaining({ done_count: 1, missed_items: ["Gas valve off"], skip_reason: "Ran out of time", closed_by: "staff" }),
       expect.objectContaining({ done_count: 0, missed_items: ["Bar fridge locked"], skip_reason: "Ran out of time" }),
-      expect.objectContaining({ done_count: 1, missed_items: [], skip_reason: null })
+      expect.objectContaining({
+        done_count: 1,
+        missed_items: ["Gas valve off"],
+        skip_reason: "Ran out of time",
+        closed_by: "staff",
+        completed_at: null
+      }),
+      expect.objectContaining({ done_count: 1, missed_items: [], skip_reason: null, completed_at: "2026-12-07T15:05:00.000Z" })
     ]);
     for (const call of calls.filter((candidate) => candidate.op !== "upsert")) {
       expect(call.filters).toContainEqual(["restaurant_id", restaurantId]);

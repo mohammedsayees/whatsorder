@@ -40,7 +40,7 @@ function revalidateAttendance() {
   revalidatePath("/admin/staff/attendance");
 }
 
-/** A manager clocked someone out: record their closing checklist as it stands. Best effort. */
+/** A manager clocked someone out: record their checklists as they stand. Best effort. */
 async function closeChecklistsForManagerClockOut(input: {
   restaurantId: string;
   staffId: string;

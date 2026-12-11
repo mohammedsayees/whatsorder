@@ -388,7 +388,8 @@ describe("closing checklist at clock-out", () => {
     name: "Closing",
     itemCount: 5,
     doneCount: 5 - missed.length,
-    missed
+    missed,
+    completedAt: null
   });
 
   beforeEach(() => {

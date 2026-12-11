@@ -8,11 +8,24 @@ export const CHECKLIST_ITEMS_MAX = 25;
 export const CHECKLISTS_MAX = 10;
 export const CHECKLIST_SKIP_REASON_MAX = 200;
 
+export const CHECKLIST_MOMENTS = ["clock_in", "clock_out"] as const;
+export type ChecklistMoment = (typeof CHECKLIST_MOMENTS)[number];
+
+export const CHECKLIST_MOMENT_LABELS: Record<ChecklistMoment, string> = {
+  clock_in: "Start of shift",
+  clock_out: "End of shift"
+};
+
+export function isChecklistMoment(value: unknown): value is ChecklistMoment {
+  return (CHECKLIST_MOMENTS as ReadonlyArray<unknown>).includes(value);
+}
+
 export type ChecklistItem = { id: string; label: string; sort_order: number };
 
 export type Checklist = {
   id: string;
   name: string;
+  moment: ChecklistMoment;
   shift_template_id: string | null;
   active: boolean;
   items: ChecklistItem[];
@@ -31,12 +44,14 @@ export type ChecklistRun = {
   skip_reason: string | null;
   closed_at: string | null;
   closed_by: "staff" | "manager" | null;
+  completed_at: string | null;
 };
 
 /** Duties as the staff page shows them: each with whether it's ticked. */
 export type ChecklistView = {
   id: string;
   name: string;
+  moment: ChecklistMoment;
   items: { id: string; label: string; done: boolean }[];
 };
 
@@ -47,6 +62,8 @@ export type ChecklistOutcome = {
   itemCount: number;
   doneCount: number;
   missed: string[];
+  /** When the last duty was ticked, if every duty is done. */
+  completedAt: string | null;
 };
 
 type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -126,38 +143,51 @@ export function planItemChanges(
 
 /**
  * The active checklists for someone's shift: those for every shift, plus
- * those tied to a shift template they're rostered on that day.
+ * those tied to a shift template they're rostered on that day. Opening
+ * (start-of-shift) lists come first.
  */
 export function checklistsForShift(checklists: Checklist[], rosteredTemplateIds: Iterable<string>): Checklist[] {
   const templates = new Set(rosteredTemplateIds);
-  return checklists.filter(
-    (checklist) =>
-      checklist.active &&
-      checklist.items.length > 0 &&
-      (checklist.shift_template_id === null || templates.has(checklist.shift_template_id))
-  );
+  const order = (checklist: Checklist) => (checklist.moment === "clock_in" ? 0 : 1);
+  return checklists
+    .filter(
+      (checklist) =>
+        checklist.active &&
+        checklist.items.length > 0 &&
+        (checklist.shift_template_id === null || templates.has(checklist.shift_template_id))
+    )
+    .sort((a, b) => order(a) - order(b));
 }
 
-/** Done and missed duties for one checklist, in the checklist's order. */
-export function checklistOutcome(checklist: Checklist, tickedItemIds: Set<string>): ChecklistOutcome {
+/**
+ * Done and missed duties for one checklist, in the checklist's order.
+ * `ticks` maps each ticked duty to when it was ticked.
+ */
+export function checklistOutcome(checklist: Checklist, ticks: Map<string, string>): ChecklistOutcome {
   const items = [...checklist.items].sort((a, b) => a.sort_order - b.sort_order);
-  const missed = items.filter((item) => !tickedItemIds.has(item.id)).map((item) => item.label);
+  const missed = items.filter((item) => !ticks.has(item.id)).map((item) => item.label);
+  const times = items.map((item) => ticks.get(item.id)).filter((time): time is string => Boolean(time));
   return {
     checklistId: checklist.id,
     name: checklist.name,
     itemCount: items.length,
     doneCount: items.length - missed.length,
-    missed
+    missed,
+    completedAt:
+      items.length > 0 && missed.length === 0
+        ? times.reduce((latest, time) => (Date.parse(time) > Date.parse(latest) ? time : latest))
+        : null
   };
 }
 
-export function checklistView(checklist: Checklist, tickedItemIds: Set<string>): ChecklistView {
+export function checklistView(checklist: Checklist, ticks: Map<string, string>): ChecklistView {
   return {
     id: checklist.id,
     name: checklist.name,
+    moment: checklist.moment,
     items: [...checklist.items]
       .sort((a, b) => a.sort_order - b.sort_order)
-      .map((item) => ({ id: item.id, label: item.label, done: tickedItemIds.has(item.id) }))
+      .map((item) => ({ id: item.id, label: item.label, done: ticks.has(item.id) }))
   };
 }
 

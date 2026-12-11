@@ -13,9 +13,19 @@ import {
   type Checklist
 } from "@/lib/staff-checklist";
 
+/** Ticked duties, each ticked at the given minute past 7:00 UTC. */
+const ticked = (entries: Record<string, number> | string[]) =>
+  new Map(
+    (Array.isArray(entries) ? entries.map((id) => [id, 0] as const) : Object.entries(entries)).map(([id, minute]) => [
+      id,
+      `2026-12-07T07:${String(minute).padStart(2, "0")}:00.000Z`
+    ])
+  );
+
 const closing: Checklist = {
   id: "c1",
   name: "Closing",
+  moment: "clock_out",
   shift_template_id: null,
   active: true,
   items: [
@@ -72,6 +82,11 @@ describe("checklistsForShift", () => {
   const off = { ...closing, id: "c4", active: false };
   const empty = { ...closing, id: "c5", items: [] };
 
+  it("puts opening lists first", () => {
+    const opening1 = { ...closing, id: "o1", moment: "clock_in" as const };
+    expect(checklistsForShift([closing, opening1], []).map((list) => list.id)).toEqual(["o1", "c1"]);
+  });
+
   it("shows lists for every shift plus those of the shifts they're rostered on", () => {
     const ids = (lists: Checklist[]) => lists.map((list) => list.id);
     expect(ids(checklistsForShift([closing, opening, night, off, empty], ["t-night"]))).toEqual(["c1", "c3"]);
@@ -81,20 +96,27 @@ describe("checklistsForShift", () => {
 
 describe("outcomes and views", () => {
   it("lists missed duties in checklist order", () => {
-    expect(checklistOutcome(closing, new Set(["i2"]))).toEqual({
+    expect(checklistOutcome(closing, ticked(["i2"]))).toEqual({
       checklistId: "c1",
       name: "Closing",
       itemCount: 3,
       doneCount: 1,
-      missed: ["Gas valve off", "Rubbish out"]
+      missed: ["Gas valve off", "Rubbish out"],
+      completedAt: null
     });
-    const view = checklistView(closing, new Set(["i2"]));
+    const view = checklistView(closing, ticked(["i2"]));
     expect(view.items.map((item) => [item.label, item.done])).toEqual([
       ["Gas valve off", false],
       ["Floor mopped", true],
       ["Rubbish out", false]
     ]);
-    expect(missedCount([view, checklistView(closing, new Set(["i1", "i2", "i3"]))])).toBe(2);
+    expect(missedCount([view, checklistView(closing, ticked(["i1", "i2", "i3"]))])).toBe(2);
+  });
+
+  it("records when a fully done list was finished: the last tick", () => {
+    expect(checklistOutcome(closing, ticked({ i1: 25, i2: 5, i3: 12 })).completedAt).toBe("2026-12-07T07:25:00.000Z");
+    expect(checklistOutcome({ ...closing, items: [] }, ticked([])).completedAt).toBeNull();
+    expect(checklistView({ ...closing, moment: "clock_in" }, ticked([])).moment).toBe("clock_in");
   });
 
   it("writes the alert with what was missed and the reason", () => {
@@ -102,7 +124,7 @@ describe("outcomes and views", () => {
       restaurantName: "Chai Xpress",
       staffName: "Ali Khan",
       time: "11:05 PM",
-      outcomes: [checklistOutcome(closing, new Set(["i2"])), checklistOutcome({ ...closing, name: "Bar" }, new Set(["i1", "i2", "i3"]))],
+      outcomes: [checklistOutcome(closing, ticked(["i2"])), checklistOutcome({ ...closing, name: "Bar" }, ticked(["i1", "i2", "i3"]))],
       reason: null
     });
     expect(message).toBe(

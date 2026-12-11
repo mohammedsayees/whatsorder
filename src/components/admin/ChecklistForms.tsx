@@ -8,7 +8,7 @@ import {
   saveChecklistAlertsAction,
   type ChecklistFormState
 } from "@/app/admin/staff/checklists/actions";
-import { CHECKLIST_ITEMS_MAX, CHECKLIST_NAME_MAX } from "@/lib/staff-checklist";
+import { CHECKLIST_ITEMS_MAX, CHECKLIST_NAME_MAX, type ChecklistMoment } from "@/lib/staff-checklist";
 
 const initialState: ChecklistFormState = {};
 const inputClass = "focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-2 py-1.5 text-sm font-semibold";
@@ -31,13 +31,23 @@ function Status({ state }: { state: ChecklistFormState }) {
   return null;
 }
 
-/** Create or edit one checklist: name, which shift, on/off and its duties. */
+/** Create or edit one checklist: name, start or end of shift, which shift, on/off and its duties. */
 export function ChecklistEditForm({
   checklist,
-  templates
+  templates,
+  defaultMoment = "clock_out"
 }: {
-  checklist: { id: string; name: string; shift_template_id: string | null; active: boolean; items: string[] } | null;
+  checklist: {
+    id: string;
+    name: string;
+    moment: ChecklistMoment;
+    shift_template_id: string | null;
+    active: boolean;
+    items: string[];
+  } | null;
   templates: { id: string; name: string }[];
+  /** For a new checklist. */
+  defaultMoment?: ChecklistMoment;
 }) {
   const [state, formAction, pending] = useActionState(saveChecklistAction, initialState);
   const formRef = useRef<HTMLFormElement>(null);
@@ -58,7 +68,7 @@ export function ChecklistEditForm({
       }}
     >
       {checklist ? <input name="checklist_id" type="hidden" value={checklist.id} /> : null}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         <label className="text-xs font-bold text-stone-600">
           Name
           <input
@@ -66,9 +76,16 @@ export function ChecklistEditForm({
             defaultValue={checklist?.name ?? ""}
             maxLength={CHECKLIST_NAME_MAX}
             name="name"
-            placeholder="Closing"
+            placeholder={(checklist?.moment ?? defaultMoment) === "clock_in" ? "Opening" : "Closing"}
             required
           />
+        </label>
+        <label className="text-xs font-bold text-stone-600">
+          When
+          <select className={inputClass} defaultValue={checklist?.moment ?? defaultMoment} name="moment">
+            <option value="clock_in">Start of shift: right after clocking in</option>
+            <option value="clock_out">End of shift: before clocking out</option>
+          </select>
         </label>
         <label className="text-xs font-bold text-stone-600">
           Who sees it
