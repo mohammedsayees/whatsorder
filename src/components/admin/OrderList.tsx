@@ -80,6 +80,9 @@ export function OrderList({
       {orders.map((order) => {
         const customer = customersByPhone.get(order.customer_phone);
         const isRepeatCustomer = Number(customer?.total_orders ?? 0) > 1;
+        // Walk-in tickets have no phone, so there is no customer history to
+        // label them "new" or "repeat" against.
+        const hasCustomerPhone = Boolean(order.customer_phone?.trim());
         const fulfilmentType = order.fulfilment_type ?? "delivery";
         const fulfilment =
           fulfilmentType === "delivery"
@@ -123,6 +126,9 @@ export function OrderList({
             orderId={order.id}
             urgent={timing.tone === "red"}
           >
+            {/* group/order: lets the item preview hide while "More" is open, so
+                the expanded Items list is not shown twice. */}
+            <div className="group/order">
             <div className="grid gap-3 p-3 lg:grid-cols-[minmax(0,1fr)_16rem] lg:items-start">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -159,7 +165,7 @@ export function OrderList({
                   </span>
                 </div>
 
-                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold text-stone-700">
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold text-stone-700 group-has-[details[open]]/order:hidden">
                   {order.items.slice(0, 3).map((item, index) => (
                     <span key={`${order.id}-summary-${index}-${item.item_id}`}>
                       {item.quantity}× {item.name}
@@ -171,7 +177,11 @@ export function OrderList({
                 </div>
                 <p className="mt-1 text-xs font-semibold text-stone-500">
                   {itemCount} item{itemCount === 1 ? "" : "s"}
-                  {isRepeatCustomer ? " · Repeat customer" : " · New customer"}
+                  {hasCustomerPhone
+                    ? isRepeatCustomer
+                      ? " · Repeat customer"
+                      : " · New customer"
+                    : null}
                 </p>
               </div>
 
@@ -261,7 +271,10 @@ export function OrderList({
 
                 <div className="text-sm text-stone-600">
                   <p className="text-xs font-black uppercase tracking-wide text-stone-500">Customer</p>
-                  <p className="mt-2"><strong className="text-stone-800">Phone:</strong> {order.customer_phone}</p>
+                  <p className="mt-2">
+                    <strong className="text-stone-800">Phone:</strong>{" "}
+                    {hasCustomerPhone ? order.customer_phone : <span className="text-stone-400">Not provided</span>}
+                  </p>
                   {fulfilmentType === "delivery" ? (
                     <div className="mt-2 rounded-lg border border-stone-200 bg-stone-50 p-3">
                       <p><strong className="text-stone-800">Area:</strong> {order.delivery_area}</p>
@@ -326,6 +339,7 @@ export function OrderList({
                 </div>
               </div>
             </details>
+            </div>
           </NewOrderAlertCard>
         );
       })}
