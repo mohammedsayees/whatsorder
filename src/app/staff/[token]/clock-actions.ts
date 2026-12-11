@@ -22,6 +22,8 @@ import {
 import { getAttendanceSessions, getCafeLocation, getLateRules, getOpenSession } from "@/lib/staff-attendance-data";
 import { firstShiftStartIso, hasAlertTargets, lateAlertMessage, lateMinutesAt, lateWarningText } from "@/lib/staff-late";
 import { sendStaffAlert } from "@/lib/staff-alerts";
+import { CHECKLIST_SKIP_REASON_MAX, checklistMissedAlertMessage, type ChecklistOutcome } from "@/lib/staff-checklist";
+import { closeChecklistRuns, getChecklistAlertsEnabled } from "@/lib/staff-checklist-data";
 import { getRosterEntries } from "@/lib/staff-roster-data";
 import { STAFF_DEVICE_COOKIE, STAFF_TOKEN_PATTERN, resolveStaffForDevice } from "@/lib/staff-portal-data";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -112,6 +114,8 @@ export async function clockAction(_previous: ClockState, formData: FormData): Pr
 
   let lateWarning: string | null = null;
   let lateAlerted = false;
+  let checklistOutcomes: ChecklistOutcome[] = [];
+  const skipReason = field(formData, "checklist_skip_reason", CHECKLIST_SKIP_REASON_MAX) || null;
   if (intent === "in") {
     const workDate = isoToLocal(now, utcOffset).date;
     const { error } = await admin.from("staff_attendance_sessions").insert({
@@ -150,6 +154,20 @@ export async function clockAction(_previous: ClockState, formData: FormData): Pr
       .select("id");
     if (error) return { error: "Couldn't clock you out. Please try again." };
     if (!data || data.length === 0) return { error: "You're not clocked in." };
+    // Record the closing checklist. Never fails the punch.
+    try {
+      checklistOutcomes = await closeChecklistRuns({
+        restaurantId: staff.restaurantId,
+        staffId: staff.staffId,
+        sessionId: open.id,
+        workDate: open.work_date,
+        skipReason,
+        closedBy: "staff",
+        closedAt: now
+      });
+    } catch {
+      checklistOutcomes = [];
+    }
   }
 
   // The punch went through, so any waiting "clock me in/out" request is moot.
@@ -172,10 +190,26 @@ export async function clockAction(_previous: ClockState, formData: FormData): Pr
       status: location.status,
       distanceM: location.distanceM
     });
+    const missed = checklistOutcomes.some((outcome) => outcome.missed.length > 0);
+    const checklistMessage = missed
+      ? checklistMissedAlertMessage({
+          restaurantName: restaurant?.name ?? "Staff",
+          staffName: staff.fullName,
+          time,
+          outcomes: checklistOutcomes,
+          reason: skipReason
+        })
+      : null;
+    const phoneCountryCode = restaurant?.phone_country_code ?? null;
     // Optional group post (owner's setting), after the response; never fails the punch.
+    // Duties left undone go to the group and the alert numbers instead.
     after(async () => {
       try {
         const rules = await getLateRules(restaurantId);
+        if (checklistMessage && hasAlertTargets(rules) && (await getChecklistAlertsEnabled(restaurantId))) {
+          await sendStaffAlert({ restaurantId, rules, phoneCountryCode, message: checklistMessage });
+          return;
+        }
         if (!rules.punchAlertsEnabled || !rules.alertGroupJid) return;
         await sendStaffAlert({ restaurantId, rules: { alertPhones: [], alertGroupJid: rules.alertGroupJid }, message });
       } catch {
@@ -183,7 +217,11 @@ export async function clockAction(_previous: ClockState, formData: FormData): Pr
       }
     });
   }
-  const success = intent === "in" ? `Clocked in at ${time}.` : `Clocked out at ${time}.`;
+  const doneCount = checklistOutcomes.reduce((sum, outcome) => sum + outcome.doneCount, 0);
+  const itemCount = checklistOutcomes.reduce((sum, outcome) => sum + outcome.itemCount, 0);
+  const checklistNote =
+    itemCount === 0 ? "" : doneCount === itemCount ? " Checklist done, thank you." : ` Checklist: ${doneCount}/${itemCount} done.`;
+  const success = intent === "in" ? `Clocked in at ${time}.` : `Clocked out at ${time}.${checklistNote}`;
   if (isFlaggedLocation(location.status)) {
     return {
       success,

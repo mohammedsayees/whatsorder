@@ -15,6 +15,7 @@ import {
   type AttendanceSession
 } from "@/lib/staff-attendance";
 import { CLOCK_REQUEST_COLUMNS, SESSION_COLUMNS, type ClockRequest } from "@/lib/staff-attendance-data";
+import { closeChecklistRuns } from "@/lib/staff-checklist-data";
 import { worksOn } from "@/lib/staff-roster";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -37,6 +38,21 @@ function managers() {
 
 function revalidateAttendance() {
   revalidatePath("/admin/staff/attendance");
+}
+
+/** A manager clocked someone out: record their closing checklist as it stands. Best effort. */
+async function closeChecklistsForManagerClockOut(input: {
+  restaurantId: string;
+  staffId: string;
+  sessionId: string;
+  workDate: string;
+  closedAt: string;
+}) {
+  try {
+    await closeChecklistRuns({ ...input, skipReason: null, closedBy: "manager" });
+  } catch {
+    // The checklist stays open; the clock-out is what matters.
+  }
 }
 
 export async function saveAttendanceSettingsAction(
@@ -328,6 +344,15 @@ export async function editAttendanceSessionAction(
     reason,
     corrected_by_user_id: session.userId
   });
+  if (clockingOut && times.clockOut) {
+    await closeChecklistsForManagerClockOut({
+      restaurantId: session.restaurantId,
+      staffId: before.staff_id,
+      sessionId,
+      workDate: isoToLocal(times.clockIn, utcOffset).date,
+      closedAt: times.clockOut
+    });
+  }
 
   revalidateAttendance();
   return { success: "Saved." };
@@ -482,8 +507,8 @@ export async function decideClockRequestAction(
       .eq("staff_id", request.staff_id)
       .is("clock_out_at", null)
       .lt("clock_in_at", request.requested_at)
-      .select("id,clock_in_at");
-    const closed = (updated ?? [])[0] as { id: string; clock_in_at: string } | undefined;
+      .select("id,clock_in_at,work_date");
+    const closed = (updated ?? [])[0] as { id: string; clock_in_at: string; work_date: string } | undefined;
     if (error || !closed) {
       await undo();
       return { error: "That shift is no longer open. Fix it in the day view and reject this request." };
@@ -498,6 +523,13 @@ export async function decideClockRequestAction(
       new_clock_out_at: request.requested_at,
       reason,
       corrected_by_user_id: session.userId
+    });
+    await closeChecklistsForManagerClockOut({
+      restaurantId: session.restaurantId,
+      staffId: request.staff_id,
+      sessionId: closed.id,
+      workDate: closed.work_date,
+      closedAt: request.requested_at
     });
   }
 

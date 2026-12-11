@@ -244,3 +244,40 @@ describe("staff punch alerts migration", () => {
     expect(sql).not.toMatch(/create policy|^\s*grant /m);
   });
 });
+
+describe("staff closing checklists migration", () => {
+  const sql = readFileSync(
+    join(process.cwd(), "supabase/migrations/20270109090000_staff_closing_checklists.sql"),
+    "utf8"
+  ).toLowerCase();
+  const tables = ["staff_checklists", "staff_checklist_items", "staff_checklist_runs", "staff_checklist_ticks"];
+
+  it("scopes every table to a restaurant with tenant-consistent foreign keys", () => {
+    for (const table of tables) {
+      const start = sql.indexOf(`create table if not exists public.${table}`);
+      expect(start).toBeGreaterThan(-1);
+      const body = sql.slice(start, sql.indexOf(");\n", start));
+      expect(body).toContain("restaurant_id uuid not null references public.restaurants(id)");
+    }
+    expect(sql).toContain("references public.staff_shift_templates(id, restaurant_id)");
+    expect(sql).toContain("references public.staff_members(id, restaurant_id)");
+    expect(sql).toContain("references public.staff_attendance_sessions(id, restaurant_id)");
+    expect(sql).toContain("references public.staff_checklists(id, restaurant_id)");
+    expect(sql).toContain("references public.staff_checklist_runs(id, restaurant_id)");
+    expect(sql).toContain("references public.staff_checklist_items(id, restaurant_id)");
+  });
+
+  it("keeps writes service-role only and reads to management", () => {
+    expect(sql).not.toMatch(/for\s+(insert|update|delete|all)\s+to\s+(authenticated|anon)/);
+    expect(sql).not.toMatch(/grant\s+(all|insert|update|delete)[^;]*to\s+(authenticated|anon)/);
+    expect(sql.match(/array\['restaurant_admin', 'owner', 'manager'\]/g)).toHaveLength(4);
+    expect(sql).not.toMatch(/array\[[^\]]*'staff'/);
+    expect(sql).toContain("raise exception 'checklist tables must not have write policies");
+  });
+
+  it("keeps one run per session and checklist, and a complete snapshot once closed", () => {
+    expect(sql).toContain("unique (session_id, checklist_id)");
+    expect(sql).toContain("unique (run_id, item_id)");
+    expect(sql).toContain("done_count <= item_count");
+  });
+});

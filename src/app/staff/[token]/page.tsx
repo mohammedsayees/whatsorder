@@ -54,6 +54,8 @@ import { getAdvanceRoom, getAdvances, getRepayments } from "@/lib/staff-advances
 import { getRestaurantLocalization } from "@/lib/localization";
 import { FEEDBACK_CATEGORY_LABELS, FEEDBACK_STATUS_LABELS, type StaffFeedback } from "@/lib/staff-feedback";
 import { getMyFeedback } from "@/lib/staff-feedback-data";
+import type { ChecklistView } from "@/lib/staff-checklist";
+import { getChecklistViewsForSession } from "@/lib/staff-checklist-data";
 
 // Private page a staff member opens from the WhatsApp link (no login).
 export const dynamic = "force-dynamic";
@@ -148,6 +150,14 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
   } catch {
     myFeedback = [];
   }
+  let checklists: ChecklistView[] = [];
+  if (openSession) {
+    try {
+      checklists = await getChecklistViewsForSession(restaurant.id, openSession);
+    } catch {
+      checklists = [];
+    }
+  }
   let reminders: ShiftReminderSettings = DEFAULT_SHIFT_REMINDER_SETTINGS;
   try {
     reminders = await getShiftReminderSettings(restaurant.id);
@@ -213,6 +223,7 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
       <InstallStaffAppCard />
 
       <ClockCard
+        checklists={checklists}
         clockedInSince={openSession ? formatRestaurantTime(openSession.clock_in_at, restaurant) : null}
         locationRequired={locationRequired}
         pendingRequest={

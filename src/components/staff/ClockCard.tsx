@@ -9,9 +9,13 @@ import {
   type ClockRequestState,
   type ClockState
 } from "@/app/staff/[token]/clock-actions";
+import { tickChecklistItemAction } from "@/app/staff/[token]/checklist-actions";
+import { ClosingChecklist } from "@/components/staff/ClosingChecklist";
+import { CHECKLIST_SKIP_REASON_MAX, missedCount, type ChecklistView } from "@/lib/staff-checklist";
 
 const initialState: ClockState = {};
 const initialRequestState: ClockRequestState = {};
+const NO_CHECKLISTS: ChecklistView[] = [];
 
 /** Browsers inside chat/social apps often can't share location. */
 const IN_APP_BROWSER = /WhatsApp|FBAN|FBAV|Instagram|Line\//i;
@@ -21,7 +25,9 @@ type Position = { latitude: string; longitude: string; accuracy: string } | null
 /**
  * Clock in/out. Asks the phone for its location once, at the tap, then sends
  * the punch. When the restaurant requires being at the cafe and the punch is
- * refused, the person can ask a manager to approve it instead.
+ * refused, the person can ask a manager to approve it instead. While clocked
+ * in, shows the closing checklist; clocking out with duties left undone asks
+ * for a reason but never blocks the punch.
  */
 export function ClockCard({
   token,
@@ -29,7 +35,8 @@ export function ClockCard({
   todayRoster,
   locationRequired,
   pendingRequest,
-  rejectedRequest
+  rejectedRequest,
+  checklists = NO_CHECKLISTS
 }: {
   token: string;
   /** Local time text, e.g. "7:02 AM", when clocked in. */
@@ -39,14 +46,82 @@ export function ClockCard({
   pendingRequest: { id: string; intent: "in" | "out"; time: string } | null;
   /** A request a manager rejected today. */
   rejectedRequest: { intent: "in" | "out"; time: string } | null;
+  /** Checklists of today's shift, while clocked in. */
+  checklists?: ChecklistView[];
 }) {
   const [state, formAction, pending] = useActionState(clockAction, initialState);
   const [requestState, requestAction, requesting] = useActionState(requestClockAction, initialRequestState);
   const [locating, setLocating] = useState(false);
   const [inAppBrowser, setInAppBrowser] = useState(false);
   const lastPosition = useRef<Position>(null);
-  const busy = locating || pending || requesting;
+  const [lists, setLists] = useState(checklists);
+  const [savingTicks, setSavingTicks] = useState<Set<string>>(() => new Set());
+  const [tickError, setTickError] = useState<string | null>(null);
+  const [confirmingSkip, setConfirmingSkip] = useState(false);
+  const [skipReason, setSkipReason] = useState("");
+  const busy = locating || pending || requesting || savingTicks.size > 0;
   const intent = clockedInSince ? "out" : "in";
+  const shownLists = clockedInSince ? lists : [];
+  const missed = missedCount(shownLists);
+
+  // The page re-renders with fresh ticks after every punch.
+  useEffect(() => {
+    setLists(checklists);
+  }, [checklists]);
+  useEffect(() => {
+    if (state.success) {
+      setConfirmingSkip(false);
+      setSkipReason("");
+    }
+  }, [state]);
+
+  function setDone(checklistId: string, itemId: string, done: boolean) {
+    setLists((current) =>
+      current.map((list) =>
+        list.id !== checklistId
+          ? list
+          : { ...list, items: list.items.map((item) => (item.id === itemId ? { ...item, done } : item)) }
+      )
+    );
+  }
+
+  function toggleTick(checklistId: string, itemId: string, done: boolean) {
+    if (savingTicks.has(itemId)) return;
+    setTickError(null);
+    setDone(checklistId, itemId, done);
+    setSavingTicks((current) => new Set(current).add(itemId));
+    const data = new FormData();
+    data.set("token", token);
+    data.set("checklist_id", checklistId);
+    data.set("item_id", itemId);
+    data.set("done", String(done));
+    tickChecklistItemAction(data)
+      .then((result) => {
+        if (result.error) {
+          setDone(checklistId, itemId, !done);
+          setTickError(result.error);
+        }
+      })
+      .catch(() => {
+        setDone(checklistId, itemId, !done);
+        setTickError("Couldn't save. Check your connection and try again.");
+      })
+      .finally(() =>
+        setSavingTicks((current) => {
+          const next = new Set(current);
+          next.delete(itemId);
+          return next;
+        })
+      );
+  }
+
+  function tapClock() {
+    if (intent === "out" && missed > 0) {
+      setConfirmingSkip(true);
+      return;
+    }
+    punch();
+  }
 
   useEffect(() => {
     setInAppBrowser(IN_APP_BROWSER.test(navigator.userAgent));
@@ -56,6 +131,7 @@ export function ClockCard({
     const data = new FormData();
     data.set("token", token);
     data.set("intent", intent);
+    if (intent === "out" && missed > 0 && skipReason.trim()) data.set("checklist_skip_reason", skipReason.trim());
     const send = (position?: GeolocationPosition, error?: string) => {
       lastPosition.current = position
         ? {
@@ -126,12 +202,58 @@ export function ClockCard({
         </div>
       ) : null}
 
+      <ClosingChecklist checklists={shownLists} error={tickError} onToggle={toggleTick} saving={savingTicks} />
+
+      {confirmingSkip && missed > 0 ? (
+        <div className="mt-4 grid gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
+          <p className="text-sm font-black text-amber-950">
+            {missed === 1 ? "1 duty isn't ticked." : `${missed} duties aren't ticked.`} Why not?
+          </p>
+          <p className="text-xs font-semibold text-amber-900">
+            Not done:{" "}
+            {shownLists
+              .flatMap((list) => list.items)
+              .filter((item) => !item.done)
+              .map((item) => item.label)
+              .join(", ")}
+          </p>
+          <textarea
+            className="focus-ring rounded-lg border border-amber-200 bg-white px-2 py-2 text-sm"
+            maxLength={CHECKLIST_SKIP_REASON_MAX}
+            onChange={(event) => setSkipReason(event.target.value)}
+            placeholder="e.g. Ahmed is still here and will close the gas"
+            rows={2}
+            value={skipReason}
+          />
+          <div className="flex flex-wrap gap-2">
+            <button
+              className="focus-ring inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-stone-900 px-3 py-3 text-sm font-black text-white disabled:opacity-60"
+              disabled={busy || skipReason.trim().length < 3}
+              onClick={punch}
+              type="button"
+            >
+              {busy ? <Loader2 className="animate-spin" size={16} /> : <LogOut size={16} />}
+              {locating ? "Checking location…" : "Clock out anyway"}
+            </button>
+            <button
+              className="focus-ring rounded-lg border border-stone-300 bg-white px-3 py-3 text-sm font-black"
+              disabled={busy}
+              onClick={() => setConfirmingSkip(false)}
+              type="button"
+            >
+              Back to the list
+            </button>
+          </div>
+          <p className="text-xs text-amber-900">Your manager sees what wasn&apos;t done and your reason.</p>
+        </div>
+      ) : null}
+
       <button
         className={`focus-ring mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-4 text-lg font-black text-white disabled:opacity-60 ${
           clockedInSince ? "bg-stone-900" : "bg-leaf"
-        }`}
+        } ${confirmingSkip && missed > 0 ? "hidden" : ""}`}
         disabled={busy}
-        onClick={punch}
+        onClick={tapClock}
         type="button"
       >
         {busy ? <Loader2 className="animate-spin" size={20} /> : clockedInSince ? <LogOut size={20} /> : <LogIn size={20} />}
