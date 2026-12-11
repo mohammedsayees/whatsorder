@@ -8,7 +8,8 @@ export const metadata: Metadata = {
   title: "WhatsOrder",
   description: "Structured WhatsApp ordering for small UAE restaurants.",
   applicationName: "WhatsOrder",
-  manifest: "/manifest.json",
+  // The dashboard app (app/manifest.ts); café and staff pages set their own.
+  manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     title: "WhatsOrder",
@@ -19,7 +20,8 @@ export const metadata: Metadata = {
       { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" }
     ],
-    apple: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }]
+    // iPhone's home-screen icon: the dashboard app's (see app/manifest.ts).
+    apple: [{ url: "/icons/dashboard-icon-192.png", sizes: "192x192", type: "image/png" }]
   }
 };
 

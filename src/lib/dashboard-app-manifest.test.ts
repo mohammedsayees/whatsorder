@@ -1,5 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import siteManifest from "@/app/manifest";
+import { dashboardAppManifest } from "./dashboard-app-manifest";
 
 const publicDir = new URL("../../public/", import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL("manifest.json", publicDir), "utf8")) as {
@@ -16,9 +18,17 @@ const migration = readFileSync(
 
 describe("dashboard app manifest", () => {
   it("opens the dashboard (there is no /login page)", () => {
-    expect(manifest.id).toBe("/admin");
     expect(manifest.start_url).toBe("/admin");
     expect(manifest.scope).toBe("/");
+  });
+
+  it("keeps the old app's identity, so installed WhatsOrder icons update instead of duplicating", () => {
+    expect(manifest.id).toBe("/");
+  });
+
+  it("is the same app at /manifest.json and /manifest.webmanifest", () => {
+    expect(siteManifest()).toEqual(dashboardAppManifest);
+    expect(manifest).toEqual(dashboardAppManifest);
   });
 
   it("works on tablets and computers in any orientation", () => {
