@@ -22,5 +22,11 @@ export const dashboardAppManifest = {
     { src: "/icons/dashboard-icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
     { src: "/icons/dashboard-icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
     { src: "/icons/dashboard-icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }
+  ],
+  // Lets the install card ask Chrome whether this app is already installed
+  // (navigator.getInstalledRelatedApps). Both URLs serve this manifest.
+  related_applications: [
+    { platform: "webapp", url: "/manifest.webmanifest" },
+    { platform: "webapp", url: "/manifest.json" }
   ]
 } satisfies MetadataRoute.Manifest;

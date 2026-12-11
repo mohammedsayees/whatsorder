@@ -24,6 +24,13 @@ describe("staff page manifest", () => {
     expect(icons.some((icon) => icon.purpose === "maskable")).toBe(true);
   });
 
+  it("lists itself so the install card can tell it is already installed", async () => {
+    const response = await GET(new Request("https://app.test"), { params: Promise.resolve({ token }) });
+    expect((await response.json()).related_applications).toEqual([
+      { platform: "webapp", url: `/staff/${token}/manifest.webmanifest` }
+    ]);
+  });
+
   it("404s for anything that isn't a staff link", async () => {
     const response = await GET(new Request("https://app.test"), { params: Promise.resolve({ token: "../admin" }) });
     expect(response.status).toBe(404);

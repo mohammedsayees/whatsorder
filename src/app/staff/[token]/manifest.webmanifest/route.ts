@@ -27,7 +27,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
         { src: "/icons/staff-icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
         { src: "/icons/staff-icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
         { src: "/icons/staff-icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }
-      ]
+      ],
+      // Lets the install card see that this person's app is already installed.
+      related_applications: [{ platform: "webapp", url: `${base}/manifest.webmanifest` }]
     },
     {
       headers: {

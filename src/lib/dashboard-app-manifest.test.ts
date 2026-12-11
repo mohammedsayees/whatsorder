@@ -26,6 +26,13 @@ describe("dashboard app manifest", () => {
     expect(manifest.id).toBe("/");
   });
 
+  it("lists both of its URLs so the install card can tell it is already installed", () => {
+    expect(dashboardAppManifest.related_applications).toEqual([
+      { platform: "webapp", url: "/manifest.webmanifest" },
+      { platform: "webapp", url: "/manifest.json" }
+    ]);
+  });
+
   it("is the same app at /manifest.json and /manifest.webmanifest", () => {
     expect(siteManifest()).toEqual(dashboardAppManifest);
     expect(manifest).toEqual(dashboardAppManifest);

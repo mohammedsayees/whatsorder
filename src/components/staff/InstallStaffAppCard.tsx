@@ -9,6 +9,7 @@ export const STAFF_INSTALL_DISMISS_KEY = "staff-install-dismissed-at";
 export function InstallStaffAppCard() {
   return (
     <InstallAppCard
+      appName="Staff"
       description="Add this page to your home screen. It opens like an app, straight to your page, with no link to find."
       dismissKey={STAFF_INSTALL_DISMISS_KEY}
       label="Install the staff app"
