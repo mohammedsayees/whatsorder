@@ -3,9 +3,10 @@
 import { SlidersHorizontal } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-// Phones: the dropdowns hide behind a "Filters" button so the order list
-// starts near the top of the screen. Desktop: they sit inline in the form's
-// grid (`lg:contents`). Changing any dropdown applies it straight away.
+// The dropdowns hide behind a "Filters" button on every screen size so the
+// order list starts near the top (counter terminals are only ~768px tall).
+// The button shows how many filters are active. Changing any dropdown
+// applies it straight away.
 export function OrderFilterPanel({
   activeCount,
   children
@@ -20,7 +21,7 @@ export function OrderFilterPanel({
       <button
         aria-controls="order-filter-panel"
         aria-expanded={open}
-        className={`focus-ring inline-flex items-center gap-1.5 rounded-lg border px-3 text-sm font-black lg:hidden ${
+        className={`focus-ring inline-flex items-center gap-1.5 rounded-lg border min-h-10 px-3 text-sm font-black ${
           open || activeCount > 0
             ? "border-ink bg-ink text-white"
             : "border-stone-200 bg-white text-stone-700"
@@ -35,7 +36,7 @@ export function OrderFilterPanel({
         ) : null}
       </button>
       <div
-        className={`${open ? "grid" : "hidden"} col-span-full grid-cols-2 gap-2 lg:contents`}
+        className={`${open ? "grid" : "hidden"} col-span-full grid-cols-2 gap-2 md:grid-cols-4 lg:basis-full`}
         id="order-filter-panel"
         onChange={(event) => {
           const target = event.target;

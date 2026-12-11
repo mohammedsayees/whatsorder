@@ -178,10 +178,21 @@ export default async function AdminOrdersPage({
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-black sm:text-3xl">Orders</h1>
+      {/* One header row: title, shift strip, alerts status, New order. Counter
+          terminals are ~768px tall, so every line here hides an order below.
+          On phones the shift strip (and any install/alerts card) wraps to its
+          own row via order-last + basis-full. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h1 className="text-2xl font-black">Orders</h1>
+        <CurrentShiftBanner
+          className="order-last min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-0"
+          currentShift={currentShift}
+          restaurant={restaurant}
+        />
+        {/* Install the dashboard as an app; new-order alerts on this device. */}
+        <DashboardAppCards pushPublicKey={dashboardPushPublicKey()} restaurantId={restaurant.id} />
         <Link
-          className="focus-ring inline-flex items-center gap-1.5 rounded-lg bg-leaf px-3 py-2 text-sm font-black text-white"
+          className="focus-ring ml-auto inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg bg-leaf px-3 py-2 text-sm font-black text-white sm:ml-0"
           href="/admin/orders/new"
         >
           <Plus size={17} />
@@ -193,9 +204,6 @@ export default async function AdminOrdersPage({
       <Suspense fallback={null}>
         <NotificationDeliveryStatus restaurantId={restaurant.id} />
       </Suspense>
-      <CurrentShiftBanner currentShift={currentShift} restaurant={restaurant} />
-      {/* Install the dashboard as an app; new-order alerts on this device. */}
-      <DashboardAppCards pushPublicKey={dashboardPushPublicKey()} restaurantId={restaurant.id} />
 
       {query.onboarding === "test-order" && visibleHighlightedOrderId ? (
         <section className="mt-3 rounded-xl border border-violet-200 bg-violet-50 px-4 py-4 text-violet-950">
@@ -220,10 +228,14 @@ export default async function AdminOrdersPage({
         </section>
       ) : null}
 
-      <section className="mt-3 rounded-xl border border-stone-200 bg-white p-2 sm:p-3">
+      {/* Tabs and search share one row from lg up; the dropdowns live behind
+          the Filters button, which opens them as a full-width row below
+          (the form is display:contents from lg up so its parts join this
+          flex row). */}
+      <section className="mt-3 rounded-xl border border-stone-200 bg-white p-2 lg:flex lg:flex-wrap lg:items-center lg:gap-x-3 lg:gap-y-2">
         <nav
           aria-label="Order status"
-          className="-mx-2 flex gap-2 overflow-x-auto px-2 [scrollbar-width:none] sm:-mx-3 sm:px-3"
+          className="-mx-2 flex gap-2 overflow-x-auto px-2 [scrollbar-width:none] lg:mx-0 lg:shrink-0 lg:px-0"
         >
           {primaryStatusTabs.map((tab) => {
             const current = primaryStatus === tab.value;
@@ -257,13 +269,13 @@ export default async function AdminOrdersPage({
 
         <form
           action="/admin/orders"
-          className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-t border-stone-100 pt-2 sm:mt-3 sm:pt-3 lg:flex lg:flex-wrap"
+          className="mt-2 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2 border-t border-stone-100 pt-2 lg:contents"
           method="get"
           role="search"
         >
           {!isOperational ? <input name="status" type="hidden" value={status} /> : null}
           {!isOperational ? <input name="sort" type="hidden" value={sort} /> : null}
-          <label className="relative min-w-0 lg:min-w-[13rem] lg:flex-1">
+          <label className="relative min-w-0 lg:flex-1">
             <span className="sr-only">Search orders</span>
             <Search
               aria-hidden="true"
@@ -291,7 +303,7 @@ export default async function AdminOrdersPage({
           </label>
           <OrderFilterPanel activeCount={activeFilterCount}>
             {isOperational ? (
-              <label className="lg:shrink-0">
+              <label>
                 <span className="sr-only">Order status</span>
                 <select
                   className={selectClassName}
@@ -304,7 +316,7 @@ export default async function AdminOrdersPage({
                 </select>
               </label>
             ) : null}
-            <label className="lg:shrink-0">
+            <label>
               <span className="sr-only">Order type</span>
               <select
                 className={selectClassName}
@@ -318,7 +330,7 @@ export default async function AdminOrdersPage({
                 ))}
               </select>
             </label>
-            <label className="lg:shrink-0">
+            <label>
               <span className="sr-only">Order source</span>
               <select
                 className={selectClassName}
@@ -331,7 +343,7 @@ export default async function AdminOrdersPage({
               </select>
             </label>
             {isOperational ? (
-              <label className="lg:shrink-0">
+              <label>
                 <span className="sr-only">Order sorting</span>
                 <select
                   className={selectClassName}
