@@ -6,13 +6,13 @@ import type { Order } from "@/lib/types";
 export function OrderTimer({ order, target }: { order: Order; target: number }) {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => { setNow(Date.now()); const id = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(id); }, []);
-  if (now === null) return <span className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-black text-stone-500">Timing…</span>;
+  if (now === null) return <span className="rounded-full bg-stone-100 px-2 py-0.5 text-xs font-black text-stone-500">Timing…</span>;
   const timer = orderTiming(order, target, now);
   const colors = { neutral: "bg-stone-100 text-stone-600", green: "bg-emerald-50 text-emerald-800", amber: "bg-amber-50 text-amber-800", red: "bg-rose-50 text-rose-800" };
   const label = orderTimerLabel(timer);
 
   return (
-    <span className={`rounded-full px-2.5 py-1 text-xs font-black ${colors[timer.tone]}`}>
+    <span className={`rounded-full px-2 py-0.5 text-xs font-black ${colors[timer.tone]}`}>
       {label}
     </span>
   );

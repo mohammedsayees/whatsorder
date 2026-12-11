@@ -27,12 +27,10 @@ import { RequestFeedbackButton } from "@/components/admin/RequestFeedbackButton"
 import { OrderPrintActions } from "@/components/admin/OrderPrintActions";
 import {
   CarFront,
-  ChevronDown,
   Gift,
   MapPin,
   MessageCircle,
   MinusCircle,
-  MoreHorizontal,
   PlusCircle,
   ShoppingBag,
   Truck,
@@ -45,6 +43,11 @@ import { canReduceStaffOrderItems } from "@/lib/order-item-reductions";
 import { canDiscountOrder, orderDiscountLabel } from "@/lib/order-discount";
 import { OrderDiscountAction } from "@/components/admin/OrderDiscountAction";
 import { orderSource } from "@/lib/order-source";
+import {
+  OrderCardDisclosure,
+  OrderCardMoreButton,
+  OrderCardMorePanel
+} from "@/components/admin/OrderCardDisclosure";
 
 export function OrderList({
   highlightedOrderId,
@@ -126,15 +129,17 @@ export function OrderList({
             orderId={order.id}
             urgent={timing.tone === "red"}
           >
-            {/* group/order: lets the item preview hide while "More" is open, so
-                the expanded Items list is not shown twice. */}
-            <div className="group/order">
-            <div className="grid gap-3 p-3 lg:grid-cols-[minmax(0,1fr)_16rem] lg:items-start">
+            {/* Compact card: ~4 short lines, with "More" inline next to the item
+                count rather than on its own strip, so 3–4 orders fit on a
+                768px-tall counter screen. The disclosure also hides the item
+                preview while the full Items list is open. */}
+            <OrderCardDisclosure>
+            <div className="grid gap-x-4 gap-y-2 px-3 py-2.5 lg:grid-cols-[minmax(0,1fr)_16rem] lg:items-start">
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-sm font-black text-stone-500">#{shortOrderId}</span>
                   <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-black ${fulfilment.className}`}
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-black ${fulfilment.className}`}
                   >
                     <FulfilmentIcon size={13} />
                     {fulfilment.label}
@@ -153,7 +158,7 @@ export function OrderList({
                     </span>
                   ) : null}
                 </div>
-                <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
                   <h3 className="font-black">{order.customer_name}</h3>
                   <span className="text-sm font-bold text-stone-500">
                     {fulfilmentType === "dine_in" && order.table_number
@@ -165,7 +170,7 @@ export function OrderList({
                   </span>
                 </div>
 
-                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold text-stone-700 group-has-[details[open]]/order:hidden">
+                <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm font-bold text-stone-700 group-data-[more-open]/order:hidden">
                   {order.items.slice(0, 3).map((item, index) => (
                     <span key={`${order.id}-summary-${index}-${item.item_id}`}>
                       {item.quantity}× {item.name}
@@ -175,14 +180,17 @@ export function OrderList({
                     <span className="text-stone-500">+{order.items.length - 3} more</span>
                   ) : null}
                 </div>
-                <p className="mt-1 text-xs font-semibold text-stone-500">
-                  {itemCount} item{itemCount === 1 ? "" : "s"}
-                  {hasCustomerPhone
-                    ? isRepeatCustomer
-                      ? " · Repeat customer"
-                      : " · New customer"
-                    : null}
-                </p>
+                <div className="mt-0.5 flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-stone-500">
+                    {itemCount} item{itemCount === 1 ? "" : "s"}
+                    {hasCustomerPhone
+                      ? isRepeatCustomer
+                        ? " · Repeat customer"
+                        : " · New customer"
+                      : null}
+                  </p>
+                  <OrderCardMoreButton />
+                </div>
               </div>
 
               <div className="min-w-0">
@@ -201,16 +209,6 @@ export function OrderList({
                     {orderDiscountLabel(order)} −{formatCurrency(Number(order.discount_amount), restaurant)}
                     {order.discount_reason ? <span className="font-semibold text-stone-500"> · {order.discount_reason}</span> : null}
                   </p>
-                ) : null}
-                {isOperational && canDiscountOrder(order) ? (
-                  <div className="text-right">
-                    <OrderDiscountAction
-                      key={`${order.id}-${order.discount_amount ?? 0}`}
-                      limitPercent={discountLimitPercent}
-                      order={order}
-                      restaurant={restaurant}
-                    />
-                  </div>
                 ) : null}
                 {order.status === "Completed" && Number(order.points_earned ?? 0) > 0 ? (
                   <p className="mt-1 flex items-center justify-end gap-1 text-sm font-bold text-leaf">
@@ -247,12 +245,7 @@ export function OrderList({
               </div>
             </div>
 
-            <details className="group border-t border-stone-100 bg-stone-50/70">
-              <summary className="focus-ring flex cursor-pointer list-none items-center justify-end gap-1.5 px-3 py-1.5 text-xs font-black text-stone-500 hover:bg-stone-100 [&::-webkit-details-marker]:hidden">
-                <MoreHorizontal size={15} />
-                More
-                <ChevronDown className="transition-transform group-open:rotate-180" size={14} />
-              </summary>
+            <OrderCardMorePanel>
               <div className="grid gap-4 border-t border-stone-100 bg-white p-4 lg:grid-cols-3">
                 <div>
                   <p className="text-xs font-black uppercase tracking-wide text-stone-500">Items</p>
@@ -305,6 +298,16 @@ export function OrderList({
                 </div>
                 <div>
                   <p className="text-xs font-black uppercase tracking-wide text-stone-500">Actions</p>
+                  {/* In here rather than on the card face: rarely used, and
+                      it cost every collapsed card a line. */}
+                  {isOperational && canDiscountOrder(order) ? (
+                    <OrderDiscountAction
+                      key={`${order.id}-${order.discount_amount ?? 0}`}
+                      limitPercent={discountLimitPercent}
+                      order={order}
+                      restaurant={restaurant}
+                    />
+                  ) : null}
                   {canAddItems ? (
                     <Link
                       className="focus-ring mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-leaf px-4 py-2 text-sm font-black text-leaf hover:bg-mint"
@@ -338,8 +341,8 @@ export function OrderList({
                   {isOperational ? <CancelOrderAction orderId={order.id} /> : null}
                 </div>
               </div>
-            </details>
-            </div>
+            </OrderCardMorePanel>
+            </OrderCardDisclosure>
           </NewOrderAlertCard>
         );
       })}

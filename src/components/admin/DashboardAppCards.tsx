@@ -23,7 +23,8 @@ export function InstallDashboardAppCard() {
   return (
     <InstallAppCard
       appName="WhatsOrder"
-      className="mt-3"
+      // Full-width row under the Orders header (a flex-wrap row).
+      className="order-last basis-full"
       description="Open the dashboard from an icon on your phone, tablet or computer, in its own window, with no website to find."
       dismissKey={DASHBOARD_INSTALL_DISMISS_KEY}
       label="Install the dashboard app"
@@ -206,10 +207,20 @@ export function NewOrderAlertsCard({ publicKey, restaurantId }: { publicKey: str
 
   if (state === "enabled") {
     return (
-      <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-leaf">
-        <BellRing aria-hidden size={16} /> New order alerts are on for this device.
-        <button className="focus-ring text-xs font-bold text-stone-500 underline" onClick={disable} type="button">
-          Turn off
+      // Sits in the Orders header row: a full sentence here cost the order
+      // list a whole line on short counter screens.
+      <p
+        className="flex shrink-0 items-center gap-1.5 text-xs font-bold text-leaf"
+        title="New order alerts are on for this device"
+      >
+        <BellRing aria-hidden size={15} />
+        <span className="sr-only sm:not-sr-only">Alerts on</span>
+        <button
+          className="focus-ring min-h-8 rounded px-1 text-xs font-bold text-stone-500 underline"
+          onClick={disable}
+          type="button"
+        >
+          Turn off<span className="sr-only"> new order alerts</span>
         </button>
       </p>
     );
@@ -219,7 +230,7 @@ export function NewOrderAlertsCard({ publicKey, restaurantId }: { publicKey: str
   if (dismissed && state !== "error") return null;
 
   return (
-    <section aria-label="New order alerts" className="mt-3 rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
+    <section aria-label="New order alerts" className="order-last basis-full rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
       <h2 className="flex items-center gap-2 font-black">
         {state === "blocked" ? <BellOff size={18} /> : <Bell size={18} />}
         New order alerts
