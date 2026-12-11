@@ -22,6 +22,7 @@ const REFRESHED_KEY = "dashboard-push-refreshed";
 export function InstallDashboardAppCard() {
   return (
     <InstallAppCard
+      appName="WhatsOrder"
       className="mt-3"
       description="Open the dashboard from an icon on your phone, tablet or computer, in its own window, with no website to find."
       dismissKey={DASHBOARD_INSTALL_DISMISS_KEY}

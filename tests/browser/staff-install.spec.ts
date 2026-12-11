@@ -16,14 +16,15 @@ test("Install app uses the browser's install prompt and hides once installed", a
     event.userChoice = Promise.resolve({ outcome: "accepted" });
     window.dispatchEvent(event);
   });
-  await page.getByRole("button", { name: "Install app" }).click();
+  await card(page).getByRole("button", { name: "Install app" }).click();
   await expect(card(page)).toBeHidden();
   expect(await page.evaluate(() => (window as unknown as { prompted: boolean }).prompted)).toBe(true);
 });
 
-test("without a browser prompt it shows the menu steps; Not now hides it after reload", async ({ page }) => {
+test("without a browser prompt it says How to install and shows the menu steps; Not now hides it after reload", async ({ page }) => {
   await page.goto("/?mode=staff-install");
-  await page.getByRole("button", { name: "Install app" }).click();
+  await expect(page.getByRole("button", { name: "Install app" })).toHaveCount(0);
+  await page.getByRole("button", { name: "How to install" }).click();
   await expect(page.getByRole("status")).toContainText("Add to Home screen");
 
   await page.getByRole("button", { name: "Not now" }).click();
@@ -39,7 +40,7 @@ test("iPhone gets Share → Add to Home Screen steps", async ({ browser }) => {
   const page = await context.newPage();
   await page.goto("/?mode=staff-install");
   await expect(card(page)).toContainText("Add to Home Screen");
-  await expect(page.getByRole("button", { name: "Install app" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Install app|How to install/ })).toHaveCount(0);
   await context.close();
 });
 

@@ -22,9 +22,10 @@ test("Install app uses the browser's install prompt and hides once installed", a
   expect(await page.evaluate(() => (window as unknown as { prompted: boolean }).prompted)).toBe(true);
 });
 
-test("without a browser prompt it shows phone and computer steps; Not now is remembered", async ({ page }) => {
+test("without a browser prompt it says How to install and shows phone and computer steps; Not now is remembered", async ({ page }) => {
   await page.goto("/?mode=dashboard-app");
-  await installCard(page).getByRole("button", { name: "Install app" }).click();
+  await expect(installCard(page).getByRole("button", { name: "Install app" })).toHaveCount(0);
+  await installCard(page).getByRole("button", { name: "How to install" }).click();
   await expect(installCard(page).getByRole("status")).toContainText("address bar");
 
   await installCard(page).getByRole("button", { name: "Not now" }).click();
@@ -88,4 +89,48 @@ test("both cards stay out of the way when opened as the installed app with alert
   await page.waitForTimeout(200);
   await expect(page.getByRole("heading", { name: "Get the dashboard app" })).toHaveCount(0);
   await expect(alertsCard(page)).toHaveCount(0);
+});
+
+test("inside WhatsApp's built-in browser it says to open the page in Chrome first", async ({ browser }) => {
+  const context = await browser.newContext({
+    userAgent:
+      "Mozilla/5.0 (Linux; Android 14; SM-S918B; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 WhatsApp/2.24.25"
+  });
+  const page = await context.newPage();
+  await page.goto("/?mode=dashboard-app");
+  await expect(installCard(page)).toContainText("Open in Chrome");
+  await expect(installCard(page).getByRole("button", { name: /Install app|How to install/ })).toHaveCount(0);
+  await context.close();
+});
+
+test("inside an iPhone app's built-in browser it says to open the page in Safari", async ({ browser }) => {
+  const context = await browser.newContext({
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/490.0]"
+  });
+  const page = await context.newPage();
+  await page.goto("/?mode=dashboard-app");
+  await expect(installCard(page)).toContainText("Open in Safari");
+  await context.close();
+});
+
+test("already installed: says to open it from the home screen; a fresh prompt brings Install back", async ({ page }) => {
+  await page.addInitScript(() => {
+    (navigator as unknown as { getInstalledRelatedApps: () => Promise<unknown[]> }).getInstalledRelatedApps = async () => [
+      { platform: "webapp", url: "/manifest.webmanifest" }
+    ];
+  });
+  await page.goto("/?mode=dashboard-app");
+  await expect(installCard(page)).toContainText("Already installed");
+  await expect(installCard(page)).toContainText("Open WhatsOrder");
+  await expect(installCard(page).getByRole("button", { name: /Install app|How to install/ })).toHaveCount(0);
+
+  // Uninstalled meanwhile: Chrome offers the prompt again.
+  await page.evaluate(() => {
+    const event = new Event("beforeinstallprompt") as Event & { prompt: () => Promise<void>; userChoice: Promise<unknown> };
+    event.prompt = async () => undefined;
+    event.userChoice = Promise.resolve({ outcome: "accepted" });
+    window.dispatchEvent(event);
+  });
+  await expect(installCard(page).getByRole("button", { name: "Install app" })).toBeVisible();
 });
