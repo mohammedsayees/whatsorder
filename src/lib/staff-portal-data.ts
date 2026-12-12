@@ -54,7 +54,7 @@ export type StaffPortalAccess = "unbound" | "this_device" | "other_device";
 export type StaffPortalView = {
   access: StaffPortalAccess;
   restaurant: Partial<RestaurantLocalization> & { id: string; name: string };
-  staff: Pick<StaffMember, "id" | "full_name" | "job_title" | "joining_date" | "employment_type" | "status">;
+  staff: Pick<StaffMember, "id" | "full_name" | "job_title" | "joining_date" | "employment_type" | "status" | "rider_id">;
   documents: Pick<StaffDocument, "id" | "document_type" | "document_label" | "expires_on">[];
 };
 
@@ -95,7 +95,7 @@ export async function getStaffPortalView(
   const [staffResult, restaurantResult] = await Promise.all([
     admin
       .from("staff_members")
-      .select("id,full_name,job_title,joining_date,employment_type,status")
+      .select("id,full_name,job_title,joining_date,employment_type,status,rider_id")
       .eq("id", link.staff_id)
       .eq("restaurant_id", link.restaurant_id)
       .maybeSingle(),

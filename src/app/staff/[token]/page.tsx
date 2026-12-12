@@ -7,6 +7,7 @@ import { cancelAdvanceRequestAction } from "@/app/staff/[token]/advance-actions"
 import { cancelLeaveRequestAction } from "@/app/staff/[token]/leave-actions";
 import { AdvanceRequestForm } from "@/components/staff/AdvanceRequestForm";
 import { ActivateStaffLink } from "@/components/staff/ActivateStaffLink";
+import { BreakCard } from "@/components/staff/BreakCard";
 import { ClockCard } from "@/components/staff/ClockCard";
 import { FeedbackForm } from "@/components/staff/FeedbackForm";
 import { LeaveRequestForm } from "@/components/staff/LeaveRequestForm";
@@ -56,6 +57,8 @@ import { FEEDBACK_CATEGORY_LABELS, FEEDBACK_STATUS_LABELS, type StaffFeedback } 
 import { getMyFeedback } from "@/lib/staff-feedback-data";
 import { NO_SESSION_CHECKLISTS, type SessionChecklists } from "@/lib/staff-checklist";
 import { getChecklistViewsForSession } from "@/lib/staff-checklist-data";
+import type { StaffBreak } from "@/lib/staff-breaks";
+import { getOpenBreak } from "@/lib/staff-breaks-data";
 
 // Private page a staff member opens from the WhatsApp link (no login).
 export const dynamic = "force-dynamic";
@@ -150,6 +153,14 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
   } catch {
     myFeedback = [];
   }
+  let openBreak: StaffBreak | null = null;
+  if (openSession) {
+    try {
+      openBreak = await getOpenBreak(restaurant.id, openSession.id);
+    } catch {
+      openBreak = null;
+    }
+  }
   let checklists: SessionChecklists = NO_SESSION_CHECKLISTS;
   if (openSession) {
     try {
@@ -241,6 +252,27 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
         takeable={checklists.takeable}
         token={token}
       />
+
+      {openSession ? (
+        <BreakCard
+          current={
+            openBreak
+              ? {
+                  kind: openBreak.kind,
+                  reason: openBreak.reason,
+                  since: formatRestaurantTime(openBreak.started_at, restaurant),
+                  allowanceMinutes: openBreak.allowance_minutes,
+                  backBy: formatRestaurantTime(
+                    new Date(Date.parse(openBreak.started_at) + openBreak.allowance_minutes * 60_000).toISOString(),
+                    restaurant
+                  )
+                }
+              : null
+          }
+          isRider={Boolean(staff.rider_id)}
+          token={token}
+        />
+      ) : null}
 
       {reminders.enabled && pushPublicKey ? (
         <ShiftAlertsCard minutes={reminders.minutes} publicKey={pushPublicKey} token={token} />

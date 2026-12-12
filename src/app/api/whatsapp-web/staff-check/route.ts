@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { posAllowed } from "@/lib/plan-gates";
+import { runBreakOverrunCheck } from "@/lib/staff-breaks-data";
 import { runChecklistOwnerCheck } from "@/lib/staff-checklist-data";
 import { runNoShowCheck } from "@/lib/staff-no-show";
 import { runShiftReminders } from "@/lib/staff-shift-reminders";
@@ -18,8 +19,8 @@ const MAX_SESSIONS = 200;
 
 /**
  * Called every few minutes by the WhatsApp Web connector (signed) with the
- * sessions it holds. Runs the staff no-show check, the shift reminders and the
- * "nobody owns this checklist today" alerts for
+ * sessions it holds. Runs the staff no-show check, the shift reminders, the
+ * "nobody owns this checklist today" alerts and the "break running over" alerts for
  * each restaurant whose WhatsApp Web connection is active and matches the
  * session.
  */
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     )
     .slice(0, MAX_SESSIONS);
   if (sessions.length === 0) {
-    return NextResponse.json({ ok: true, checked: 0, alerted: 0, reminded: 0, checklistAlerts: 0 });
+    return NextResponse.json({ ok: true, checked: 0, alerted: 0, reminded: 0, checklistAlerts: 0, breakAlerts: 0 });
   }
 
   const admin = getSupabaseAdmin();
@@ -85,6 +86,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   let alerted = 0;
   let reminded = 0;
   let checklistAlerts = 0;
+  let breakAlerts = 0;
   for (const restaurantId of restaurantIds) {
     try {
       if (!(await posAllowed(restaurantId))) continue;
@@ -123,7 +125,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         checklistError instanceof Error ? checklistError.message : "unknown"
       );
     }
+    try {
+      const result = await runBreakOverrunCheck(restaurantId, nowIso);
+      breakAlerts += result.alerted;
+    } catch (breakError) {
+      ok = false;
+      console.error(
+        "WhatsOrder staff break check failed",
+        breakError instanceof Error ? breakError.message : "unknown"
+      );
+    }
     if (ok) checked += 1;
   }
-  return NextResponse.json({ ok: true, checked, alerted, reminded, checklistAlerts });
+  return NextResponse.json({ ok: true, checked, alerted, reminded, checklistAlerts, breakAlerts });
 }

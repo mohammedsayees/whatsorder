@@ -1,11 +1,13 @@
 import "server-only";
 
+import { after } from "next/server";
 import { formatCurrency } from "@/lib/currency";
 import { scheduleOrderNotifications } from "@/lib/notification-jobs";
 import { orderReference } from "@/lib/order-notifications";
 import { collectionPlan, type RiderActionRequest } from "@/lib/rider-cash";
 import { RIDER_SHARING_STATUSES } from "@/lib/rider-location";
 import { RIDER_TOKEN_PATTERN, hashRiderToken, type TrackingState } from "@/lib/rider-location-data";
+import { notifyRiderTrip } from "@/lib/staff-breaks-data";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import type { FulfilmentType, OrderStatus, PaymentMethod } from "@/lib/types";
 
@@ -309,6 +311,15 @@ export async function runRiderAction(request: RiderActionRequest): Promise<Rider
 
   if (result.changed) {
     scheduleOrderNotifications(assignment.restaurant_id);
+    // Staff who double as riders: the alert group sees them leave and finish (owner's setting).
+    after(() =>
+      notifyRiderTrip({
+        restaurantId: assignment.restaurant_id,
+        assignmentId: assignment.id,
+        action: request.action,
+        nowIso: new Date().toISOString()
+      })
+    );
   }
 
   return { status: "ok", state: result.state ?? "ended", changeDue: Number(result.change_due ?? 0) };
