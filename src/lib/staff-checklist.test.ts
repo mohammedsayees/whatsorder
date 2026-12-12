@@ -10,7 +10,14 @@ import {
   parseChecklistName,
   planItemChanges,
   runSummary,
-  type Checklist
+  absentNote,
+  coverTakenMessage,
+  ownerAbsence,
+  ownerMissingAlertMessage,
+  planChecklists,
+  type Checklist,
+  type ChecklistDay,
+  type OwnerDay
 } from "@/lib/staff-checklist";
 
 /** Ticked duties, each ticked at the given minute past 7:00 UTC. */
@@ -138,5 +145,117 @@ describe("outcomes and views", () => {
     expect(runSummary({ closed_at: null, item_count: null, done_count: null })).toBe("Still on shift");
     expect(runSummary({ closed_at: "x", item_count: 5, done_count: 5 })).toBe("All 5 done");
     expect(runSummary({ closed_at: "x", item_count: 5, done_count: 3 })).toBe("3/5 done");
+  });
+});
+
+describe("ownerAbsence", () => {
+  const base: OwnerDay = {
+    employed: true,
+    onLeave: false,
+    clockedIn: false,
+    rosterDayOff: false,
+    usualDayOff: false,
+    shiftStartIso: null
+  };
+  const at = (nowIso: string, tiedToShift = false) => ({ nowIso, graceMinutes: 15, tiedToShift });
+  const now = "2026-12-07T10:00:00.000Z";
+
+  it("for a list on every shift: working unless clocked out of reach, on leave, off, or a no-show", () => {
+    expect(ownerAbsence(base, at(now))).toBeNull();
+    expect(ownerAbsence({ ...base, clockedIn: true, onLeave: true }, at(now))).toBeNull();
+    expect(ownerAbsence({ ...base, onLeave: true }, at(now))).toBe("leave");
+    expect(ownerAbsence({ ...base, rosterDayOff: true }, at(now))).toBe("day_off");
+    expect(ownerAbsence({ ...base, usualDayOff: true }, at(now))).toBe("day_off");
+    expect(ownerAbsence({ ...base, employed: false, clockedIn: true }, at(now))).toBe("left");
+    // Rostered at 9:50: still within the 15-minute grace; at 9:45 it's a no-show.
+    expect(ownerAbsence({ ...base, shiftStartIso: "2026-12-07T09:50:00.000Z" }, at(now))).toBeNull();
+    expect(ownerAbsence({ ...base, shiftStartIso: "2026-12-07T09:45:00.000Z" }, at(now))).toBe("not_clocked_in");
+    // Rostered later today: may still arrive.
+    expect(ownerAbsence({ ...base, shiftStartIso: "2026-12-07T15:00:00.000Z" }, at(now))).toBeNull();
+  });
+
+  it("for a list tied to one shift: only owners rostered on that shift count", () => {
+    expect(ownerAbsence(base, at(now, true))).toBe("not_on_shift");
+    expect(ownerAbsence({ ...base, onLeave: true }, at(now, true))).toBe("leave");
+    expect(ownerAbsence({ ...base, rosterDayOff: true }, at(now, true))).toBe("day_off");
+    const rostered = { ...base, shiftStartIso: "2026-12-07T09:00:00.000Z" };
+    expect(ownerAbsence(rostered, at(now, true))).toBe("not_clocked_in");
+    expect(ownerAbsence({ ...rostered, clockedIn: true }, at(now, true))).toBeNull();
+    expect(ownerAbsence(rostered, at("2026-12-07T09:10:00.000Z", true))).toBeNull();
+  });
+});
+
+describe("planChecklists", () => {
+  const night: Checklist = { ...closing, id: "c2", name: "Night bar", moment: "clock_in", shift_template_id: "t-night" };
+  const day = (overrides: Partial<ChecklistDay> = {}): ChecklistDay => ({
+    checklists: [closing, night],
+    owners: new Map([["c1", ["ali", "omar"]]]),
+    covers: new Map(),
+    absences: null,
+    names: new Map([
+      ["ali", "Ali"],
+      ["omar", "Omar"],
+      ["sara", "Sara"]
+    ]),
+    ...overrides
+  });
+  const away = new Map([["c1", new Map([["ali", "leave" as const], ["omar", "day_off" as const]])]]);
+
+  it("keeps lists without owners for everyone and owned lists for their owners", () => {
+    const sara = planChecklists(day(), { staffId: "sara", rosteredTemplateIds: ["t-night"] });
+    expect(sara.mine.map((entry) => entry.checklist.id)).toEqual(["c2"]);
+    expect(sara.takeable).toEqual([]);
+    const ali = planChecklists(day(), { staffId: "ali", rosteredTemplateIds: [] });
+    expect(ali.mine).toEqual([{ checklist: closing, covering: false, coveringFor: null }]);
+  });
+
+  it("offers an owned list to others only when every owner is away", () => {
+    const oneWorking = new Map([["c1", new Map([["ali", "leave" as const], ["omar", null]])]]);
+    expect(planChecklists(day({ absences: oneWorking }), { staffId: "sara", rosteredTemplateIds: [] }).takeable).toEqual([]);
+    expect(planChecklists(day({ absences: away }), { staffId: "sara", rosteredTemplateIds: [] }).takeable).toEqual([
+      { checklist: closing, absentNote: "Ali: on leave, Omar: day off" }
+    ]);
+  });
+
+  it("gives a taken list to whoever took it, and tells its owners", () => {
+    const covers = new Map([["c1", { coveredBy: "sara", absentNote: "Ali: on leave, Omar: day off" }]]);
+    const sara = planChecklists(day({ covers, absences: away }), { staffId: "sara", rosteredTemplateIds: [] });
+    expect(sara.mine).toEqual([{ checklist: closing, covering: true, coveringFor: "Ali: on leave, Omar: day off" }]);
+    expect(sara.takeable).toEqual([]);
+    const ali = planChecklists(day({ covers }), { staffId: "ali", rosteredTemplateIds: [] });
+    expect(ali.mine).toEqual([]);
+    expect(ali.coveredByOthers).toEqual([{ checklist: closing, coveredByName: "Sara" }]);
+    // Someone not involved sees nothing of it.
+    expect(planChecklists(day({ covers }), { staffId: "zaid", rosteredTemplateIds: [] }).mine).toEqual([]);
+  });
+
+  it("never offers a shift's list to someone not on that shift", () => {
+    const nightOwned = day({
+      owners: new Map([["c2", ["ali"]]]),
+      absences: new Map([["c2", new Map([["ali", "not_on_shift" as const]])]])
+    });
+    expect(planChecklists(nightOwned, { staffId: "sara", rosteredTemplateIds: [] }).takeable).toEqual([]);
+    expect(
+      planChecklists(nightOwned, { staffId: "sara", rosteredTemplateIds: ["t-night"] }).takeable.map((entry) => entry.checklist.id)
+    ).toEqual(["c2"]);
+  });
+});
+
+describe("owner messages", () => {
+  it("names the list, who is away and what to do", () => {
+    expect(absentNote(["ali", "gone"], new Map([["ali", "leave"]]), new Map([["ali", "Ali"]]))).toBe(
+      "Ali: on leave, Former staff: working"
+    );
+    expect(
+      ownerMissingAlertMessage({ restaurantName: "Chai Xpress", checklistName: "Opening", absentNote: "Ali: on leave", reminder: false })
+    ).toBe(
+      '📋 Chai Xpress: nobody owns Opening today (Ali: on leave). Ask someone on shift to tap "I\'ll do it today" on their staff page.'
+    );
+    expect(
+      ownerMissingAlertMessage({ restaurantName: "Chai Xpress", checklistName: "Opening", absentNote: "Ali: on leave", reminder: true })
+    ).toContain("⏰ Chai Xpress: still nobody has taken Opening today");
+    expect(
+      coverTakenMessage({ restaurantName: "Chai Xpress", staffName: "Sara", checklistName: "Opening", absentNote: "Ali: on leave" })
+    ).toBe("✅ Chai Xpress: Sara is doing Opening today (Ali: on leave).");
   });
 });

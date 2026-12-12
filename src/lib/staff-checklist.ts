@@ -45,6 +45,7 @@ export type ChecklistRun = {
   closed_at: string | null;
   closed_by: "staff" | "manager" | null;
   completed_at: string | null;
+  covering: boolean;
 };
 
 /** Duties as the staff page shows them: each with whether it's ticked. */
@@ -52,6 +53,8 @@ export type ChecklistView = {
   id: string;
   name: string;
   moment: ChecklistMoment;
+  /** Doing it for owners who aren't working, e.g. "Ali: on leave". */
+  coveringFor?: string | null;
   items: { id: string; label: string; done: boolean }[];
 };
 
@@ -217,4 +220,179 @@ export function runSummary(run: Pick<ChecklistRun, "closed_at" | "item_count" | 
   if (!run.closed_at || run.item_count === null || run.done_count === null) return "Still on shift";
   if (run.item_count === 0) return "Nothing to do";
   return run.done_count === run.item_count ? `All ${run.item_count} done` : `${run.done_count}/${run.item_count} done`;
+}
+
+// ---------------------------------------------------------------------------
+// Owners and cover
+// ---------------------------------------------------------------------------
+
+export const CHECKLIST_OWNERS_MAX = 20;
+/** Minutes after the first "nobody owns it" post before one reminder. */
+export const CHECKLIST_COVER_REMINDER_MINUTES = 30;
+
+export type OwnerAbsence = "leave" | "day_off" | "not_on_shift" | "not_clocked_in" | "left";
+
+export const OWNER_ABSENCE_LABELS: Record<OwnerAbsence, string> = {
+  leave: "on leave",
+  day_off: "day off",
+  not_on_shift: "not on this shift",
+  not_clocked_in: "not clocked in",
+  left: "no longer works here"
+};
+
+/** What the app knows about one owner on one work date. */
+export type OwnerDay = {
+  /** Employed that day (not left, joined already). */
+  employed: boolean;
+  onLeave: boolean;
+  /** Clocked in on that work date (still in or already out). */
+  clockedIn: boolean;
+  /** A "day off" entry on the roster. */
+  rosterDayOff: boolean;
+  /** Their usual weekly day off, with no shift rostered that day. */
+  usualDayOff: boolean;
+  /** Start of their first rostered shift that counts for the list (the list's shift, if it has one). */
+  shiftStartIso: string | null;
+};
+
+/**
+ * Why an owner won't do a list today, or null when they're working (or may
+ * still arrive). A list tied to a shift counts only owners rostered on that
+ * shift; one for every shift counts anyone clocked in, and someone with no
+ * roster that day is taken to be working unless on leave or their day off.
+ * Someone rostered who hasn't clocked in counts as absent only after the
+ * no-show grace, so a few minutes late raises nothing.
+ */
+export function ownerAbsence(
+  day: OwnerDay,
+  input: { nowIso: string; graceMinutes: number; tiedToShift: boolean }
+): OwnerAbsence | null {
+  if (!day.employed) return "left";
+  const overdue = (start: string) => Date.parse(input.nowIso) >= Date.parse(start) + input.graceMinutes * 60_000;
+  if (input.tiedToShift) {
+    if (!day.shiftStartIso) return day.onLeave ? "leave" : day.rosterDayOff ? "day_off" : "not_on_shift";
+    if (day.clockedIn) return null;
+    if (day.onLeave) return "leave";
+    return overdue(day.shiftStartIso) ? "not_clocked_in" : null;
+  }
+  if (day.clockedIn) return null;
+  if (day.onLeave) return "leave";
+  if (day.rosterDayOff) return "day_off";
+  if (day.shiftStartIso) return overdue(day.shiftStartIso) ? "not_clocked_in" : null;
+  if (day.usualDayOff) return "day_off";
+  return null;
+}
+
+/** "Ali: on leave, Sara: day off" */
+export function absentNote(
+  ownerIds: string[],
+  absences: Map<string, OwnerAbsence | null>,
+  names: Map<string, string>
+): string {
+  return ownerIds
+    .map((id) => {
+      const absence = absences.get(id);
+      return `${names.get(id) ?? "Former staff"}: ${absence ? OWNER_ABSENCE_LABELS[absence] : "working"}`;
+    })
+    .join(", ");
+}
+
+export type ChecklistCover = { coveredBy: string | null; absentNote: string | null };
+
+export type ChecklistDay = {
+  checklists: Checklist[];
+  /** Checklist id -> owner staff ids. */
+  owners: Map<string, string[]>;
+  /** Checklist id -> today's cover. */
+  covers: Map<string, ChecklistCover>;
+  /** Checklist id -> owner id -> absence (only computed when needed). */
+  absences: Map<string, Map<string, OwnerAbsence | null>> | null;
+  names: Map<string, string>;
+};
+
+/** What the staff page gets while someone is clocked in. */
+export type SessionChecklists = {
+  views: ChecklistView[];
+  /** Lists with no owner working that this person can take. */
+  takeable: { id: string; name: string; moment: ChecklistMoment; absentNote: string; itemCount: number }[];
+  /** Their own lists someone else is doing today. */
+  coveredByOthers: { id: string; name: string; coveredByName: string }[];
+};
+
+export const NO_SESSION_CHECKLISTS: SessionChecklists = { views: [], takeable: [], coveredByOthers: [] };
+
+export type ChecklistPlan = {
+  /** Lists this person ticks today. */
+  mine: { checklist: Checklist; covering: boolean; coveringFor: string | null }[];
+  /** Lists with no owner working that this person can take ("I'll do it today"). */
+  takeable: { checklist: Checklist; absentNote: string }[];
+  /** Their own lists someone else is doing today. */
+  coveredByOthers: { checklist: Checklist; coveredByName: string }[];
+};
+
+/** Whether every owner of a list is away (it has owners). */
+export function hasNoOwnerWorking(day: ChecklistDay, checklistId: string): boolean {
+  const owners = day.owners.get(checklistId) ?? [];
+  const absences = day.absences?.get(checklistId);
+  return owners.length > 0 && Boolean(absences) && owners.every((id) => absences?.get(id) != null);
+}
+
+/**
+ * What one person on shift sees. Lists without owners are everyone's, as
+ * before. A list with owners is theirs, unless someone else took it for the
+ * day; when no owner is working, anyone it applies to can take it.
+ */
+export function planChecklists(
+  day: ChecklistDay,
+  viewer: { staffId: string; rosteredTemplateIds: Iterable<string> }
+): ChecklistPlan {
+  const plan: ChecklistPlan = { mine: [], takeable: [], coveredByOthers: [] };
+  for (const checklist of checklistsForShift(day.checklists, viewer.rosteredTemplateIds)) {
+    const owners = day.owners.get(checklist.id) ?? [];
+    if (owners.length === 0) {
+      plan.mine.push({ checklist, covering: false, coveringFor: null });
+      continue;
+    }
+    const cover = day.covers.get(checklist.id);
+    const isOwner = owners.includes(viewer.staffId);
+    if (cover?.coveredBy) {
+      if (cover.coveredBy === viewer.staffId) {
+        plan.mine.push({ checklist, covering: !isOwner, coveringFor: isOwner ? null : cover.absentNote });
+      } else if (isOwner) {
+        plan.coveredByOthers.push({ checklist, coveredByName: day.names.get(cover.coveredBy) ?? "Someone" });
+      }
+      continue;
+    }
+    if (isOwner) {
+      plan.mine.push({ checklist, covering: false, coveringFor: null });
+    } else if (hasNoOwnerWorking(day, checklist.id)) {
+      plan.takeable.push({
+        checklist,
+        absentNote: absentNote(owners, day.absences?.get(checklist.id) ?? new Map(), day.names)
+      });
+    }
+  }
+  return plan;
+}
+
+export function ownerMissingAlertMessage(input: {
+  restaurantName: string;
+  checklistName: string;
+  absentNote: string;
+  reminder: boolean;
+}): string {
+  return input.reminder
+    ? `⏰ ${input.restaurantName}: still nobody has taken ${input.checklistName} today (${input.absentNote}). Ask someone on shift to tap "I'll do it today" on their staff page.`
+    : `📋 ${input.restaurantName}: nobody owns ${input.checklistName} today (${input.absentNote}). Ask someone on shift to tap "I'll do it today" on their staff page.`;
+}
+
+export function coverTakenMessage(input: {
+  restaurantName: string;
+  staffName: string;
+  checklistName: string;
+  absentNote: string | null;
+}): string {
+  return `✅ ${input.restaurantName}: ${input.staffName} is doing ${input.checklistName} today${
+    input.absentNote ? ` (${input.absentNote})` : ""
+  }.`;
 }

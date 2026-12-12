@@ -63,6 +63,9 @@ export function ShiftChecklist({
                 {done}/{checklist.items.length}
               </span>
             </div>
+            {checklist.coveringFor ? (
+              <p className="mt-0.5 text-xs font-semibold text-sky-800">You&apos;re covering today ({checklist.coveringFor}).</p>
+            ) : null}
             <ul className="mt-2 grid gap-1">
               {checklist.items.map((item) => (
                 <li key={item.id}>

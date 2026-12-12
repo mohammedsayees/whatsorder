@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { posAllowed } from "@/lib/plan-gates";
+import { runChecklistOwnerCheck } from "@/lib/staff-checklist-data";
 import { runNoShowCheck } from "@/lib/staff-no-show";
 import { runShiftReminders } from "@/lib/staff-shift-reminders";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -17,7 +18,8 @@ const MAX_SESSIONS = 200;
 
 /**
  * Called every few minutes by the WhatsApp Web connector (signed) with the
- * sessions it holds. Runs the staff no-show check and the shift reminders for
+ * sessions it holds. Runs the staff no-show check, the shift reminders and the
+ * "nobody owns this checklist today" alerts for
  * each restaurant whose WhatsApp Web connection is active and matches the
  * session.
  */
@@ -49,7 +51,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         typeof (item as { restaurantId?: unknown }).restaurantId === "string"
     )
     .slice(0, MAX_SESSIONS);
-  if (sessions.length === 0) return NextResponse.json({ ok: true, checked: 0, alerted: 0, reminded: 0 });
+  if (sessions.length === 0) {
+    return NextResponse.json({ ok: true, checked: 0, alerted: 0, reminded: 0, checklistAlerts: 0 });
+  }
 
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ ok: false, error: "Database unavailable" }, { status: 503 });
@@ -80,6 +84,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   let checked = 0;
   let alerted = 0;
   let reminded = 0;
+  let checklistAlerts = 0;
   for (const restaurantId of restaurantIds) {
     try {
       if (!(await posAllowed(restaurantId))) continue;
@@ -108,7 +113,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         reminderError instanceof Error ? reminderError.message : "unknown"
       );
     }
+    try {
+      const result = await runChecklistOwnerCheck(restaurantId, nowIso);
+      checklistAlerts += result.alerted + result.reminded;
+    } catch (checklistError) {
+      ok = false;
+      console.error(
+        "WhatsOrder checklist owner check failed",
+        checklistError instanceof Error ? checklistError.message : "unknown"
+      );
+    }
     if (ok) checked += 1;
   }
-  return NextResponse.json({ ok: true, checked, alerted, reminded });
+  return NextResponse.json({ ok: true, checked, alerted, reminded, checklistAlerts });
 }

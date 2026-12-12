@@ -298,3 +298,38 @@ describe("staff opening checklists migration", () => {
     expect(sql).toContain("raise exception 'checklist tables must not have write policies'");
   });
 });
+
+describe("staff checklist owners migration", () => {
+  const sql = readFileSync(
+    join(process.cwd(), "supabase/migrations/20270111090000_staff_checklist_owners.sql"),
+    "utf8"
+  ).toLowerCase();
+
+  it("ties owners and covers to the restaurant with tenant-consistent keys", () => {
+    for (const table of ["staff_checklist_owners", "staff_checklist_covers"]) {
+      const start = sql.indexOf(`create table if not exists public.${table}`);
+      expect(start).toBeGreaterThan(-1);
+      const body = sql.slice(start, sql.indexOf(");\n", start));
+      expect(body).toContain("restaurant_id uuid not null references public.restaurants(id)");
+      expect(body).toContain("references public.staff_checklists(id, restaurant_id)");
+      expect(body).toContain("references public.staff_members(id, restaurant_id)");
+    }
+    expect(sql).toContain("unique (checklist_id, work_date)");
+    expect(sql).toContain("covered_by_staff_id is null or covered_at is not null");
+  });
+
+  it("keeps writes service-role only and reads to management", () => {
+    expect(sql).not.toMatch(/for\s+(insert|update|delete|all)\s+to\s+(authenticated|anon)/);
+    expect(sql).not.toMatch(/grant\s+(all|insert|update|delete)[^;]*to\s+(authenticated|anon)/);
+    expect(sql.match(/array\['restaurant_admin', 'owner', 'manager'\]/g)).toHaveLength(2);
+    expect(sql).not.toMatch(/array\[[^\]]*'staff'/);
+    expect(sql).toContain("enable row level security");
+    expect(sql).toContain("raise exception 'checklist tables must not have write policies");
+    expect(sql).toContain("raise exception 'checklist tables must not grant writes to anon/authenticated");
+  });
+
+  it("adds the covering flag and the owner alert switch, on by default", () => {
+    expect(sql).toContain("add column if not exists covering boolean not null default false");
+    expect(sql).toContain("add column if not exists checklist_owner_alerts_enabled boolean not null default true");
+  });
+});

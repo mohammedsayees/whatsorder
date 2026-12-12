@@ -164,6 +164,49 @@ describe("saveChecklistAction", () => {
   });
 });
 
+describe("saveChecklistAction owners", () => {
+  const ali = "63000000-0000-4000-8000-0000000000aa";
+  const sara = "63000000-0000-4000-8000-0000000000bb";
+  const omar = "63000000-0000-4000-8000-0000000000cc";
+  function ownersForm(ownerIds: string[]) {
+    const data = form({ checklist_id: checklistId, name: "Opening", moment: "clock_in", items: "Boiler on", active: "on" });
+    for (const id of ownerIds) data.append("owner_ids", id);
+    return data;
+  }
+
+  it("adds and removes owners, checked to be this restaurant's staff", async () => {
+    const { admin, calls } = fakeAdmin({
+      "staff_checklists.update": { data: [{ id: checklistId }] },
+      "staff_checklist_items.select": { data: [] },
+      "staff_members.select": { data: [{ id: ali }, { id: sara }] },
+      "staff_checklist_owners.select": { data: [{ staff_id: sara }, { staff_id: omar }] }
+    });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    expect((await saveChecklistAction({}, ownersForm([ali, sara, ali]))).success).toBe("Saved.");
+    const members = calls.find((call) => call.table === "staff_members");
+    expect(members?.filters).toEqual([
+      ["restaurant_id", restaurantId],
+      ["id", [ali, sara]]
+    ]);
+    const removed = calls.find((call) => call.table === "staff_checklist_owners" && call.op === "delete");
+    expect(removed?.filters).toEqual([
+      ["restaurant_id", restaurantId],
+      ["checklist_id", checklistId],
+      ["staff_id", [omar]]
+    ]);
+    const added = calls.find((call) => call.table === "staff_checklist_owners" && call.op === "insert");
+    expect(added?.args[0]).toEqual([{ restaurant_id: restaurantId, checklist_id: checklistId, staff_id: ali }]);
+  });
+
+  it("refuses people from another restaurant and bad ids", async () => {
+    const { admin, calls } = fakeAdmin({ "staff_members.select": { data: [{ id: ali }] } });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    expect((await saveChecklistAction({}, ownersForm([ali, sara]))).error).toContain("no longer on staff");
+    expect((await saveChecklistAction({}, ownersForm(["nope"]))).error).toBeDefined();
+    expect(calls.some((call) => call.op !== "select")).toBe(false);
+  });
+});
+
 describe("deleteChecklistAction and saveChecklistAlertsAction", () => {
   it("deletes only this restaurant's checklist", async () => {
     const { admin, calls } = fakeAdmin();
@@ -182,8 +225,12 @@ describe("deleteChecklistAction and saveChecklistAlertsAction", () => {
   it("saves the alert switch on the restaurant's attendance settings", async () => {
     const { admin, calls } = fakeAdmin();
     vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
-    expect(await saveChecklistAlertsAction({}, form({ checklist_alerts_enabled: "on" }))).toEqual({ success: "Alerts on." });
-    expect(calls[0].args[0]).toMatchObject({ restaurant_id: restaurantId, checklist_alerts_enabled: true });
+    expect(await saveChecklistAlertsAction({}, form({ checklist_alerts_enabled: "on" }))).toEqual({ success: "Saved." });
+    expect(calls[0].args[0]).toMatchObject({
+      restaurant_id: restaurantId,
+      checklist_alerts_enabled: true,
+      checklist_owner_alerts_enabled: false
+    });
     expect(calls[0].args[1]).toEqual({ onConflict: "restaurant_id" });
   });
 });
