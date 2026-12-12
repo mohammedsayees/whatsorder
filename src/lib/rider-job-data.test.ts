@@ -3,8 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase", () => ({ getSupabaseAdmin: vi.fn() }));
 vi.mock("@/lib/notification-jobs", () => ({ scheduleOrderNotifications: vi.fn() }));
+vi.mock("@/lib/staff-breaks-data", () => ({ notifyRiderTrip: vi.fn() }));
+const afterTasks: Array<() => unknown> = [];
+vi.mock("next/server", () => ({ after: (task: () => unknown) => afterTasks.push(task) }));
 
 import { scheduleOrderNotifications } from "@/lib/notification-jobs";
+import { notifyRiderTrip } from "@/lib/staff-breaks-data";
 import { runRiderAction } from "@/lib/rider-job-data";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
@@ -32,7 +36,10 @@ function mockAdmin(options: {
 }
 
 describe("runRiderAction", () => {
-  beforeEach(() => vi.resetAllMocks());
+  beforeEach(() => {
+    vi.resetAllMocks();
+    afterTasks.length = 0;
+  });
 
   it("treats a malformed token as unknown without touching the database", async () => {
     mockAdmin({ assignment: null });
@@ -64,6 +71,12 @@ describe("runRiderAction", () => {
       target_restaurant_id: "restaurant-1"
     });
     expect(scheduleOrderNotifications).toHaveBeenCalledWith("restaurant-1");
+    // A staff member who is also the rider: the alert group hears about it after the response.
+    expect(afterTasks).toHaveLength(1);
+    await afterTasks[0]();
+    expect(notifyRiderTrip).toHaveBeenCalledWith(
+      expect.objectContaining({ restaurantId: "restaurant-1", assignmentId: "assignment-1", action: "delivered" })
+    );
   });
 
   it("does not re-notify the customer when nothing changed (a repeated tap)", async () => {
@@ -74,6 +87,7 @@ describe("runRiderAction", () => {
 
     expect(await runRiderAction(request)).toMatchObject({ status: "ok", state: "delivered" });
     expect(scheduleOrderNotifications).not.toHaveBeenCalled();
+    expect(afterTasks).toHaveLength(0);
   });
 
   it("returns business-rule failures as rejected and infrastructure failures as errors", async () => {

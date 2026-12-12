@@ -3,6 +3,7 @@
 import { useActionState, useState, useTransition } from "react";
 import { Loader2, LocateFixed } from "lucide-react";
 import { MAX_ALERT_PHONES, type LateRules } from "@/lib/staff-late";
+import { BREAK_ALERT_MODES, BREAK_ALERT_MODE_LABELS, type BreakSettings } from "@/lib/staff-breaks";
 import { CLOCK_LOCATION_MODES, CLOCK_LOCATION_MODE_LABELS, type ClockLocationMode } from "@/lib/staff-attendance";
 import {
   addAttendanceSessionAction,
@@ -11,6 +12,7 @@ import {
   loadWhatsAppGroupsAction,
   removeAttendanceSessionAction,
   saveAttendanceSettingsAction,
+  saveBreakSettingsAction,
   saveLateRulesAction,
   type AttendanceFormState,
   type WhatsAppGroupsState
@@ -369,6 +371,67 @@ export function LateRulesForm({ rules }: { rules: LateRules }) {
       <div className="flex flex-wrap items-center gap-3">
         <button className={`${buttonClass} bg-leaf text-white`} disabled={pending} type="submit">
           {pending ? <Loader2 className="animate-spin" size={14} /> : null} Save late rules
+        </button>
+        <Feedback state={state} />
+      </div>
+    </form>
+  );
+}
+
+export function BreakSettingsForm({ settings, hasGroup }: { settings: BreakSettings; hasGroup: boolean }) {
+  const [state, formAction, pending] = useActionState(saveBreakSettingsAction, initialState);
+  return (
+    <form action={formAction} className="grid gap-4">
+      <fieldset className="grid gap-2">
+        <legend className="text-sm font-black">What the WhatsApp group sees</legend>
+        {BREAK_ALERT_MODES.map((mode) => (
+          <label className="flex items-center gap-2 text-sm font-semibold" key={mode}>
+            <input defaultChecked={settings.alertsMode === mode} name="break_alerts_mode" type="radio" value={mode} />
+            {BREAK_ALERT_MODE_LABELS[mode]}
+          </label>
+        ))}
+        <p className="text-xs text-stone-500">
+          e.g. “☕ Ali on break at 3:10 pm (15 min) · still on shift: Sara”, then “↩️ Ali back from break at 3:24 pm (14
+          min)”. If nobody else would be at the cafe, the staff member is warned first and the group is told, unless this
+          is set to nothing. Over-time alerts also go to the alert numbers.
+          {hasGroup ? "" : " Choose a group under Late & no-show rules first."}
+        </p>
+      </fieldset>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="text-xs font-bold text-stone-600">
+          Break length when the roster has none (minutes)
+          <input
+            className={inputClass}
+            defaultValue={settings.breakAllowanceMinutes}
+            max={120}
+            min={5}
+            name="break_allowance_minutes"
+            type="number"
+          />
+        </label>
+        <label className="text-xs font-bold text-stone-600">
+          Errand length (minutes)
+          <input
+            className={inputClass}
+            defaultValue={settings.errandAllowanceMinutes}
+            max={240}
+            min={5}
+            name="errand_allowance_minutes"
+            type="number"
+          />
+        </label>
+      </div>
+      <p className="text-xs text-stone-500">
+        A break on the roster is the total for that shift, so two breaks share it. Over-time alerts go out{" "}
+        5 minutes after the time is up, once per break.
+      </p>
+      <label className="flex items-center gap-2 text-sm font-semibold">
+        <input defaultChecked={settings.riderTripAlertsEnabled} name="rider_trip_alerts_enabled" type="checkbox" />
+        Post when a clocked-in staff member who is also a rider leaves with an order and delivers it
+      </label>
+      <div className="flex flex-wrap items-center gap-3">
+        <button className={`${buttonClass} bg-leaf text-white`} disabled={pending} type="submit">
+          {pending ? <Loader2 className="animate-spin" size={14} /> : null} Save break settings
         </button>
         <Feedback state={state} />
       </div>

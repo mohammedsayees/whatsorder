@@ -4,6 +4,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
 import {
   AddAttendanceForm,
   AttendanceSessionEditor,
+  BreakSettingsForm,
   CafeLocationForm,
   ClockRequestDecisionForm,
   LateRulesForm
@@ -49,6 +50,8 @@ import { getRosterEntries, getRosterStaff } from "@/lib/staff-roster-data";
 import { approvedLeaveByDate } from "@/lib/staff-leave";
 import { getApprovedLeave } from "@/lib/staff-leave-data";
 import { describeDeductionRule } from "@/lib/staff-late";
+import { BREAK_ALERT_MODE_LABELS, breakMinutesBySession, overrunMinutes, type StaffBreak } from "@/lib/staff-breaks";
+import { getBreakSettings, getBreaksForSessions } from "@/lib/staff-breaks-data";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 
 export const dynamic = "force-dynamic";
@@ -118,6 +121,23 @@ export default async function StaffAttendancePage({
     getPendingClockRequests(session.restaurantId),
     getAttendanceSessions(session.restaurantId, statsFrom, today)
   ]);
+  const [breaks, breakSettings] = await Promise.all([
+    getBreaksForSessions(session.restaurantId, [...sessions, ...openSessions].map((s) => s.id)),
+    getBreakSettings(session.restaurantId)
+  ]);
+  const breakTotals = breakMinutesBySession(breaks, nowIso);
+  const openBreakBySession = new Map<string, StaffBreak>(
+    breaks.filter((item) => !item.ended_at).map((item) => [item.session_id, item])
+  );
+  const breakLabel = (sessionId: string) => {
+    const totals = breakTotals.get(sessionId);
+    if (!totals) return null;
+    const parts = [
+      totals.break ? `Breaks ${formatDuration(totals.break)}` : null,
+      totals.errand ? `Errands ${formatDuration(totals.errand)}` : null
+    ].filter(Boolean);
+    return parts.length ? parts.join(" · ") : "Break under 1m";
+  };
   const staffPunches = recentSessions.flatMap((s) => [
     s.in_source === "staff_link" ? s.in_location_status : null,
     s.out_source === "staff_link" ? s.out_location_status : null
@@ -201,12 +221,29 @@ export default async function StaffAttendancePage({
           <p className="mt-2 text-sm text-stone-600">Nobody is clocked in.</p>
         ) : (
           <ul className="mt-2 flex flex-wrap gap-2">
-            {workingNow.map((s) => (
-              <li className="rounded-full bg-mint px-3 py-1 text-sm font-bold text-leaf" key={s.id}>
-                {names.get(s.staff_id) ?? "Staff"} · since {time(s.clock_in_at)}
-                <LocationBadge distance={s.in_distance_m} status={s.in_location_status} />
-              </li>
-            ))}
+            {workingNow.map((s) => {
+              const away = openBreakBySession.get(s.id);
+              const over = away ? overrunMinutes(away, nowIso) : 0;
+              return (
+                <li
+                  className={`rounded-full px-3 py-1 text-sm font-bold ${
+                    away ? (over > 0 ? "bg-rose-50 text-rose-700" : "bg-amber-100 text-amber-900") : "bg-mint text-leaf"
+                  }`}
+                  key={s.id}
+                >
+                  {names.get(s.staff_id) ?? "Staff"} · since {time(s.clock_in_at)}
+                  <LocationBadge distance={s.in_distance_m} status={s.in_location_status} />
+                  {away ? (
+                    <span>
+                      {" · "}
+                      {away.kind === "break" ? "on break" : `errand${away.reason ? `: ${away.reason}` : ""}`} since{" "}
+                      {time(away.started_at)}
+                      {over > 0 ? ` (${over} min over)` : ""}
+                    </span>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         )}
         {forgotten.length > 0 ? (
@@ -344,6 +381,9 @@ export default async function StaffAttendancePage({
                               {s.in_source === "manager" || s.out_source === "manager" ? (
                                 <span className="ml-1 text-[11px] text-stone-500">(entered by manager)</span>
                               ) : null}
+                              {breakLabel(s.id) ? (
+                                <span className="ml-1 text-[11px] font-bold text-stone-600">{breakLabel(s.id)}</span>
+                              ) : null}
                               <AttendanceSessionEditor
                                 clockIn={toLocalInputValue(s.clock_in_at, utcOffset)}
                                 clockOut={toLocalInputValue(s.clock_out_at, utcOffset)}
@@ -446,6 +486,22 @@ export default async function StaffAttendancePage({
           </div>
         ) : (
           <p className="mt-2 text-xs font-bold text-stone-500">Only the owner can change these rules.</p>
+        )}
+      </section>
+
+      <section aria-label="Breaks" className={cardClass} id="breaks">
+        <h2 className="text-lg font-black">Breaks &amp; errands</h2>
+        <p className="mt-1 text-sm text-stone-600">
+          Staff tap “Start break” or “Out on errand” on their link and “I&apos;m back” when they return. Breaks are paid:
+          worked time still runs from clock-in to clock-out. Clocking out ends any open break. Group sees:{" "}
+          {BREAK_ALERT_MODE_LABELS[breakSettings.alertsMode].toLowerCase()}.
+        </p>
+        {canViewStaffSalaries(session.role) ? (
+          <div className="mt-4">
+            <BreakSettingsForm hasGroup={Boolean(lateRules.alertGroupJid)} settings={breakSettings} />
+          </div>
+        ) : (
+          <p className="mt-2 text-xs font-bold text-stone-500">Only the owner can change these settings.</p>
         )}
       </section>
 

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getRestaurantLocalization } from "@/lib/localization";
 import { STAFF_MANAGEMENT_ROLES, STAFF_SALARY_ROLES } from "@/lib/staff";
 import { parseLateRules } from "@/lib/staff-late";
+import { BREAK_ALERT_MODE_LABELS, parseBreakSettings } from "@/lib/staff-breaks";
 import { normalizeCustomerPhone } from "@/lib/whatsapp";
 import { listWhatsAppWebGroups } from "@/lib/whatsapp-integration";
 import {
@@ -159,6 +160,40 @@ export async function saveLateRulesAction(_previous: AttendanceFormState, formDa
   revalidateAttendance();
   revalidatePath("/admin/staff/payroll");
   return { success: "Late rules saved." };
+}
+
+/**
+ * Owner only: what the alert group sees about breaks, errands and staff
+ * delivery trips, and how long a break may last. (Managers can't quieten the
+ * reporting on themselves.)
+ */
+export async function saveBreakSettingsAction(_previous: AttendanceFormState, formData: FormData): Promise<AttendanceFormState> {
+  const session = await requireRestaurantRole([...STAFF_SALARY_ROLES]);
+  const admin = getSupabaseAdmin();
+  if (!admin) return { error: "Attendance is unavailable." };
+  const parsed = parseBreakSettings({
+    alertsMode: field(formData, "break_alerts_mode", 10),
+    breakAllowanceMinutes: field(formData, "break_allowance_minutes", 4),
+    errandAllowanceMinutes: field(formData, "errand_allowance_minutes", 4),
+    riderTripAlertsEnabled: formData.get("rider_trip_alerts_enabled") === "on"
+  });
+  if (!parsed.ok) return { error: parsed.error };
+  const settings = parsed.value;
+  const { error } = await admin.from("staff_attendance_settings").upsert(
+    {
+      restaurant_id: session.restaurantId,
+      break_alerts_mode: settings.alertsMode,
+      break_allowance_minutes: settings.breakAllowanceMinutes,
+      errand_allowance_minutes: settings.errandAllowanceMinutes,
+      rider_trip_alerts_enabled: settings.riderTripAlertsEnabled,
+      updated_by_user_id: session.userId,
+      updated_at: new Date().toISOString()
+    },
+    { onConflict: "restaurant_id" }
+  );
+  if (error) return { error: "The break settings could not be saved. Please try again." };
+  revalidateAttendance();
+  return { success: `Saved. Group sees: ${BREAK_ALERT_MODE_LABELS[settings.alertsMode].toLowerCase()}.` };
 }
 
 export type WhatsAppGroupsState = {
