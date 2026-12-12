@@ -154,7 +154,7 @@ export async function clockAction(_previous: ClockState, formData: FormData): Pr
       .select("id");
     if (error) return { error: "Couldn't clock you out. Please try again." };
     if (!data || data.length === 0) return { error: "You're not clocked in." };
-    // Record the closing checklist. Never fails the punch.
+    // Record the shift's checklists. Never fails the punch.
     try {
       checklistOutcomes = await closeChecklistRuns({
         restaurantId: staff.restaurantId,

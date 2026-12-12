@@ -2,7 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { STAFF_MANAGEMENT_ROLES } from "@/lib/staff";
-import { CHECKLISTS_MAX, parseChecklistItems, parseChecklistName, planItemChanges } from "@/lib/staff-checklist";
+import {
+  CHECKLISTS_MAX,
+  isChecklistMoment,
+  parseChecklistItems,
+  parseChecklistName,
+  planItemChanges
+} from "@/lib/staff-checklist";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
@@ -26,7 +32,7 @@ function revalidateChecklists() {
   revalidatePath("/admin/staff/checklists");
 }
 
-/** Create a checklist, or change its name, shift, on/off switch and duties. */
+/** Create a checklist, or change its name, when it's for, shift, on/off switch and duties. */
 export async function saveChecklistAction(_previous: ChecklistFormState, formData: FormData): Promise<ChecklistFormState> {
   const session = await managers();
   const admin = getSupabaseAdmin();
@@ -50,6 +56,8 @@ export async function saveChecklistAction(_previous: ChecklistFormState, formDat
     if (!template) return { error: "That shift no longer exists. Refresh and try again." };
   }
   const active = formData.get("active") === "on";
+  const moment = field(formData, "moment", 20);
+  if (!isChecklistMoment(moment)) return { error: "Choose start or end of shift." };
 
   let id = checklistId;
   if (!id) {
@@ -64,6 +72,7 @@ export async function saveChecklistAction(_previous: ChecklistFormState, formDat
       .insert({
         restaurant_id: session.restaurantId,
         name: name.value,
+        moment,
         shift_template_id: templateId,
         active,
         created_by_user_id: session.userId
@@ -75,7 +84,7 @@ export async function saveChecklistAction(_previous: ChecklistFormState, formDat
   } else {
     const { data, error } = await admin
       .from("staff_checklists")
-      .update({ name: name.value, shift_template_id: templateId, active })
+      .update({ name: name.value, moment, shift_template_id: templateId, active })
       .eq("id", id)
       .eq("restaurant_id", session.restaurantId)
       .select("id");

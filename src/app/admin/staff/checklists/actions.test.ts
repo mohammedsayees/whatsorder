@@ -66,7 +66,13 @@ describe("saveChecklistAction", () => {
 
     const result = await saveChecklistAction(
       {},
-      form({ name: " Closing ", items: "- Gas valve off\nFloor mopped\n", active: "on", restaurant_id: "other" })
+      form({
+        name: " Closing ",
+        moment: "clock_out",
+        items: "- Gas valve off\nFloor mopped\n",
+        active: "on",
+        restaurant_id: "other"
+      })
     );
 
     expect(result.success).toContain("Checklist added");
@@ -74,6 +80,7 @@ describe("saveChecklistAction", () => {
     expect(calls.find((call) => call.table === "staff_checklists" && call.op === "insert")?.args[0]).toEqual({
       restaurant_id: restaurantId,
       name: "Closing",
+      moment: "clock_out",
       shift_template_id: null,
       active: true,
       created_by_user_id: "user-1"
@@ -98,12 +105,12 @@ describe("saveChecklistAction", () => {
 
     const result = await saveChecklistAction(
       {},
-      form({ checklist_id: checklistId, name: "Closing", items: "Floor mopped\nGas valve off" })
+      form({ checklist_id: checklistId, name: "Opening", moment: "clock_in", items: "Floor mopped\nGas valve off" })
     );
 
     expect(result).toEqual({ success: "Saved." });
     const listUpdate = calls.find((call) => call.table === "staff_checklists" && call.op === "update");
-    expect(listUpdate?.args[0]).toEqual({ name: "Closing", shift_template_id: null, active: false });
+    expect(listUpdate?.args[0]).toEqual({ name: "Opening", moment: "clock_in", shift_template_id: null, active: false });
     expect(listUpdate?.filters).toEqual([
       ["id", checklistId],
       ["restaurant_id", restaurantId]
@@ -126,7 +133,7 @@ describe("saveChecklistAction", () => {
   it("only accepts this restaurant's shifts and checklists", async () => {
     const missingTemplate = fakeAdmin({ "staff_shift_templates.select": { data: null } });
     vi.mocked(getSupabaseAdmin).mockReturnValue(missingTemplate.admin as never);
-    const result = await saveChecklistAction({}, form({ name: "Closing", items: "Gas", shift_template_id: templateId }));
+    const result = await saveChecklistAction({}, form({ name: "Closing", moment: "clock_out", items: "Gas", shift_template_id: templateId }));
     expect(result.error).toContain("shift no longer exists");
     expect(missingTemplate.calls[0].filters).toEqual([
       ["id", templateId],
@@ -136,7 +143,7 @@ describe("saveChecklistAction", () => {
 
     const otherList = fakeAdmin({ "staff_checklists.update": { data: [] } });
     vi.mocked(getSupabaseAdmin).mockReturnValue(otherList.admin as never);
-    expect((await saveChecklistAction({}, form({ checklist_id: checklistId, name: "Closing", items: "Gas" }))).error).toBe(
+    expect((await saveChecklistAction({}, form({ checklist_id: checklistId, name: "Closing", moment: "clock_out", items: "Gas" }))).error).toBe(
       "That checklist no longer exists."
     );
     expect(otherList.calls.some((call) => call.table === "staff_checklist_items")).toBe(false);
@@ -148,7 +155,12 @@ describe("saveChecklistAction", () => {
     expect((await saveChecklistAction({}, form({ name: " ", items: "Gas" }))).error).toContain("name");
 
     vi.mocked(getSupabaseAdmin).mockReturnValue(fakeAdmin({ "staff_checklists.select": { data: null, count: 10 } }).admin as never);
-    expect((await saveChecklistAction({}, form({ name: "Closing", items: "Gas" }))).error).toContain("up to 10");
+    expect((await saveChecklistAction({}, form({ name: "Closing", moment: "clock_out", items: "Gas" }))).error).toContain(
+      "up to 10"
+    );
+    expect((await saveChecklistAction({}, form({ name: "Closing", moment: "lunch", items: "Gas" }))).error).toBe(
+      "Choose start or end of shift."
+    );
   });
 });
 

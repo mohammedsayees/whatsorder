@@ -5,7 +5,7 @@ import { ChecklistAlertsForm, ChecklistEditForm, DeleteChecklistForm } from "@/c
 import { formatRestaurantTime } from "@/lib/date-time";
 import { STAFF_MANAGEMENT_ROLES } from "@/lib/staff";
 import { getLateRules } from "@/lib/staff-attendance-data";
-import { runSummary } from "@/lib/staff-checklist";
+import { CHECKLIST_MOMENT_LABELS, runSummary, type ChecklistMoment } from "@/lib/staff-checklist";
 import { getChecklistAlertsEnabled, getChecklists, getRecentRuns } from "@/lib/staff-checklist-data";
 import { getStaffDirectory, staffToday } from "@/lib/staff-data";
 import { hasAlertTargets } from "@/lib/staff-late";
@@ -39,6 +39,15 @@ export default async function StaffChecklistsPage({ searchParams }: { searchPara
   const closedRuns = runs.filter((run) => run.closed_at);
   const shownRuns = onlyMissed ? missedRuns : runs;
   const fullyDone = closedRuns.filter((run) => run.item_count !== null && run.done_count === run.item_count).length;
+  // A restaurant with a closing list but no opening list is offered the opening one next.
+  const hasMoment = (moment: ChecklistMoment) => checklists.some((checklist) => checklist.moment === moment);
+  const nextMoment: ChecklistMoment = hasMoment("clock_out") && !hasMoment("clock_in") ? "clock_in" : "clock_out";
+  const newHeading =
+    checklists.length === 0
+      ? "Add your first checklist"
+      : nextMoment === "clock_in"
+        ? "Add an opening checklist"
+        : "Add another checklist";
   const dayLabel = (date: string) =>
     date === today ? "Today" : date === addDays(today, -1) ? "Yesterday" : `${WEEKDAY_LABELS[isoWeekday(date) - 1]} ${shortDate(date)}`;
 
@@ -49,9 +58,10 @@ export default async function StaffChecklistsPage({ searchParams }: { searchPara
       </Link>
       <h1 className="mt-2 text-3xl font-black">Checklists</h1>
       <p className="mt-2 max-w-3xl text-sm text-stone-600">
-        Duties your team ticks on their staff page before they clock out: gas off, fridges closed, floor mopped. Each
-        tick is saved with its time. Clocking out is never blocked: if something isn&apos;t done, they give a reason and
-        you see it here.
+        Duties your team ticks on their staff page. Opening lists show right after they clock in (lights on, fridge
+        temperatures checked, float counted); closing lists are for before they clock out (gas off, fridges closed,
+        floor mopped). Each tick is saved with its time. Clocking out is never blocked: if something isn&apos;t done,
+        they give a reason and you see it here.
       </p>
 
       <section aria-label="Checklist results" className={card}>
@@ -89,6 +99,7 @@ export default async function StaffChecklistsPage({ searchParams }: { searchPara
                   </div>
                   <p className="text-xs text-stone-500">
                     {dayLabel(run.work_date)}
+                    {run.completed_at ? ` · all done by ${formatRestaurantTime(run.completed_at, restaurant)}` : ""}
                     {run.closed_at
                       ? ` · clocked out ${formatRestaurantTime(run.closed_at, restaurant)}${run.closed_by === "manager" ? " by a manager" : ""}`
                       : ""}
@@ -126,7 +137,7 @@ export default async function StaffChecklistsPage({ searchParams }: { searchPara
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-lg font-black">{checklist.name}</h2>
             <p className={`text-xs font-black ${checklist.active ? "text-leaf" : "text-stone-500"}`}>
-              {checklist.active ? "On" : "Off"} ·{" "}
+              {checklist.active ? "On" : "Off"} · {CHECKLIST_MOMENT_LABELS[checklist.moment]} ·{" "}
               {checklist.shift_template_id
                 ? `${templateNames.get(checklist.shift_template_id) ?? "One"} shift only`
                 : "Every shift"}{" "}
@@ -138,6 +149,7 @@ export default async function StaffChecklistsPage({ searchParams }: { searchPara
               checklist={{
                 id: checklist.id,
                 name: checklist.name,
+                moment: checklist.moment,
                 shift_template_id: checklist.shift_template_id,
                 active: checklist.active,
                 items: checklist.items.map((item) => item.label)
@@ -152,13 +164,13 @@ export default async function StaffChecklistsPage({ searchParams }: { searchPara
       ))}
 
       <section aria-label="New checklist" className={card}>
-        <h2 className="text-lg font-black">{checklists.length === 0 ? "Add your closing checklist" : "Add another checklist"}</h2>
+        <h2 className="text-lg font-black">{newHeading}</h2>
         <p className="mt-1 text-sm text-stone-600">
           Keep it short: 5 to 8 duties that really matter get done; long lists get ticked without looking.
           {templates.length === 0 ? " To show a list only to one shift, add shift times in the duty roster first." : ""}
         </p>
         <div className="mt-3">
-          <ChecklistEditForm checklist={null} templates={templates} />
+          <ChecklistEditForm checklist={null} defaultMoment={nextMoment} key={nextMoment} templates={templates} />
         </div>
       </section>
     </main>

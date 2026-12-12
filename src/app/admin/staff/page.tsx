@@ -55,7 +55,7 @@ export default async function AdminStaffPage({
       <p className="text-sm font-bold uppercase tracking-wide text-leaf">Team</p>
       <h1 className="text-3xl font-black">Staff</h1>
       <p className="mt-2 max-w-3xl text-stone-600">
-        Keep each person&apos;s joining date, documents, duty roster, attendance, closing checklists, leave, payroll, salary advances, staff feedback and private staff link in
+        Keep each person&apos;s joining date, documents, duty roster, attendance, opening and closing checklists, leave, payroll, salary advances, staff feedback and private staff link in
         one place.
       </p>
       <Link

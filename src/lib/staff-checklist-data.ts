@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+  isChecklistMoment,
   checklistOutcome,
   checklistView,
   checklistsForShift,
@@ -18,7 +19,7 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 // scoped by restaurant_id.
 
 export const RUN_COLUMNS =
-  "id,staff_id,session_id,work_date,checklist_id,checklist_name,item_count,done_count,missed_items,skip_reason,closed_at,closed_by";
+  "id,staff_id,session_id,work_date,checklist_id,checklist_name,item_count,done_count,missed_items,skip_reason,closed_at,closed_by,completed_at";
 
 function requireAdmin() {
   const admin = getSupabaseAdmin();
@@ -32,7 +33,7 @@ export async function getChecklists(restaurantId: string): Promise<Checklist[]> 
   const [lists, items] = await Promise.all([
     admin
       .from("staff_checklists")
-      .select("id,name,shift_template_id,active")
+      .select("id,name,moment,shift_template_id,active")
       .eq("restaurant_id", restaurantId)
       .order("created_at", { ascending: true })
       .limit(50),
@@ -51,8 +52,9 @@ export async function getChecklists(restaurantId: string): Promise<Checklist[]> 
       { id: item.id, label: item.label, sort_order: item.sort_order }
     ]);
   }
-  return ((lists.data ?? []) as Omit<Checklist, "items">[]).map((list) => ({
+  return ((lists.data ?? []) as (Omit<Checklist, "items" | "moment"> & { moment: string })[]).map((list) => ({
     ...list,
+    moment: isChecklistMoment(list.moment) ? list.moment : "clock_out",
     items: byList.get(list.id) ?? []
   }));
 }
@@ -80,20 +82,21 @@ async function getSessionRuns(restaurantId: string, sessionId: string) {
     .eq("session_id", sessionId);
   if (error) throw new Error("Checklists could not be loaded.");
   const runs = (data ?? []) as RunRow[];
-  const ticks = new Map<string, Set<string>>();
+  // Run id -> ticked duty id -> when it was ticked.
+  const ticks = new Map<string, Map<string, string>>();
   if (runs.length > 0) {
     const { data: tickRows, error: tickError } = await admin
       .from("staff_checklist_ticks")
-      .select("run_id,item_id")
+      .select("run_id,item_id,checked_at")
       .eq("restaurant_id", restaurantId)
       .in(
         "run_id",
         runs.map((run) => run.id)
       );
     if (tickError) throw new Error("Checklists could not be loaded.");
-    for (const tick of (tickRows ?? []) as { run_id: string; item_id: string | null }[]) {
+    for (const tick of (tickRows ?? []) as { run_id: string; item_id: string | null; checked_at: string }[]) {
       if (!tick.item_id) continue;
-      ticks.set(tick.run_id, (ticks.get(tick.run_id) ?? new Set()).add(tick.item_id));
+      ticks.set(tick.run_id, (ticks.get(tick.run_id) ?? new Map()).set(tick.item_id, tick.checked_at));
     }
   }
   return { runs, ticks };
@@ -110,7 +113,7 @@ export async function getChecklistViewsForSession(
   ]);
   return checklists.map((checklist) => {
     const run = runs.find((candidate) => candidate.checklist_id === checklist.id);
-    return checklistView(checklist, (run && ticks.get(run.id)) || new Set());
+    return checklistView(checklist, (run && ticks.get(run.id)) || new Map());
   });
 }
 
@@ -229,7 +232,7 @@ export async function closeChecklistRuns(input: {
         checklist
       }));
     if (run.closed_at) continue;
-    const outcome = checklistOutcome(checklist, ticks.get(run.id) ?? new Set());
+    const outcome = checklistOutcome(checklist, ticks.get(run.id) ?? new Map());
     const { data, error } = await admin
       .from("staff_checklist_runs")
       .update({
@@ -239,7 +242,8 @@ export async function closeChecklistRuns(input: {
         missed_items: outcome.missed,
         skip_reason: outcome.missed.length > 0 ? input.skipReason : null,
         closed_at: closedAt,
-        closed_by: input.closedBy
+        closed_by: input.closedBy,
+        completed_at: outcome.completedAt
       })
       .eq("id", run.id)
       .eq("restaurant_id", input.restaurantId)

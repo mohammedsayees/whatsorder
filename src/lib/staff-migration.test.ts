@@ -281,3 +281,20 @@ describe("staff closing checklists migration", () => {
     expect(sql).toContain("done_count <= item_count");
   });
 });
+
+describe("staff opening checklists migration", () => {
+  const sql = readFileSync(
+    join(process.cwd(), "supabase/migrations/20270110090000_staff_opening_checklists.sql"),
+    "utf8"
+  ).toLowerCase();
+
+  it("allows opening lists and records completion only for fully done, closed runs", () => {
+    expect(sql).toContain("check (moment in ('clock_in', 'clock_out'))");
+    expect(sql).toContain("completed_at is null or (closed_at is not null and item_count > 0 and done_count = item_count)");
+  });
+
+  it("changes no policy or grant", () => {
+    expect(sql).not.toMatch(/^\s*(create policy|grant|revoke)\b/m);
+    expect(sql).toContain("raise exception 'checklist tables must not have write policies'");
+  });
+});

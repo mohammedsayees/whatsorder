@@ -10,7 +10,7 @@ import {
   type ClockState
 } from "@/app/staff/[token]/clock-actions";
 import { tickChecklistItemAction } from "@/app/staff/[token]/checklist-actions";
-import { ClosingChecklist } from "@/components/staff/ClosingChecklist";
+import { ShiftChecklist } from "@/components/staff/ShiftChecklist";
 import { CHECKLIST_SKIP_REASON_MAX, missedCount, type ChecklistView } from "@/lib/staff-checklist";
 
 const initialState: ClockState = {};
@@ -26,7 +26,7 @@ type Position = { latitude: string; longitude: string; accuracy: string } | null
  * Clock in/out. Asks the phone for its location once, at the tap, then sends
  * the punch. When the restaurant requires being at the cafe and the punch is
  * refused, the person can ask a manager to approve it instead. While clocked
- * in, shows the closing checklist; clocking out with duties left undone asks
+ * in, shows the shift's opening and closing checklists; clocking out with duties left undone asks
  * for a reason but never blocks the punch.
  */
 export function ClockCard({
@@ -202,7 +202,7 @@ export function ClockCard({
         </div>
       ) : null}
 
-      <ClosingChecklist checklists={shownLists} error={tickError} onToggle={toggleTick} saving={savingTicks} />
+      <ShiftChecklist checklists={shownLists} error={tickError} onToggle={toggleTick} saving={savingTicks} />
 
       {confirmingSkip && missed > 0 ? (
         <div className="mt-4 grid gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
