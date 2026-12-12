@@ -29,7 +29,7 @@ const initialState: StaffFormState = {};
 const initialLinkState: StaffLinkState = {};
 
 export const staffInputClass =
-  "focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2 text-sm font-semibold";
+  "focus-ring mt-1 block w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm font-semibold";
 const labelClass = "text-xs font-bold text-stone-700";
 const buttonClass =
   "focus-ring inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-black disabled:opacity-60";
@@ -76,7 +76,7 @@ function Field({
   );
 }
 
-function ProfileFields({ member }: { member?: StaffMember }) {
+function ProfileFields({ member, defaultJoiningDate }: { member?: StaffMember; defaultJoiningDate?: string }) {
   return (
     <>
       <Field label="Full name">
@@ -112,7 +112,7 @@ function ProfileFields({ member }: { member?: StaffMember }) {
         </select>
       </Field>
       <Field label="Joining date">
-        <input className={staffInputClass} defaultValue={member?.joining_date} name="joining_date" required type="date" />
+        <input className={staffInputClass} defaultValue={member?.joining_date ?? defaultJoiningDate} name="joining_date" required type="date" />
       </Field>
       <Field label="Usual day off" hint="Used to fill days off on the roster.">
         <select className={staffInputClass} defaultValue={member?.weekly_day_off ?? ""} name="weekly_day_off">
@@ -136,11 +136,11 @@ function ProfileFields({ member }: { member?: StaffMember }) {
   );
 }
 
-export function AddStaffForm() {
+export function AddStaffForm({ defaultJoiningDate }: { defaultJoiningDate?: string }) {
   const [state, formAction, pending] = useActionState(createStaffMemberAction, initialState);
   return (
     <form action={formAction} className="grid gap-3 sm:grid-cols-2">
-      <ProfileFields />
+      <ProfileFields defaultJoiningDate={defaultJoiningDate} />
       <Field label="Notes (optional)">
         <input className={staffInputClass} maxLength={1000} name="notes" />
       </Field>

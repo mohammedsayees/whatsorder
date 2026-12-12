@@ -133,7 +133,7 @@ describe("service length", () => {
 
   it("labels service length", () => {
     expect(serviceLengthLabel("2025-03-10", "2026-12-06")).toBe("1 yr 8 mo");
-    expect(serviceLengthLabel("2026-12-01", "2026-12-06")).toBe("Under 1 month");
+    expect(serviceLengthLabel("2026-12-01", "2026-12-06")).toBe("Under 1 mo");
     expect(serviceLengthLabel("2027-01-01", "2026-12-06")).toBe("Starts soon");
   });
 });
