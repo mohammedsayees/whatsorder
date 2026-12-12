@@ -223,7 +223,7 @@ export function serviceLengthLabel(joiningDate: string, today: string): string {
   const parts: string[] = [];
   if (years) parts.push(`${years} yr${years === 1 ? "" : "s"}`);
   if (months) parts.push(`${months} mo`);
-  return parts.length ? parts.join(" ") : "Under 1 month";
+  return parts.length ? parts.join(" ") : "Under 1 mo";
 }
 
 /** UAE IBAN-style: two letters, then 13–32 letters/digits, spaces removed. */

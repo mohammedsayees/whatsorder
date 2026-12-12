@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Banknote, CalendarDays, ChevronRight, Clock, ListChecks, MessageSquareText, Plane, Wallet } from "lucide-react";
-import { AddStaffForm } from "@/components/admin/StaffForms";
+import { Fragment } from "react";
+import { Banknote, CalendarDays, ChevronRight, Clock, ListChecks, MessageSquareText, Plane, Plus, Wallet } from "lucide-react";
 import { formatRestaurantDate } from "@/lib/date-time";
 import {
   STAFF_MANAGEMENT_ROLES,
@@ -24,6 +24,12 @@ const statusTone: Record<StaffStatus, string> = {
   active: "bg-emerald-50 text-emerald-800",
   on_notice: "bg-amber-100 text-amber-900",
   left: "bg-stone-100 text-stone-600"
+};
+
+const linkTone: Record<StaffLinkStatus, string> = {
+  none: "bg-amber-50 text-amber-900",
+  waiting: "bg-stone-100 text-stone-700",
+  active: "bg-emerald-50 text-emerald-800"
 };
 
 const linkLabel: Record<StaffLinkStatus, string> = {
@@ -49,61 +55,50 @@ export default async function AdminStaffPage({
   const visible = showLeft ? staff : staff.filter((member) => member.status !== "left");
   const leftCount = staff.length - staff.filter((member) => member.status !== "left").length;
   const dateLabel = (value: string) => formatRestaurantDate(`${value}T12:00:00Z`, restaurant);
+  const canSeePay = canViewStaffSalaries(session.role);
+  const sections = [
+    { href: "/admin/staff/roster", label: "Duty roster", Icon: CalendarDays },
+    { href: "/admin/staff/attendance", label: "Attendance", Icon: Clock },
+    { href: "/admin/staff/checklists", label: "Checklists", Icon: ListChecks },
+    { href: "/admin/staff/leave", label: "Leave", Icon: Plane },
+    { href: "/admin/staff/feedback", label: "Feedback", Icon: MessageSquareText },
+    ...(canSeePay
+      ? [
+          { href: "/admin/staff/payroll", label: "Payroll", Icon: Wallet },
+          { href: "/admin/staff/advances", label: "Advances", Icon: Banknote }
+        ]
+      : [])
+  ];
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 pb-28 sm:px-6 lg:px-8">
-      <p className="text-sm font-bold uppercase tracking-wide text-leaf">Team</p>
-      <h1 className="text-3xl font-black">Staff</h1>
-      <p className="mt-2 max-w-3xl text-stone-600">
-        Keep each person&apos;s joining date, documents, duty roster, attendance, opening and closing checklists, leave, payroll, salary advances, staff feedback and private staff link in
-        one place.
-      </p>
-      <Link
-        className="focus-ring mt-4 inline-flex items-center gap-2 rounded-lg bg-stone-900 px-4 py-2 text-sm font-black text-white"
-        href="/admin/staff/roster"
-      >
-        <CalendarDays size={16} /> Duty roster
-      </Link>
-      <Link
-        className="focus-ring ml-2 mt-4 inline-flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-4 py-2 text-sm font-black"
-        href="/admin/staff/attendance"
-      >
-        <Clock size={16} /> Attendance
-      </Link>
-      <Link
-        className="focus-ring ml-2 mt-4 inline-flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-4 py-2 text-sm font-black"
-        href="/admin/staff/checklists"
-      >
-        <ListChecks size={16} /> Checklists
-      </Link>
-      <Link
-        className="focus-ring ml-2 mt-4 inline-flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-4 py-2 text-sm font-black"
-        href="/admin/staff/leave"
-      >
-        <Plane size={16} /> Leave
-      </Link>
-      <Link
-        className="focus-ring ml-2 mt-4 inline-flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-4 py-2 text-sm font-black"
-        href="/admin/staff/feedback"
-      >
-        <MessageSquareText size={16} /> Feedback
-      </Link>
-      {canViewStaffSalaries(session.role) ? (
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-sm font-bold uppercase tracking-wide text-leaf">Team</p>
+          <h1 className="text-3xl font-black">Staff</h1>
+        </div>
         <Link
-          className="focus-ring ml-2 mt-4 inline-flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-4 py-2 text-sm font-black"
-          href="/admin/staff/payroll"
+          className="focus-ring inline-flex items-center gap-2 rounded-lg bg-stone-900 px-4 py-2 text-sm font-black text-white"
+          href="/admin/staff/new"
         >
-          <Wallet size={16} /> Payroll
+          <Plus size={16} /> Add staff
         </Link>
-      ) : null}
-      {canViewStaffSalaries(session.role) ? (
-        <Link
-          className="focus-ring ml-2 mt-4 inline-flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-4 py-2 text-sm font-black"
-          href="/admin/staff/advances"
-        >
-          <Banknote size={16} /> Advances
-        </Link>
-      ) : null}
+      </div>
+      <p className="mt-2 max-w-3xl text-sm text-stone-600">Profiles, documents and private staff links for your team.</p>
+      <nav
+        aria-label="Staff tools"
+        className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+      >
+        {sections.map(({ href, label, Icon }) => (
+          <Link
+            className="focus-ring inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm font-black hover:bg-stone-50"
+            href={href}
+            key={href}
+          >
+            <Icon size={16} /> {label}
+          </Link>
+        ))}
+      </nav>
 
       {alerts.length > 0 ? (
         <section
@@ -139,7 +134,13 @@ export default async function AdminStaffPage({
           ) : null}
         </div>
         {visible.length === 0 ? (
-          <p className="mt-3 text-sm text-stone-600">No staff added yet. Add your first staff member below.</p>
+          <p className="mt-3 text-sm text-stone-600">
+            No staff added yet.{" "}
+            <Link className="font-bold text-leaf underline" href="/admin/staff/new">
+              Add your first staff member
+            </Link>
+            .
+          </p>
         ) : (
           <ul className="mt-3 divide-y divide-stone-100">
             {visible.map((member) => {
@@ -155,14 +156,24 @@ export default async function AdminStaffPage({
                       <p className="text-xs text-stone-500">
                         {[member.job_title, `Joined ${dateLabel(member.joining_date)}`, serviceLengthLabel(member.joining_date, today)]
                           .filter(Boolean)
-                          .join(" · ")}
+                          .map((part, index) => (
+                            <Fragment key={index}>
+                              {index > 0 ? " · " : null}
+                              <span className="whitespace-nowrap">{part}</span>
+                            </Fragment>
+                          ))}
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
-                      <span className="hidden text-xs font-bold text-stone-500 sm:inline">{linkLabel[link.status]}</span>
-                      <span className={`rounded-full px-3 py-1 text-xs font-black ${statusTone[member.status]}`}>
-                        {STAFF_STATUS_LABELS[member.status]}
-                      </span>
+                      {member.status === "active" ? (
+                        <span className={`rounded-full px-3 py-1 text-xs font-black ${linkTone[link.status]}`}>
+                          {linkLabel[link.status]}
+                        </span>
+                      ) : (
+                        <span className={`rounded-full px-3 py-1 text-xs font-black ${statusTone[member.status]}`}>
+                          {STAFF_STATUS_LABELS[member.status]}
+                        </span>
+                      )}
                       <ChevronRight className="text-stone-400" size={18} />
                     </div>
                   </Link>
@@ -173,15 +184,6 @@ export default async function AdminStaffPage({
         )}
       </section>
 
-      <section aria-label="Add staff member" className="mt-6 rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-black">Add staff member</h2>
-        <p className="mt-1 text-sm text-stone-600">
-          Staff don&apos;t need a dashboard login. After adding them you can send their private link on WhatsApp.
-        </p>
-        <div className="mt-4">
-          <AddStaffForm />
-        </div>
-      </section>
     </main>
   );
 }
