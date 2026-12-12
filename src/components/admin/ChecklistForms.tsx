@@ -8,7 +8,12 @@ import {
   saveChecklistAlertsAction,
   type ChecklistFormState
 } from "@/app/admin/staff/checklists/actions";
-import { CHECKLIST_ITEMS_MAX, CHECKLIST_NAME_MAX, type ChecklistMoment } from "@/lib/staff-checklist";
+import {
+  CHECKLIST_ITEMS_MAX,
+  CHECKLIST_NAME_MAX,
+  CHECKLIST_OWNERS_MAX,
+  type ChecklistMoment
+} from "@/lib/staff-checklist";
 
 const initialState: ChecklistFormState = {};
 const inputClass = "focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-2 py-1.5 text-sm font-semibold";
@@ -35,6 +40,7 @@ function Status({ state }: { state: ChecklistFormState }) {
 export function ChecklistEditForm({
   checklist,
   templates,
+  staff,
   defaultMoment = "clock_out"
 }: {
   checklist: {
@@ -44,8 +50,11 @@ export function ChecklistEditForm({
     shift_template_id: string | null;
     active: boolean;
     items: string[];
+    ownerIds: string[];
   } | null;
   templates: { id: string; name: string }[];
+  /** People who can own a list (current staff, plus anyone already owning this one). */
+  staff: { id: string; name: string }[];
   /** For a new checklist. */
   defaultMoment?: ChecklistMoment;
 }) {
@@ -109,6 +118,29 @@ export function ChecklistEditForm({
           required
         />
       </label>
+      {staff.length > 0 ? (
+        <fieldset className="grid gap-1">
+          <legend className="text-xs font-bold text-stone-600">Whose duty is it? (optional, up to {CHECKLIST_OWNERS_MAX})</legend>
+          <p className="text-xs text-stone-500">
+            Leave everyone unticked and anyone it applies to can tick it. Tick people and only they see it; when none of
+            them is working (leave, day off, not clocked in), the alert group is told and anyone on the shift can tap
+            &ldquo;I&apos;ll do it today&rdquo;.
+          </p>
+          <div className="mt-1 grid gap-1 sm:grid-cols-3">
+            {staff.map((member) => (
+              <label className="flex items-center gap-2 text-sm font-semibold" key={member.id}>
+                <input
+                  defaultChecked={checklist?.ownerIds.includes(member.id) ?? false}
+                  name="owner_ids"
+                  type="checkbox"
+                  value={member.id}
+                />
+                {member.name}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ) : null}
       <label className="flex items-center gap-2 text-sm font-bold">
         <input defaultChecked={checklist?.active ?? true} name="active" type="checkbox" />
         On: show it to staff while they&apos;re clocked in
@@ -151,7 +183,17 @@ export function DeleteChecklistForm({ checklistId, name }: { checklistId: string
   );
 }
 
-export function ChecklistAlertsForm({ enabled, hasTargets }: { enabled: boolean; hasTargets: boolean }) {
+export function ChecklistAlertsForm({
+  enabled,
+  hasTargets,
+  ownerAlertsEnabled,
+  hasGroup
+}: {
+  enabled: boolean;
+  hasTargets: boolean;
+  ownerAlertsEnabled: boolean;
+  hasGroup: boolean;
+}) {
   const [state, formAction, pending] = useActionState(saveChecklistAlertsAction, initialState);
   return (
     <form action={formAction} className="grid gap-2">
@@ -163,6 +205,17 @@ export function ChecklistAlertsForm({ enabled, hasTargets }: { enabled: boolean;
             {hasTargets
               ? "Sent to the alert group and numbers set in Attendance, with what was missed and their reason."
               : "Set an alert group or numbers in Attendance first, or nothing will be sent."}
+          </span>
+        </span>
+      </label>
+      <label className="flex items-start gap-2 text-sm font-bold">
+        <input className="mt-1" defaultChecked={ownerAlertsEnabled} name="checklist_owner_alerts_enabled" type="checkbox" />
+        <span>
+          Tell the alert group when nobody whose duty it is is working
+          <span className="block text-xs font-semibold text-stone-500">
+            {hasGroup
+              ? "For lists with people chosen. Posted once someone else is on shift, with one reminder after 30 minutes if nobody has taken it. Needs WhatsApp Web connected."
+              : "Set an alert group in Attendance first. Staff on shift still see an “I’ll do it today” card."}
           </span>
         </span>
       </label>

@@ -10,12 +10,20 @@ import {
   type ClockState
 } from "@/app/staff/[token]/clock-actions";
 import { tickChecklistItemAction } from "@/app/staff/[token]/checklist-actions";
+import { ChecklistCover } from "@/components/staff/ChecklistCover";
 import { ShiftChecklist } from "@/components/staff/ShiftChecklist";
-import { CHECKLIST_SKIP_REASON_MAX, missedCount, type ChecklistView } from "@/lib/staff-checklist";
+import {
+  CHECKLIST_SKIP_REASON_MAX,
+  missedCount,
+  type ChecklistView,
+  type SessionChecklists
+} from "@/lib/staff-checklist";
 
 const initialState: ClockState = {};
 const initialRequestState: ClockRequestState = {};
 const NO_CHECKLISTS: ChecklistView[] = [];
+const NO_TAKEABLE: SessionChecklists["takeable"] = [];
+const NO_COVERED: SessionChecklists["coveredByOthers"] = [];
 
 /** Browsers inside chat/social apps often can't share location. */
 const IN_APP_BROWSER = /WhatsApp|FBAN|FBAV|Instagram|Line\//i;
@@ -36,7 +44,9 @@ export function ClockCard({
   locationRequired,
   pendingRequest,
   rejectedRequest,
-  checklists = NO_CHECKLISTS
+  checklists = NO_CHECKLISTS,
+  takeable = NO_TAKEABLE,
+  coveredByOthers = NO_COVERED
 }: {
   token: string;
   /** Local time text, e.g. "7:02 AM", when clocked in. */
@@ -48,6 +58,10 @@ export function ClockCard({
   rejectedRequest: { intent: "in" | "out"; time: string } | null;
   /** Checklists of today's shift, while clocked in. */
   checklists?: ChecklistView[];
+  /** Lists nobody owns today that this person can take. */
+  takeable?: SessionChecklists["takeable"];
+  /** Their own lists someone else is doing today. */
+  coveredByOthers?: SessionChecklists["coveredByOthers"];
 }) {
   const [state, formAction, pending] = useActionState(clockAction, initialState);
   const [requestState, requestAction, requesting] = useActionState(requestClockAction, initialRequestState);
@@ -201,6 +215,8 @@ export function ClockCard({
           </form>
         </div>
       ) : null}
+
+      {clockedInSince ? <ChecklistCover coveredByOthers={coveredByOthers} takeable={takeable} token={token} /> : null}
 
       <ShiftChecklist checklists={shownLists} error={tickError} onToggle={toggleTick} saving={savingTicks} />
 

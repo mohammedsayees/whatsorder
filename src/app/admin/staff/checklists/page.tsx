@@ -6,7 +6,14 @@ import { formatRestaurantTime } from "@/lib/date-time";
 import { STAFF_MANAGEMENT_ROLES } from "@/lib/staff";
 import { getLateRules } from "@/lib/staff-attendance-data";
 import { CHECKLIST_MOMENT_LABELS, runSummary, type ChecklistMoment } from "@/lib/staff-checklist";
-import { getChecklistAlertsEnabled, getChecklists, getRecentRuns } from "@/lib/staff-checklist-data";
+import {
+  getChecklistAlertsEnabled,
+  getChecklistOwnerAlertsEnabled,
+  getChecklistOwners,
+  getChecklists,
+  getRecentCovers,
+  getRecentRuns
+} from "@/lib/staff-checklist-data";
 import { getStaffDirectory, staffToday } from "@/lib/staff-data";
 import { hasAlertTargets } from "@/lib/staff-late";
 import { getShiftTemplates } from "@/lib/staff-roster-data";
@@ -24,15 +31,34 @@ export default async function StaffChecklistsPage({ searchParams }: { searchPara
   const [session, query] = await Promise.all([requireRestaurantRole([...STAFF_MANAGEMENT_ROLES]), searchParams]);
   const restaurant = session.restaurant;
   const today = staffToday(restaurant);
-  const [checklists, templates, runs, { staff }, alertsEnabled, lateRules] = await Promise.all([
-    getChecklists(session.restaurantId),
-    getShiftTemplates(session.restaurantId),
-    getRecentRuns(session.restaurantId, addDays(today, -(RESULT_DAYS - 1))),
-    getStaffDirectory(session.restaurantId),
-    getChecklistAlertsEnabled(session.restaurantId),
-    getLateRules(session.restaurantId)
-  ]);
+  const fromDate = addDays(today, -(RESULT_DAYS - 1));
+  const [checklists, templates, runs, { staff }, alertsEnabled, lateRules, owners, covers, ownerAlertsEnabled] =
+    await Promise.all([
+      getChecklists(session.restaurantId),
+      getShiftTemplates(session.restaurantId),
+      getRecentRuns(session.restaurantId, fromDate),
+      getStaffDirectory(session.restaurantId),
+      getChecklistAlertsEnabled(session.restaurantId),
+      getLateRules(session.restaurantId),
+      getChecklistOwners(session.restaurantId),
+      getRecentCovers(session.restaurantId, fromDate),
+      getChecklistOwnerAlertsEnabled(session.restaurantId)
+    ]);
   const names = new Map(staff.map((member) => [member.id, member.full_name]));
+  const checklistNames = new Map(checklists.map((checklist) => [checklist.id, checklist.name]));
+  const currentStaff = staff
+    .filter((member) => member.status !== "left")
+    .map((member) => ({ id: member.id, name: member.full_name }));
+  // Someone who left but still owns a list stays ticked until a manager unticks them.
+  const staffFor = (ownerIds: string[]) => [
+    ...currentStaff,
+    ...ownerIds
+      .filter((id) => !currentStaff.some((member) => member.id === id))
+      .map((id) => ({ id, name: `${names.get(id) ?? "Former staff"} (left)` }))
+  ];
+  const ownerNames = (checklistId: string) =>
+    (owners.get(checklistId) ?? []).map((id) => names.get(id) ?? "Former staff").join(", ");
+  const uncovered = covers.filter((cover) => !cover.coveredByName);
   const templateNames = new Map(templates.map((template) => [template.id, template.name]));
   const onlyMissed = query.show !== "all";
   const missedRuns = runs.filter((run) => run.closed_at && (run.missed_items?.length ?? 0) > 0);
@@ -78,7 +104,30 @@ export default async function StaffChecklistsPage({ searchParams }: { searchPara
           {closedRuns.length === 0
             ? "No clock-outs with a checklist yet."
             : `${fullyDone} of ${closedRuns.length} clock-outs had every duty done · ${missedRuns.length} with duties missed.`}
+          {uncovered.length > 0
+            ? ` ${uncovered.length} ${uncovered.length === 1 ? "time" : "times"} a list had nobody whose duty it was working and nobody took it${uncovered.some((cover) => cover.workDate === today) ? " (or not yet)" : ""}.`
+            : ""}
         </p>
+        {covers.length > 0 ? (
+          <ul className="mt-3 grid gap-1">
+            {covers.map((cover) => (
+              <li
+                className={`rounded-lg px-3 py-2 text-sm ${cover.coveredByName ? "bg-sky-50 text-sky-950" : "bg-rose-50 text-rose-900"}`}
+                key={`${cover.checklistId}-${cover.workDate}`}
+              >
+                <span className="font-black">
+                  {dayLabel(cover.workDate)} · {checklistNames.get(cover.checklistId) ?? "Deleted checklist"}:{" "}
+                  {cover.coveredByName
+                    ? `covered by ${cover.coveredByName}`
+                    : cover.workDate === today
+                      ? "not taken yet"
+                      : "nobody took it"}
+                </span>
+                {cover.absentNote ? <span className="block text-xs">{cover.absentNote}</span> : null}
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {shownRuns.length === 0 ? (
           closedRuns.length > 0 && onlyMissed ? (
             <p className="mt-3 text-sm font-semibold text-leaf">Nothing missed. Well done, team.</p>
@@ -92,6 +141,9 @@ export default async function StaffChecklistsPage({ searchParams }: { searchPara
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <p className="font-black">
                       {names.get(run.staff_id) ?? "Former staff"} · {run.checklist_name}
+                      {run.covering ? (
+                        <span className="ml-2 rounded bg-sky-100 px-1.5 py-0.5 text-xs font-black text-sky-900">covering</span>
+                      ) : null}
                     </p>
                     <p className={`font-black ${missed.length > 0 ? "text-rose-700" : run.closed_at ? "text-leaf" : "text-stone-500"}`}>
                       {runSummary(run)}
@@ -128,7 +180,12 @@ export default async function StaffChecklistsPage({ searchParams }: { searchPara
       <section aria-label="Alerts" className={card}>
         <h2 className="text-lg font-black">Alerts</h2>
         <div className="mt-3">
-          <ChecklistAlertsForm enabled={alertsEnabled} hasTargets={hasAlertTargets(lateRules)} />
+          <ChecklistAlertsForm
+            enabled={alertsEnabled}
+            hasGroup={Boolean(lateRules.alertGroupJid)}
+            hasTargets={hasAlertTargets(lateRules)}
+            ownerAlertsEnabled={ownerAlertsEnabled}
+          />
         </div>
       </section>
 
@@ -144,6 +201,9 @@ export default async function StaffChecklistsPage({ searchParams }: { searchPara
               · {checklist.items.length} duties
             </p>
           </div>
+          {ownerNames(checklist.id) ? (
+            <p className="mt-1 text-sm font-semibold text-stone-700">Whose duty: {ownerNames(checklist.id)}</p>
+          ) : null}
           <div className="mt-3">
             <ChecklistEditForm
               checklist={{
@@ -152,8 +212,10 @@ export default async function StaffChecklistsPage({ searchParams }: { searchPara
                 moment: checklist.moment,
                 shift_template_id: checklist.shift_template_id,
                 active: checklist.active,
-                items: checklist.items.map((item) => item.label)
+                items: checklist.items.map((item) => item.label),
+                ownerIds: owners.get(checklist.id) ?? []
               }}
+              staff={staffFor(owners.get(checklist.id) ?? [])}
               templates={templates}
             />
           </div>
@@ -170,7 +232,13 @@ export default async function StaffChecklistsPage({ searchParams }: { searchPara
           {templates.length === 0 ? " To show a list only to one shift, add shift times in the duty roster first." : ""}
         </p>
         <div className="mt-3">
-          <ChecklistEditForm checklist={null} defaultMoment={nextMoment} key={nextMoment} templates={templates} />
+          <ChecklistEditForm
+            checklist={null}
+            defaultMoment={nextMoment}
+            key={nextMoment}
+            staff={currentStaff}
+            templates={templates}
+          />
         </div>
       </section>
     </main>

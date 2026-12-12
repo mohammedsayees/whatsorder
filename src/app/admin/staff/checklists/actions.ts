@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { STAFF_MANAGEMENT_ROLES } from "@/lib/staff";
 import {
   CHECKLISTS_MAX,
+  CHECKLIST_OWNERS_MAX,
   isChecklistMoment,
   parseChecklistItems,
   parseChecklistName,
@@ -58,6 +59,28 @@ export async function saveChecklistAction(_previous: ChecklistFormState, formDat
   const active = formData.get("active") === "on";
   const moment = field(formData, "moment", 20);
   if (!isChecklistMoment(moment)) return { error: "Choose start or end of shift." };
+  const ownerIds = [
+    ...new Set(
+      formData
+        .getAll("owner_ids")
+        .slice(0, 200)
+        .map((value) => String(value).trim())
+        .filter(Boolean)
+    )
+  ];
+  if (ownerIds.some((ownerId) => !UUID_PATTERN.test(ownerId))) return { error: "Refresh and try again." };
+  if (ownerIds.length > CHECKLIST_OWNERS_MAX) {
+    return { error: `Choose up to ${CHECKLIST_OWNERS_MAX} people for one checklist.` };
+  }
+  if (ownerIds.length > 0) {
+    const { data: members, error: membersError } = await admin
+      .from("staff_members")
+      .select("id")
+      .eq("restaurant_id", session.restaurantId)
+      .in("id", ownerIds);
+    if (membersError) return { error: "Couldn't save. Please try again." };
+    if ((members ?? []).length !== ownerIds.length) return { error: "Someone you chose is no longer on staff. Refresh and try again." };
+  }
 
   let id = checklistId;
   if (!id) {
@@ -130,6 +153,31 @@ export async function saveChecklistAction(_previous: ChecklistFormState, formDat
     if (error) return { error: "The duties couldn't be saved. Please try again." };
   }
 
+  const { data: ownerRows, error: ownersError } = await admin
+    .from("staff_checklist_owners")
+    .select("staff_id")
+    .eq("restaurant_id", session.restaurantId)
+    .eq("checklist_id", id);
+  if (ownersError) return { error: "The people couldn't be saved. Please try again." };
+  const currentOwners = new Set(((ownerRows ?? []) as { staff_id: string }[]).map((row) => row.staff_id));
+  const removeOwners = [...currentOwners].filter((ownerId) => !ownerIds.includes(ownerId));
+  const addOwners = ownerIds.filter((ownerId) => !currentOwners.has(ownerId));
+  if (removeOwners.length > 0) {
+    const { error } = await admin
+      .from("staff_checklist_owners")
+      .delete()
+      .eq("restaurant_id", session.restaurantId)
+      .eq("checklist_id", id)
+      .in("staff_id", removeOwners);
+    if (error) return { error: "The people couldn't be saved. Please try again." };
+  }
+  if (addOwners.length > 0) {
+    const { error } = await admin.from("staff_checklist_owners").insert(
+      addOwners.map((ownerId) => ({ restaurant_id: session.restaurantId, checklist_id: id, staff_id: ownerId }))
+    );
+    if (error) return { error: "The people couldn't be saved. Please try again." };
+  }
+
   revalidateChecklists();
   return {
     success: checklistId
@@ -157,7 +205,10 @@ export async function deleteChecklistAction(_previous: ChecklistFormState, formD
   return { success: "Checklist deleted." };
 }
 
-/** Tell the alert group/numbers when someone clocks out with duties not done. */
+/**
+ * Checklist alerts: when someone clocks out with duties not done, and when a
+ * list has no owner working that day.
+ */
 export async function saveChecklistAlertsAction(
   _previous: ChecklistFormState,
   formData: FormData
@@ -166,10 +217,12 @@ export async function saveChecklistAlertsAction(
   const admin = getSupabaseAdmin();
   if (!admin) return { error: "Checklists are unavailable." };
   const enabled = formData.get("checklist_alerts_enabled") === "on";
+  const ownerAlerts = formData.get("checklist_owner_alerts_enabled") === "on";
   const { error } = await admin.from("staff_attendance_settings").upsert(
     {
       restaurant_id: session.restaurantId,
       checklist_alerts_enabled: enabled,
+      checklist_owner_alerts_enabled: ownerAlerts,
       updated_by_user_id: session.userId,
       updated_at: new Date().toISOString()
     },
@@ -177,5 +230,5 @@ export async function saveChecklistAlertsAction(
   );
   if (error) return { error: "Couldn't save. Please try again." };
   revalidateChecklists();
-  return { success: enabled ? "Alerts on." : "Alerts off." };
+  return { success: "Saved." };
 }
