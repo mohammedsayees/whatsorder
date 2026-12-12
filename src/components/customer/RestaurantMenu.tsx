@@ -1277,6 +1277,7 @@ export function RestaurantMenu({
 
       {groupToken ? (
         <GroupOrderBar
+          key={groupToken}
           checkoutHref={checkoutHref}
           language={language}
           onLeave={() => setGroupLink(null)}

@@ -55,6 +55,7 @@ export function SavedOrderConfirmation({ restaurant, order, language, onboarding
       orderWhatsappUrl={orderWhatsappUrl}
       paymentNotice={active || order.online_payment_status === "paid" ? (
         <OnlinePaymentNotice
+          progressUrl={`/api/customer/order-status?payment&restaurantId=${restaurant.id}&orderId=${order.id}`}
           arabic={arabic}
           payHref={`/r/${restaurant.slug}/pay?order=${encodeURIComponent(order.id)}`}
           returned={paymentReturn === "done"}

@@ -6,9 +6,15 @@ import type { OrderConfirmation } from "@/lib/order-confirmation";
 import { toOrderProgressSnapshot, isOrderActive } from "@/lib/order-progress";
 import type { OrderStatus, PublicRestaurant } from "@/lib/types";
 import { InstallAppPrompt } from "@/components/customer/InstallAppPrompt";
-import { OrderPushPrompt } from "@/components/customer/OrderPushPrompt";
+import dynamic from "next/dynamic";
 import { OrderStatusTracker } from "@/components/customer/OrderStatusTracker";
 import { TrackedWhatsAppLink } from "@/components/customer/TrackedWhatsAppLink";
+
+// The prompt starts empty until browser push support has been checked.
+const OrderPushPrompt = dynamic(
+  () => import("@/components/customer/OrderPushPrompt").then(module => module.OrderPushPrompt),
+  { ssr: false }
+);
 
 /**
  * The order confirmation page below the server-rendered payment notice. The

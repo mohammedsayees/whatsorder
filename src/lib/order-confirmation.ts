@@ -3,7 +3,8 @@ import "server-only";
 import { getOrderPushAuthorization } from "@/lib/push-auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { isClientOrderId } from "@/lib/staff-order-payload";
-import type { StatusEvent } from "@/lib/order-progress";
+import { recordOrderWork } from "@/lib/order-workload";
+import type { OrderProgressSnapshot, StatusEvent } from "@/lib/order-progress";
 import type { CustomerRiderView } from "@/lib/rider-location";
 import { getCustomerRiderView } from "@/lib/rider-location-data";
 import type { CartLine, FulfilmentType, OrderStatus } from "@/lib/types";
@@ -31,13 +32,7 @@ export type OrderConfirmation = {
   receipt?: OrderReceipt | null;
 };
 
-// A URL reference alone never authorizes access to the order or its message.
-export async function loadOrderConfirmation(
-  restaurantId: string,
-  orderId: string,
-  /** The page wants the receipt; the 15s status poll does not. */
-  options: { receipt?: boolean } = {}
-): Promise<OrderConfirmation | null> {
+async function authorizedClient(restaurantId: string, orderId: string) {
   if (!isClientOrderId(orderId)) return null;
   const authorization = await getOrderPushAuthorization(orderId);
   if (authorization?.restaurantId !== restaurantId || authorization.orderId !== orderId) {
@@ -45,6 +40,67 @@ export async function loadOrderConfirmation(
   }
   const admin = getSupabaseAdmin();
   if (!admin) throw new Error("Order confirmation is temporarily unavailable.");
+  return admin;
+}
+
+function readHistory(admin: NonNullable<ReturnType<typeof getSupabaseAdmin>>, restaurantId: string, orderId: string) {
+  // Staff names, roles and reasons stay private: statuses and times only.
+  return admin
+    .from("order_status_events")
+    .select("to_status,created_at")
+    .eq("restaurant_id", restaurantId)
+    .eq("order_id", orderId)
+    .order("created_at", { ascending: true })
+    .limit(50);
+}
+
+export async function loadOrderProgress(
+  restaurantId: string,
+  orderId: string
+): Promise<OrderProgressSnapshot | null> {
+  const admin = await authorizedClient(restaurantId, orderId);
+  if (!admin) return null;
+  recordOrderWork(restaurantId, "progress");
+  const columns = "status,created_at,fulfilment_type";
+  const readOrder = (projection: string) => admin.from("orders").select(projection)
+    .eq("restaurant_id", restaurantId).eq("id", orderId).maybeSingle();
+  const [order, history] = await Promise.all([
+    readOrder(columns + ",customer_arrived_at,customer_arrival_note"),
+    readHistory(admin, restaurantId, orderId)
+  ]);
+  // Keep tracking working on installations predating car pickup.
+  const result = order.error?.code === "42703" ? await readOrder(columns) : order;
+  if (result.error) throw new Error("Order progress unavailable");
+  if (!result.data) return null;
+  const row = result.data as unknown as Omit<OrderProgressSnapshot, "status_events" | "rider">;
+  return {
+    ...row,
+    status_events: history.error ? [] : (history.data ?? []) as StatusEvent[],
+    rider: await getCustomerRiderView(restaurantId, orderId, {
+      status: row.status, fulfilment_type: row.fulfilment_type
+    })
+  };
+}
+
+export async function loadPaymentStatus(restaurantId: string, orderId: string) {
+  const admin = await authorizedClient(restaurantId, orderId);
+  if (!admin) return null;
+  recordOrderWork(restaurantId, "payment");
+  const { data, error } = await admin.from("orders").select("online_payment_status")
+    .eq("restaurant_id", restaurantId).eq("id", orderId).maybeSingle();
+  if (error) throw new Error("Payment status unavailable");
+  return asOnlinePaymentStatus(data?.online_payment_status);
+}
+
+// A URL reference alone never authorizes access to the order or its message.
+export async function loadOrderConfirmation(
+  restaurantId: string,
+  orderId: string,
+  /** The page wants the receipt; the 15s status poll does not. */
+  options: { receipt?: boolean } = {}
+): Promise<OrderConfirmation | null> {
+  const admin = await authorizedClient(restaurantId, orderId);
+  if (!admin) return null;
   const [orderResult, eventsResult, arrivalResult, paymentResult, receiptResult] = await Promise.all([
     admin
       .from("orders")
@@ -52,14 +108,7 @@ export async function loadOrderConfirmation(
       .eq("restaurant_id", restaurantId)
       .eq("id", orderId)
       .maybeSingle(),
-    // Staff names, roles and reasons stay private: statuses and times only.
-    admin
-      .from("order_status_events")
-      .select("to_status,created_at")
-      .eq("restaurant_id", restaurantId)
-      .eq("order_id", orderId)
-      .order("created_at", { ascending: true })
-      .limit(50),
+    readHistory(admin, restaurantId, orderId),
     // Separate read so the page still loads if the arrival columns are not
     // deployed yet (migration 20261119120000_car_pickup_arrivals).
     admin

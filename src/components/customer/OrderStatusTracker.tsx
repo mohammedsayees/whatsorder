@@ -167,14 +167,16 @@ export function OrderStatusTracker({
     }
 
     let cancelled = false;
+    let busy = false;
     const params = new URLSearchParams({ restaurantId, orderId });
 
     const refresh = async () => {
-      if (document.visibilityState !== "visible") {
+      if (busy || document.visibilityState !== "visible") {
         return;
       }
 
       try {
+        busy = true;
         const response = await fetch(`/api/customer/order-status?${params.toString()}`, {
           cache: "no-store",
           credentials: "same-origin"
@@ -191,6 +193,8 @@ export function OrderStatusTracker({
         }
       } catch {
         // Offline or transient: the next tick retries.
+      } finally {
+        busy = false;
       }
     };
 
