@@ -1,5 +1,6 @@
+import { cartLineKey } from "@/lib/cart-line";
 import { orderDiscountLabel } from "@/lib/order-discount";
-import type { Order, Restaurant } from "@/lib/types";
+import type { CartLine, Order, Restaurant } from "@/lib/types";
 import { formatCurrency } from "@/lib/currency";
 import { formatTaxMoney, type IssuedTaxInvoice, type TaxDocument } from "@/lib/tax-invoice";
 
@@ -88,8 +89,31 @@ function ticketHeader(
   `;
 }
 
+/**
+ * Customer-facing bill lines: identical lines are shown once with their
+ * quantities summed, so "2 Karak" plus a later added "1 Karak" prints as
+ * "3 Karak". Lines merge only when item, offer, options, name and unit price
+ * all match, so a re-priced or differently configured line stays separate and
+ * every line amount still equals what was charged. Display only: the stored
+ * order and the kitchen ticket keep the lines as punched.
+ */
+export function groupBillLines(items: CartLine[]): CartLine[] {
+  const grouped = new Map<string, CartLine>();
+  for (const item of items) {
+    const key = [cartLineKey(item), item.name, Math.round(Number(item.price) * 100)].join("|");
+    const existing = grouped.get(key);
+    if (existing) {
+      existing.quantity = Number(existing.quantity) + Number(item.quantity);
+    } else {
+      grouped.set(key, { ...item, quantity: Number(item.quantity) });
+    }
+  }
+  return [...grouped.values()];
+}
+
 function itemsTable(restaurant: Restaurant, order: Order, includePrices: boolean) {
-  const rows = order.items
+  // Prices mean a customer bill; the kitchen copy lists lines as punched.
+  const rows = (includePrices ? groupBillLines(order.items) : order.items)
     .map(
       (item) => `
         <tr>
@@ -283,7 +307,7 @@ function taxInvoiceTicket(
   stampClaimQr?: string | null
 ) {
   const lines = invoice.invoice_lines;
-  const items = lines?.items ?? order.items;
+  const items = groupBillLines(lines?.items ?? order.items);
   const rows = items
     .map(
       (item) => `
