@@ -20,6 +20,7 @@ import {
   createStaffMemberAction,
   saveStaffCompensationAction,
   sendStaffLinkAction,
+  setStaffOnPayrollAction,
   updateStaffMemberAction
 } from "./actions";
 
@@ -190,6 +191,43 @@ describe("saveStaffCompensationAction", () => {
 
     expect(result.error).toBeDefined();
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("setStaffOnPayrollAction", () => {
+  it("is owner-only and takes someone off payroll for this restaurant only", async () => {
+    const { admin, calls } = fakeAdmin({ "staff_members.update": { data: [{ id: staffId }] } });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(requireRestaurantRole).mockResolvedValue(session("owner") as never);
+
+    const result = await setStaffOnPayrollAction({}, form({ staff_id: staffId }));
+
+    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner"]);
+    expect(result.success).toMatch(/Not on payroll/);
+    const update = calls.find((call) => call.table === "staff_members" && call.op === "update");
+    expect(update?.args[0]).toEqual({ on_payroll: false });
+    expect(update?.filters).toEqual(expect.arrayContaining([["id", staffId], ["restaurant_id", restaurantId]]));
+  });
+
+  it("puts someone back on payroll when ticked", async () => {
+    const { admin, calls } = fakeAdmin({ "staff_members.update": { data: [{ id: staffId }] } });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(requireRestaurantRole).mockResolvedValue(session("owner") as never);
+
+    await setStaffOnPayrollAction({}, form({ staff_id: staffId, on_payroll: "on" }));
+
+    const update = calls.find((call) => call.table === "staff_members" && call.op === "update");
+    expect(update?.args[0]).toEqual({ on_payroll: true });
+  });
+
+  it("reports a staff member from another restaurant as not found", async () => {
+    const { admin } = fakeAdmin({ "staff_members.update": { data: [] } });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(requireRestaurantRole).mockResolvedValue(session("owner") as never);
+
+    const result = await setStaffOnPayrollAction({}, form({ staff_id: staffId }));
+
+    expect(result.error).toBe("Staff member not found.");
   });
 });
 

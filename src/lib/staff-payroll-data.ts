@@ -156,7 +156,7 @@ export async function getReleasedPayslipsForStaff(
     .sort((a, b) => b.run.period_month.localeCompare(a.run.period_month));
 }
 
-type PayrollMember = Pick<StaffMember, "id" | "full_name" | "job_title" | "joining_date" | "leaving_date" | "status">;
+type PayrollMember = Pick<StaffMember, "id" | "full_name" | "job_title" | "joining_date" | "leaving_date" | "status" | "on_payroll">;
 type CompensationRow = Pick<
   StaffCompensation,
   | "staff_id"
@@ -176,8 +176,9 @@ export type PayrollCandidate = {
 };
 
 /**
- * Everyone employed in the month with a salary set, with their calculated
- * payslip, plus the people employed in the month who have no salary set.
+ * Everyone on payroll employed in the month with a salary set, with their
+ * calculated payslip, plus those on payroll who have no salary set, plus the
+ * people marked "not on payroll" (skipped entirely).
  * `manualLinesFor` returns the owner's manual lines to keep (on recalculate).
  */
 export async function buildPayrollCandidates(
@@ -185,12 +186,12 @@ export async function buildPayrollCandidates(
   month: PayrollMonth,
   utcOffset: string,
   manualLinesFor: (staffId: string) => PayslipLine[] = () => []
-): Promise<{ candidates: PayrollCandidate[]; missingSalary: PayrollMember[] }> {
+): Promise<{ candidates: PayrollCandidate[]; missingSalary: PayrollMember[]; notOnPayroll: PayrollMember[] }> {
   const admin = requireAdmin();
   const [staffResult, compensationResult, leaveResult, sessionResult, rosterResult, lateRules, advanceResult, repaymentResult] = await Promise.all([
     admin
       .from("staff_members")
-      .select("id,full_name,job_title,joining_date,leaving_date,status")
+      .select("id,full_name,job_title,joining_date,leaving_date,status,on_payroll")
       .eq("restaurant_id", restaurantId)
       .lte("joining_date", month.end)
       .limit(500),
@@ -287,7 +288,12 @@ export async function buildPayrollCandidates(
 
   const candidates: PayrollCandidate[] = [];
   const missingSalary: PayrollMember[] = [];
+  const notOnPayroll: PayrollMember[] = [];
   for (const member of members.sort((a, b) => a.full_name.localeCompare(b.full_name))) {
+    if (member.on_payroll === false) {
+      notOnPayroll.push(member);
+      continue;
+    }
     const pay = compensation.get(member.id);
     const hasPay =
       pay &&
@@ -314,5 +320,5 @@ export async function buildPayrollCandidates(
     });
     if (calculation) candidates.push({ member, compensation: pay, calculation });
   }
-  return { candidates, missingSalary };
+  return { candidates, missingSalary, notOnPayroll };
 }

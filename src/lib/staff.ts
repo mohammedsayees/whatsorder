@@ -79,6 +79,8 @@ export type StaffMember = {
   notes: string | null;
   /** Usual day off, ISO weekday (1 = Monday … 7 = Sunday). */
   weekly_day_off: number | null;
+  /** False when they are not paid through payroll (e.g. a partner). */
+  on_payroll: boolean;
   user_id: string | null;
   rider_id: string | null;
   created_at: string;

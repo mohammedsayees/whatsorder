@@ -6,6 +6,7 @@ import {
   addStaffDocumentAction,
   createStaffMemberAction,
   saveStaffCompensationAction,
+  setStaffOnPayrollAction,
   sendStaffLinkAction,
   updateStaffMemberAction,
   type StaffFormState,
@@ -222,6 +223,28 @@ export function AddStaffDocumentForm({ staffId }: { staffId: string }) {
         <SubmitButton pending={pending}>Add document</SubmitButton>
         <Feedback state={state} />
       </div>
+    </form>
+  );
+}
+
+export function StaffPayrollSwitch({ staffId, onPayroll }: { staffId: string; onPayroll: boolean }) {
+  const [state, formAction, pending] = useActionState(setStaffOnPayrollAction, initialState);
+  return (
+    <form action={formAction} className="flex flex-wrap items-center gap-3">
+      <input name="staff_id" type="hidden" value={staffId} />
+      <label className="flex items-center gap-2 text-sm font-bold">
+        <input
+          className="focus-ring h-5 w-5 accent-leaf"
+          defaultChecked={onPayroll}
+          disabled={pending}
+          name="on_payroll"
+          onChange={(event) => event.currentTarget.form?.requestSubmit()}
+          type="checkbox"
+        />
+        On payroll
+      </label>
+      <span className="text-xs text-stone-500">Untick for partners or anyone not paid a salary through payroll.</span>
+      {pending ? <Loader2 className="animate-spin text-stone-400" size={16} /> : <Feedback state={state} />}
     </form>
   );
 }

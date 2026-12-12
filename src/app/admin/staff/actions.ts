@@ -215,6 +215,32 @@ export async function deleteStaffDocumentAction(formData: FormData) {
   revalidateStaff(staffId);
 }
 
+export async function setStaffOnPayrollAction(
+  _previous: StaffFormState,
+  formData: FormData
+): Promise<StaffFormState> {
+  // Owners only, like salaries.
+  const session = await requireRestaurantRole([...STAFF_SALARY_ROLES]);
+  const admin = getSupabaseAdmin();
+  const staffId = field(formData, "staff_id", 80);
+  if (!admin) return { error: "Staff records are unavailable." };
+  if (!UUID_PATTERN.test(staffId)) return { error: "Staff member not found." };
+  const onPayroll = formData.get("on_payroll") === "on";
+
+  const { data, error } = await admin
+    .from("staff_members")
+    .update({ on_payroll: onPayroll })
+    .eq("id", staffId)
+    .eq("restaurant_id", session.restaurantId)
+    .select("id");
+  if (error) return { error: "The change could not be saved. Please try again." };
+  if (!data || data.length === 0) return { error: "Staff member not found." };
+
+  revalidateStaff(staffId);
+  revalidatePath("/admin/staff/payroll");
+  return { success: onPayroll ? "Included in payroll." : "Not on payroll. Payroll will skip them." };
+}
+
 export async function saveStaffCompensationAction(
   _previous: StaffFormState,
   formData: FormData
