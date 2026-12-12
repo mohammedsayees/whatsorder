@@ -50,7 +50,9 @@ async function getRestaurantInfo(restaurantId: string): Promise<RestaurantInfo> 
 export async function getBreakSettings(restaurantId: string): Promise<BreakSettings> {
   const { data, error } = await requireAdmin()
     .from("staff_attendance_settings")
-    .select("break_alerts_mode,break_allowance_minutes,errand_allowance_minutes,rider_trip_alerts_enabled")
+    .select(
+      "break_alerts_mode,break_allowance_minutes,errand_allowance_minutes,delivery_allowance_minutes,rider_trip_alerts_enabled"
+    )
     .eq("restaurant_id", restaurantId)
     .maybeSingle();
   if (error) throw new Error("Break settings could not be loaded.");
@@ -60,6 +62,7 @@ export async function getBreakSettings(restaurantId: string): Promise<BreakSetti
     alertsMode: (["all", "overrun", "off"].includes(mode) ? mode : DEFAULT_BREAK_SETTINGS.alertsMode) as BreakAlertsMode,
     breakAllowanceMinutes: Number(data.break_allowance_minutes ?? DEFAULT_BREAK_SETTINGS.breakAllowanceMinutes),
     errandAllowanceMinutes: Number(data.errand_allowance_minutes ?? DEFAULT_BREAK_SETTINGS.errandAllowanceMinutes),
+    deliveryAllowanceMinutes: Number(data.delivery_allowance_minutes ?? DEFAULT_BREAK_SETTINGS.deliveryAllowanceMinutes),
     riderTripAlertsEnabled: data.rider_trip_alerts_enabled ?? DEFAULT_BREAK_SETTINGS.riderTripAlertsEnabled
   };
 }

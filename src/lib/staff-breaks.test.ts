@@ -35,25 +35,49 @@ describe("breakAllowanceMinutes", () => {
     expect(
       breakAllowanceMinutes({ kind: "errand", rosterBreakMinutes: 60, usedBreakMinutes: 0, settings: DEFAULT_BREAK_SETTINGS })
     ).toBe(45);
+    expect(
+      breakAllowanceMinutes({ kind: "delivery", rosterBreakMinutes: 60, usedBreakMinutes: 0, settings: DEFAULT_BREAK_SETTINGS })
+    ).toBe(30);
   });
 });
 
 describe("parseBreakSettings", () => {
   it("accepts valid settings and rejects out-of-range values", () => {
     expect(
-      parseBreakSettings({ alertsMode: "overrun", breakAllowanceMinutes: "20", errandAllowanceMinutes: "60", riderTripAlertsEnabled: false })
+      parseBreakSettings({
+        alertsMode: "overrun",
+        breakAllowanceMinutes: "20",
+        errandAllowanceMinutes: "60",
+        deliveryAllowanceMinutes: "25",
+        riderTripAlertsEnabled: false
+      })
     ).toEqual({
       ok: true,
-      value: { alertsMode: "overrun", breakAllowanceMinutes: 20, errandAllowanceMinutes: 60, riderTripAlertsEnabled: false }
+      value: {
+        alertsMode: "overrun",
+        breakAllowanceMinutes: 20,
+        errandAllowanceMinutes: 60,
+        deliveryAllowanceMinutes: 25,
+        riderTripAlertsEnabled: false
+      }
     });
     expect(
-      parseBreakSettings({ alertsMode: "loud", breakAllowanceMinutes: "20", errandAllowanceMinutes: "60", riderTripAlertsEnabled: true }).ok
+      parseBreakSettings({
+        alertsMode: "all",
+        breakAllowanceMinutes: "15",
+        errandAllowanceMinutes: "45",
+        deliveryAllowanceMinutes: "0",
+        riderTripAlertsEnabled: true
+      }).ok
     ).toBe(false);
     expect(
-      parseBreakSettings({ alertsMode: "all", breakAllowanceMinutes: "2", errandAllowanceMinutes: "60", riderTripAlertsEnabled: true }).ok
+      parseBreakSettings({ alertsMode: "loud", breakAllowanceMinutes: "20", errandAllowanceMinutes: "60", deliveryAllowanceMinutes: "30", riderTripAlertsEnabled: true }).ok
     ).toBe(false);
     expect(
-      parseBreakSettings({ alertsMode: "all", breakAllowanceMinutes: "15", errandAllowanceMinutes: "1e3", riderTripAlertsEnabled: true }).ok
+      parseBreakSettings({ alertsMode: "all", breakAllowanceMinutes: "2", errandAllowanceMinutes: "60", deliveryAllowanceMinutes: "30", riderTripAlertsEnabled: true }).ok
+    ).toBe(false);
+    expect(
+      parseBreakSettings({ alertsMode: "all", breakAllowanceMinutes: "15", errandAllowanceMinutes: "1e3", deliveryAllowanceMinutes: "30", riderTripAlertsEnabled: true }).ok
     ).toBe(false);
   });
 });
@@ -80,12 +104,13 @@ describe("breakMinutesBySession", () => {
       [
         { session_id: "s1", kind: "break", started_at: at("10:00"), ended_at: at("10:15") },
         { session_id: "s1", kind: "errand", started_at: at("11:00"), ended_at: null },
-        { session_id: "s2", kind: "break", started_at: at("12:00"), ended_at: at("12:30") }
+        { session_id: "s2", kind: "break", started_at: at("12:00"), ended_at: at("12:30") },
+        { session_id: "s2", kind: "delivery", started_at: at("13:00"), ended_at: at("13:25") }
       ],
       at("11:20")
     );
-    expect(totals.get("s1")).toEqual({ break: 15, errand: 20 });
-    expect(totals.get("s2")).toEqual({ break: 30, errand: 0 });
+    expect(totals.get("s1")).toEqual({ break: 15, errand: 20, delivery: 0 });
+    expect(totals.get("s2")).toEqual({ break: 30, errand: 0, delivery: 25 });
   });
 });
 
@@ -113,6 +138,23 @@ describe("group messages", () => {
         stillOnShift: []
       })
     ).toBe("🛍️ Chai Xpress: Ali out on an errand (Buying supplies) at 3:10 PM (45 min) · ⚠️ no one else at the cafe");
+  });
+
+  it("posts a staff delivery trip and its return", () => {
+    expect(
+      breakStartMessage({
+        restaurantName: "Chai Xpress",
+        staffName: "Ali",
+        kind: "delivery",
+        reason: "Al Nahda",
+        time: "3:10 PM",
+        allowanceMinutes: 30,
+        stillOnShift: ["Sara"]
+      })
+    ).toBe("🛵 Chai Xpress: Ali out for delivery (Al Nahda) at 3:10 PM (30 min) · still on shift: Sara");
+    expect(
+      breakEndMessage({ restaurantName: "Chai Xpress", staffName: "Ali", kind: "delivery", time: "3:32 PM", minutes: 22, overMinutes: 0 })
+    ).toBe("↩️ Chai Xpress: Ali back from delivery at 3:32 PM (22 min)");
   });
 
   it("mentions over-time on return only past the grace", () => {

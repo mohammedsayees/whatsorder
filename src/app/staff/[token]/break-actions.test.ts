@@ -164,6 +164,20 @@ describe("startBreakAction", () => {
     expect(vi.mocked(sendStaffAlert).mock.calls[0][0].message).toContain("⚠️ no one else at the cafe");
   });
 
+  it("starts a delivery trip with an optional destination and the delivery allowance", async () => {
+    const { admin, calls } = fakeAdmin({ "restaurants.select": restaurantRow });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+
+    const state = await startBreakAction({}, form({ kind: "delivery" }));
+    expect(state.success).toContain("Delivery started at 3:10");
+    expect(calls.find((call) => call.op === "insert")?.args[0]).toMatchObject({ kind: "delivery", reason: null, allowance_minutes: 30 });
+
+    await startBreakAction({}, form({ kind: "delivery", reason: "Al Nahda" }));
+    expect(calls.filter((call) => call.op === "insert")[1]?.args[0]).toMatchObject({ kind: "delivery", reason: "Al Nahda" });
+    await afterTasks[1]();
+    expect(vi.mocked(sendStaffAlert).mock.calls[0][0].message).toMatch(/^🛵 Chai Xpress: Ali out for delivery \(Al Nahda\) at 3:10 .*\(30 min\)/);
+  });
+
   it("refuses a second break", async () => {
     const { admin } = fakeAdmin({ "staff_attendance_breaks.insert": { error: { code: "23505" } } });
     vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);

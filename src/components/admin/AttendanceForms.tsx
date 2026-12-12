@@ -397,7 +397,7 @@ export function BreakSettingsForm({ settings, hasGroup }: { settings: BreakSetti
           {hasGroup ? "" : " Choose a group under Late & no-show rules first."}
         </p>
       </fieldset>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-2 sm:grid-cols-3">
         <label className="text-xs font-bold text-stone-600">
           Break length when the roster has none (minutes)
           <input
@@ -420,6 +420,17 @@ export function BreakSettingsForm({ settings, hasGroup }: { settings: BreakSetti
             type="number"
           />
         </label>
+        <label className="text-xs font-bold text-stone-600">
+          Delivery trip length (minutes)
+          <input
+            className={inputClass}
+            defaultValue={settings.deliveryAllowanceMinutes}
+            max={240}
+            min={5}
+            name="delivery_allowance_minutes"
+            type="number"
+          />
+        </label>
       </div>
       <p className="text-xs text-stone-500">
         A break on the roster is the total for that shift, so two breaks share it. Over-time alerts go out{" "}
@@ -427,7 +438,7 @@ export function BreakSettingsForm({ settings, hasGroup }: { settings: BreakSetti
       </p>
       <label className="flex items-center gap-2 text-sm font-semibold">
         <input defaultChecked={settings.riderTripAlertsEnabled} name="rider_trip_alerts_enabled" type="checkbox" />
-        Post when a clocked-in staff member who is also a rider leaves with an order and delivers it
+        Post when a clocked-in staff member who is also a rider leaves with an order and delivers it from the rider page
       </label>
       <div className="flex flex-wrap items-center gap-3">
         <button className={`${buttonClass} bg-leaf text-white`} disabled={pending} type="submit">

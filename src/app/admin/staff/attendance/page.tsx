@@ -134,7 +134,8 @@ export default async function StaffAttendancePage({
     if (!totals) return null;
     const parts = [
       totals.break ? `Breaks ${formatDuration(totals.break)}` : null,
-      totals.errand ? `Errands ${formatDuration(totals.errand)}` : null
+      totals.errand ? `Errands ${formatDuration(totals.errand)}` : null,
+      totals.delivery ? `Deliveries ${formatDuration(totals.delivery)}` : null
     ].filter(Boolean);
     return parts.length ? parts.join(" · ") : "Break under 1m";
   };
@@ -236,7 +237,10 @@ export default async function StaffAttendancePage({
                   {away ? (
                     <span>
                       {" · "}
-                      {away.kind === "break" ? "on break" : `errand${away.reason ? `: ${away.reason}` : ""}`} since{" "}
+                      {away.kind === "break"
+                        ? "on break"
+                        : `${away.kind === "errand" ? "errand" : "out for delivery"}${away.reason ? `: ${away.reason}` : ""}`}{" "}
+                      since{" "}
                       {time(away.started_at)}
                       {over > 0 ? ` (${over} min over)` : ""}
                     </span>
@@ -490,9 +494,9 @@ export default async function StaffAttendancePage({
       </section>
 
       <section aria-label="Breaks" className={cardClass} id="breaks">
-        <h2 className="text-lg font-black">Breaks &amp; errands</h2>
+        <h2 className="text-lg font-black">Breaks, errands &amp; deliveries</h2>
         <p className="mt-1 text-sm text-stone-600">
-          Staff tap “Start break” or “Out on errand” on their link and “I&apos;m back” when they return. Breaks are paid:
+          Staff tap “Start break”, “Out on errand” or “Out for delivery” on their link and “I&apos;m back” when they return. Breaks are paid:
           worked time still runs from clock-in to clock-out. Clocking out ends any open break. Group sees:{" "}
           {BREAK_ALERT_MODE_LABELS[breakSettings.alertsMode].toLowerCase()}.
         </p>

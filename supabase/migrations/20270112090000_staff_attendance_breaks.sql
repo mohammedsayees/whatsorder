@@ -1,7 +1,7 @@
--- Staff management: breaks and errands inside a shift.
+-- Staff management: breaks, errands and deliveries inside a shift.
 --
---   * staff_attendance_breaks: one row per "Start break" / "Out on errand"
---     tap on the staff link, closed by "I'm back". It sits inside an open
+--   * staff_attendance_breaks: one row per "Start break" / "Out on errand" /
+--     "Out for delivery" tap on the staff link, closed by "I'm back". It sits inside an open
 --     attendance session, so a break never splits the shift: worked time,
 --     late rules and checklists are unchanged (breaks are paid for now).
 --     At most one open break per session (unique partial index), so a double
@@ -13,7 +13,8 @@
 --   * staff_attendance_settings.break_alerts_mode: what the alert group sees
 --     ('all' = every start/back plus over-time alerts, 'overrun' = only
 --     over-time alerts, 'off' = nothing).
---   * staff_attendance_settings.break_allowance_minutes / errand_allowance_minutes:
+--   * staff_attendance_settings.break_allowance_minutes / errand_allowance_minutes /
+--     delivery_allowance_minutes:
 --     how long before an over-time alert (a rostered break length wins for
 --     breaks when the person's shift has one).
 --   * staff_attendance_settings.rider_trip_alerts_enabled: post "out with
@@ -27,7 +28,7 @@ create table if not exists public.staff_attendance_breaks (
   restaurant_id uuid not null references public.restaurants(id) on delete cascade,
   staff_id uuid not null,
   session_id uuid not null,
-  kind text not null check (kind in ('break', 'errand')),
+  kind text not null check (kind in ('break', 'errand', 'delivery')),
   reason text check (reason is null or char_length(trim(reason)) between 1 and 120),
   allowance_minutes integer not null check (allowance_minutes between 0 and 480),
   started_at timestamptz not null,
@@ -99,6 +100,8 @@ alter table public.staff_attendance_settings
     check (break_allowance_minutes between 5 and 120),
   add column if not exists errand_allowance_minutes integer not null default 45
     check (errand_allowance_minutes between 5 and 240),
+  add column if not exists delivery_allowance_minutes integer not null default 30
+    check (delivery_allowance_minutes between 5 and 240),
   add column if not exists rider_trip_alerts_enabled boolean not null default true;
 
 comment on column public.staff_attendance_settings.break_alerts_mode is
@@ -107,6 +110,8 @@ comment on column public.staff_attendance_settings.break_allowance_minutes is
   'Minutes a break may last before an over-time alert, when the roster has no break length.';
 comment on column public.staff_attendance_settings.errand_allowance_minutes is
   'Minutes an errand may last before an over-time alert.';
+comment on column public.staff_attendance_settings.delivery_allowance_minutes is
+  'Minutes a staff "out for delivery" trip may last before an over-time alert.';
 comment on column public.staff_attendance_settings.rider_trip_alerts_enabled is
   'Post to the alert group when a clocked-in staff member who is a rider leaves with or delivers an order.';
 
@@ -125,7 +130,7 @@ grant select on table public.staff_attendance_breaks to authenticated;
 grant all on table public.staff_attendance_breaks to service_role;
 
 comment on table public.staff_attendance_breaks is
-  'Breaks and errands inside a staff attendance session. Service-role writes only.';
+  'Breaks, errands and deliveries inside a staff attendance session. Service-role writes only.';
 
 do $staff_attendance_breaks_security_check$
 declare

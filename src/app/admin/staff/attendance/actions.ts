@@ -175,6 +175,7 @@ export async function saveBreakSettingsAction(_previous: AttendanceFormState, fo
     alertsMode: field(formData, "break_alerts_mode", 10),
     breakAllowanceMinutes: field(formData, "break_allowance_minutes", 4),
     errandAllowanceMinutes: field(formData, "errand_allowance_minutes", 4),
+    deliveryAllowanceMinutes: field(formData, "delivery_allowance_minutes", 4),
     riderTripAlertsEnabled: formData.get("rider_trip_alerts_enabled") === "on"
   });
   if (!parsed.ok) return { error: parsed.error };
@@ -185,6 +186,7 @@ export async function saveBreakSettingsAction(_previous: AttendanceFormState, fo
       break_alerts_mode: settings.alertsMode,
       break_allowance_minutes: settings.breakAllowanceMinutes,
       errand_allowance_minutes: settings.errandAllowanceMinutes,
+      delivery_allowance_minutes: settings.deliveryAllowanceMinutes,
       rider_trip_alerts_enabled: settings.riderTripAlertsEnabled,
       updated_by_user_id: session.userId,
       updated_at: new Date().toISOString()

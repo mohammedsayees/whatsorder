@@ -61,7 +61,7 @@ async function restaurantFor(restaurantId: string) {
 }
 
 /**
- * Start a break or errand from the private staff link. The shift keeps
+ * Start a break, errand or delivery trip from the private staff link. The shift keeps
  * running (breaks are paid); the alert group is told who is away and who is
  * still at the cafe. If no one else would be at the cafe, asks first.
  */
@@ -129,7 +129,7 @@ export async function startBreakAction(_previous: BreakState, formData: FormData
     staff_id: staff.staffId,
     session_id: open.id,
     kind,
-    reason: kind === "errand" ? reason : null,
+    reason: kind === "break" ? null : reason,
     allowance_minutes: allowance,
     started_at: nowIso
   });
@@ -146,7 +146,7 @@ export async function startBreakAction(_previous: BreakState, formData: FormData
     restaurantName: restaurant?.name ?? "Staff",
     staffName: staff.fullName,
     kind,
-    reason: kind === "errand" ? reason : null,
+    reason: kind === "break" ? null : reason,
     time,
     allowanceMinutes: allowance,
     stillOnShift: stillAtCafe
@@ -172,7 +172,7 @@ export async function startBreakAction(_previous: BreakState, formData: FormData
   };
 }
 
-/** "I'm back": end the open break or errand. */
+/** "I'm back": end the open break, errand or delivery trip. */
 export async function endBreakAction(_previous: BreakState, formData: FormData): Promise<BreakState> {
   const token = field(formData, "token", 80);
   const resolved = await resolve(token);

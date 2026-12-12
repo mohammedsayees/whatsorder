@@ -5,20 +5,21 @@
 // worked time stays clock-in to clock-out. Break records exist for
 // transparency (who is away, since when, for how long).
 
-export const BREAK_KINDS = ["break", "errand"] as const;
+export const BREAK_KINDS = ["break", "errand", "delivery"] as const;
 export type BreakKind = (typeof BREAK_KINDS)[number];
 
 export const BREAK_KIND_LABELS: Record<BreakKind, string> = {
   break: "Break",
-  errand: "Errand"
+  errand: "Errand",
+  delivery: "Delivery"
 };
 
 export const BREAK_ALERT_MODES = ["all", "overrun", "off"] as const;
 export type BreakAlertsMode = (typeof BREAK_ALERT_MODES)[number];
 
 export const BREAK_ALERT_MODE_LABELS: Record<BreakAlertsMode, string> = {
-  all: "Every break and errand (start and back), plus over-time alerts",
-  overrun: "Only when a break or errand runs over time",
+  all: "Every break, errand and delivery (out and back), plus over-time alerts",
+  overrun: "Only when someone is away longer than allowed",
   off: "Nothing"
 };
 
@@ -34,6 +35,7 @@ export type BreakSettings = {
   /** Minutes a break may last when the roster gives no break length. */
   breakAllowanceMinutes: number;
   errandAllowanceMinutes: number;
+  deliveryAllowanceMinutes: number;
   /** Post "out with order" / "delivered" for clocked-in staff who are riders. */
   riderTripAlertsEnabled: boolean;
 };
@@ -42,6 +44,7 @@ export const DEFAULT_BREAK_SETTINGS: BreakSettings = {
   alertsMode: "all",
   breakAllowanceMinutes: 15,
   errandAllowanceMinutes: 45,
+  deliveryAllowanceMinutes: 30,
   riderTripAlertsEnabled: true
 };
 
@@ -72,6 +75,7 @@ export function parseBreakSettings(raw: {
   alertsMode: string;
   breakAllowanceMinutes: string;
   errandAllowanceMinutes: string;
+  deliveryAllowanceMinutes: string;
   riderTripAlertsEnabled: boolean;
 }): { ok: true; value: BreakSettings } | { ok: false; error: string } {
   if (!(BREAK_ALERT_MODES as readonly string[]).includes(raw.alertsMode)) {
@@ -81,12 +85,15 @@ export function parseBreakSettings(raw: {
   if (breakMinutes === null) return { ok: false, error: "Break length must be 5 to 120 minutes." };
   const errandMinutes = wholeNumber(raw.errandAllowanceMinutes, 5, 240);
   if (errandMinutes === null) return { ok: false, error: "Errand length must be 5 to 240 minutes." };
+  const deliveryMinutes = wholeNumber(raw.deliveryAllowanceMinutes, 5, 240);
+  if (deliveryMinutes === null) return { ok: false, error: "Delivery length must be 5 to 240 minutes." };
   return {
     ok: true,
     value: {
       alertsMode: raw.alertsMode as BreakAlertsMode,
       breakAllowanceMinutes: breakMinutes,
       errandAllowanceMinutes: errandMinutes,
+      deliveryAllowanceMinutes: deliveryMinutes,
       riderTripAlertsEnabled: raw.riderTripAlertsEnabled
     }
   };
@@ -100,15 +107,16 @@ export function minutesSince(fromIso: string, toIso: string): number {
 /**
  * How long this break may last. A rostered break length is the total for the
  * shift, so earlier breaks in the same shift use it up. Without one, each
- * break gets the owner's default. Errands always get the errand default.
+ * break gets the owner's default. Errands and deliveries get their own default.
  */
 export function breakAllowanceMinutes(input: {
   kind: BreakKind;
   rosterBreakMinutes: number;
   usedBreakMinutes: number;
-  settings: Pick<BreakSettings, "breakAllowanceMinutes" | "errandAllowanceMinutes">;
+  settings: Pick<BreakSettings, "breakAllowanceMinutes" | "errandAllowanceMinutes" | "deliveryAllowanceMinutes">;
 }): number {
   if (input.kind === "errand") return input.settings.errandAllowanceMinutes;
+  if (input.kind === "delivery") return input.settings.deliveryAllowanceMinutes;
   if (input.rosterBreakMinutes > 0) return Math.max(0, input.rosterBreakMinutes - input.usedBreakMinutes);
   return input.settings.breakAllowanceMinutes;
 }
@@ -120,7 +128,7 @@ export function breakMinutesBySession(
 ): Map<string, Record<BreakKind, number>> {
   const totals = new Map<string, Record<BreakKind, number>>();
   for (const item of breaks) {
-    const current = totals.get(item.session_id) ?? { break: 0, errand: 0 };
+    const current = totals.get(item.session_id) ?? { break: 0, errand: 0, delivery: 0 };
     current[item.kind] += minutesSince(item.started_at, item.ended_at ?? nowIso);
     totals.set(item.session_id, current);
   }
@@ -148,8 +156,12 @@ function namesList(names: ReadonlyArray<string>): string {
 }
 
 function whatFor(kind: BreakKind, reason: string | null) {
-  return kind === "break" ? "on break" : `out on an errand${reason ? ` (${reason})` : ""}`;
+  if (kind === "break") return "on break";
+  const detail = reason ? ` (${reason})` : "";
+  return kind === "errand" ? `out on an errand${detail}` : `out for delivery${detail}`;
 }
+
+const KIND_ICONS: Record<BreakKind, string> = { break: "☕", errand: "🛍️", delivery: "🛵" };
 
 /** Group post when someone starts a break or errand. */
 export function breakStartMessage(input: {
@@ -162,7 +174,7 @@ export function breakStartMessage(input: {
   /** Who is still at the cafe (clocked in, not away). */
   stillOnShift: ReadonlyArray<string>;
 }): string {
-  const icon = input.kind === "break" ? "☕" : "🛍️";
+  const icon = KIND_ICONS[input.kind];
   const coverage =
     input.stillOnShift.length === 0
       ? " · ⚠️ no one else at the cafe"
@@ -180,7 +192,7 @@ export function breakEndMessage(input: {
   overMinutes: number;
 }): string {
   const over = input.overMinutes > BREAK_OVERRUN_GRACE_MINUTES ? ` · ${input.overMinutes} min over` : "";
-  return `↩️ ${input.restaurantName}: ${input.staffName} back from ${input.kind === "break" ? "break" : "errand"} at ${input.time} (${input.minutes} min)${over}`;
+  return `↩️ ${input.restaurantName}: ${input.staffName} back from ${BREAK_KIND_LABELS[input.kind].toLowerCase()} at ${input.time} (${input.minutes} min)${over}`;
 }
 
 /** One alert for everyone whose break or errand has run over. */
@@ -197,9 +209,8 @@ export function breakOverrunMessage(input: {
 
 /** Staff phone text when no one else would be left at the cafe. */
 export function aloneWarning(kind: BreakKind): string {
-  return kind === "break"
-    ? "No one else is clocked in at the cafe right now. If you go on break, the group will see the cafe is unattended."
-    : "No one else is clocked in at the cafe right now. If you go out, the group will see the cafe is unattended.";
+  const going = kind === "break" ? "go on break" : kind === "delivery" ? "go out to deliver" : "go out";
+  return `No one else is clocked in at the cafe right now. If you ${going}, the group will see the cafe is unattended.`;
 }
 
 /** Group post when a clocked-in staff member who is a rider leaves with or finishes an order. */

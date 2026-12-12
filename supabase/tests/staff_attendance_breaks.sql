@@ -30,10 +30,20 @@ do $$ begin
     raise exception 'Cross-tenant break allowed';
   exception when foreign_key_violation then null;
   end;
+  -- Deliveries are a kind of their own; unknown kinds are refused.
+  insert into public.staff_attendance_breaks(restaurant_id,staff_id,session_id,kind,reason,allowance_minutes,started_at,ended_at,ended_by)
+  values('29000000-0000-0000-0000-000000000001','69000000-0000-4000-8000-000000000001','79000000-0000-4000-8000-000000000001','delivery','Al Nahda',30,now()-interval '2 hours',now()-interval '100 minutes','staff');
+  begin
+    insert into public.staff_attendance_breaks(restaurant_id,staff_id,session_id,kind,allowance_minutes,started_at,ended_at,ended_by)
+    values('29000000-0000-0000-0000-000000000001','69000000-0000-4000-8000-000000000001','79000000-0000-4000-8000-000000000001','nap',15,now()-interval '2 hours',now()-interval '1 hour','staff');
+    raise exception 'Unknown break kind allowed';
+  exception when check_violation then null;
+  end;
   -- New settings have defaults.
   insert into public.staff_attendance_settings(restaurant_id) values('29000000-0000-0000-0000-000000000001');
-  if (select break_alerts_mode from public.staff_attendance_settings where restaurant_id='29000000-0000-0000-0000-000000000001') <> 'all' then
-    raise exception 'Break alerts default changed';
+  if (select break_alerts_mode from public.staff_attendance_settings where restaurant_id='29000000-0000-0000-0000-000000000001') <> 'all'
+     or (select delivery_allowance_minutes from public.staff_attendance_settings where restaurant_id='29000000-0000-0000-0000-000000000001') <> 30 then
+    raise exception 'Break settings defaults changed';
   end if;
   -- Browsers can't write breaks.
   if has_table_privilege('authenticated','public.staff_attendance_breaks','insert')
