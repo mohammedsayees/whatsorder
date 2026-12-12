@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useState, useTransition, type ReactNode } from "react";
 import { Loader2, LocateFixed } from "lucide-react";
 import { MAX_ALERT_PHONES, type LateRules } from "@/lib/staff-late";
 import { BREAK_ALERT_MODES, BREAK_ALERT_MODE_LABELS, type BreakSettings } from "@/lib/staff-breaks";
@@ -163,6 +163,74 @@ export function AddAttendanceForm({
         <Feedback state={state} />
       </div>
     </form>
+  );
+}
+
+/**
+ * One-tap clock-out from the "Clocked in now" card (phones can't see the
+ * table's Fix link without scrolling sideways). Opens a small form with the
+ * suggested time and a reason; saves through the same audited edit.
+ */
+export function QuickClockOutForm({
+  sessionId,
+  clockIn,
+  suggestedClockOut,
+  label,
+  hint,
+  tone = "normal"
+}: {
+  sessionId: string;
+  /** datetime-local values in restaurant time. */
+  clockIn: string;
+  suggestedClockOut: string;
+  /** What the person taps, e.g. "Sahil · since 10:59 AM". */
+  label: ReactNode;
+  /** Shown above the time, e.g. where the suggested time comes from. */
+  hint?: string;
+  tone?: "normal" | "forgotten";
+}) {
+  const [state, formAction, pending] = useActionState(editAttendanceSessionAction, initialState);
+  if (state.success) {
+    return <span className="rounded-full bg-stone-100 px-3 py-1 text-sm font-bold text-stone-600">Clocked out ✓</span>;
+  }
+  return (
+    <details className="group">
+      <summary
+        className={`focus-ring inline-flex cursor-pointer list-none items-center gap-1 rounded-full px-3 py-1 text-sm font-bold ${
+          tone === "forgotten" ? "bg-rose-50 text-rose-700" : "bg-mint text-leaf"
+        }`}
+      >
+        {label}
+        <span className="ml-1 rounded-full bg-white px-2 py-0.5 text-xs font-black text-stone-900 shadow-sm group-open:hidden">
+          Clock out
+        </span>
+      </summary>
+      <form action={formAction} className="mt-2 grid gap-2 rounded-lg border border-stone-200 bg-stone-50 p-3">
+        <input name="session_id" type="hidden" value={sessionId} />
+        <input name="clock_in" type="hidden" value={clockIn} />
+        {hint ? <p className="text-xs font-semibold text-stone-600">{hint}</p> : null}
+        <label className="text-xs font-bold">
+          Clock-out time
+          <input className={inputClass} defaultValue={suggestedClockOut} name="clock_out" required type="datetime-local" />
+        </label>
+        <label className="text-xs font-bold">
+          Reason
+          <input
+            className={inputClass}
+            defaultValue={tone === "forgotten" ? "Forgot to clock out" : "Clocked out by manager"}
+            maxLength={300}
+            name="reason"
+            required
+          />
+        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <button className={`${buttonClass} bg-stone-900 text-white`} disabled={pending} type="submit">
+            {pending ? <Loader2 className="animate-spin" size={14} /> : null} Clock out
+          </button>
+          <Feedback state={state} />
+        </div>
+      </form>
+    </details>
   );
 }
 

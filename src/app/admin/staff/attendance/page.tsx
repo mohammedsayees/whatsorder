@@ -7,7 +7,8 @@ import {
   BreakSettingsForm,
   CafeLocationForm,
   ClockRequestDecisionForm,
-  LateRulesForm
+  LateRulesForm,
+  QuickClockOutForm
 } from "@/components/admin/AttendanceForms";
 import { formatRestaurantShortDateTime, formatRestaurantTime } from "@/lib/date-time";
 import { getRestaurantLocalization } from "@/lib/localization";
@@ -49,7 +50,7 @@ import {
 import { getRosterEntries, getRosterStaff } from "@/lib/staff-roster-data";
 import { approvedLeaveByDate } from "@/lib/staff-leave";
 import { getApprovedLeave } from "@/lib/staff-leave-data";
-import { describeDeductionRule } from "@/lib/staff-late";
+import { describeDeductionRule, firstShiftWindow } from "@/lib/staff-late";
 import { BREAK_ALERT_MODE_LABELS, breakMinutesBySession, overrunMinutes, type StaffBreak } from "@/lib/staff-breaks";
 import { getBreakSettings, getBreaksForSessions } from "@/lib/staff-breaks-data";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
@@ -60,6 +61,8 @@ export const metadata: Metadata = { title: "Attendance" };
 
 const navButton =
   "focus-ring inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm font-bold";
+// No background here: the active tab sets its own (bg-white would win over bg-stone-900 in the CSS order).
+const tabButton = "focus-ring inline-flex items-center gap-1 rounded-lg border border-stone-200 px-3 py-2 text-sm font-bold";
 const cardClass = "mt-6 rounded-lg border border-stone-200 bg-white p-5 shadow-sm";
 
 const STATUS_BADGE: Record<DayAttendance["status"], { label: string; tone: string } | null> = {
@@ -172,6 +175,20 @@ export default async function StaffAttendancePage({
     `/admin/staff/attendance?date=${target}${view ? "&view=week" : ""}`;
   const workingNow = openSessions.filter((s) => !isStaleOpenSession(s, nowIso));
   const forgotten = openSessions.filter((s) => isStaleOpenSession(s, nowIso));
+  // For a forgotten clock-out, suggest their rostered shift end that day (not "now").
+  const forgottenDates = forgotten.map((s) => s.work_date).sort();
+  const forgottenEntries =
+    forgottenDates.length > 0
+      ? await getRosterEntries(session.restaurantId, forgottenDates[0], forgottenDates[forgottenDates.length - 1]).catch(() => [])
+      : [];
+  const suggestedOut = (s: AttendanceSession) => {
+    const window = firstShiftWindow(
+      s.work_date,
+      forgottenEntries.filter((entry) => entry.staff_id === s.staff_id && entry.work_date === s.work_date),
+      utcOffset
+    );
+    return window && window.endIso > s.clock_in_at ? window.endIso : null;
+  };
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 pb-28 sm:px-6 lg:px-8">
@@ -226,42 +243,63 @@ export default async function StaffAttendancePage({
               const away = openBreakBySession.get(s.id);
               const over = away ? overrunMinutes(away, nowIso) : 0;
               return (
-                <li
-                  className={`rounded-full px-3 py-1 text-sm font-bold ${
-                    away ? (over > 0 ? "bg-rose-50 text-rose-700" : "bg-amber-100 text-amber-900") : "bg-mint text-leaf"
-                  }`}
-                  key={s.id}
-                >
-                  {names.get(s.staff_id) ?? "Staff"} · since {time(s.clock_in_at)}
-                  <LocationBadge distance={s.in_distance_m} status={s.in_location_status} />
-                  {away ? (
-                    <span>
-                      {" · "}
-                      {away.kind === "break"
-                        ? "on break"
-                        : `${away.kind === "errand" ? "errand" : "out for delivery"}${away.reason ? `: ${away.reason}` : ""}`}{" "}
-                      since{" "}
-                      {time(away.started_at)}
-                      {over > 0 ? ` (${over} min over)` : ""}
-                    </span>
-                  ) : null}
+                <li key={s.id}>
+                  <QuickClockOutForm
+                    clockIn={toLocalInputValue(s.clock_in_at, utcOffset)}
+                    label={
+                      <span
+                        className={
+                          away ? (over > 0 ? "text-rose-700" : "text-amber-900") : undefined
+                        }
+                      >
+                        {names.get(s.staff_id) ?? "Staff"} · since {time(s.clock_in_at)}
+                        <LocationBadge distance={s.in_distance_m} status={s.in_location_status} />
+                        {away ? (
+                          <span>
+                            {" · "}
+                            {away.kind === "break"
+                              ? "on break"
+                              : `${away.kind === "errand" ? "errand" : "out for delivery"}${away.reason ? `: ${away.reason}` : ""}`}{" "}
+                            since {time(away.started_at)}
+                            {over > 0 ? ` (${over} min over)` : ""}
+                          </span>
+                        ) : null}
+                      </span>
+                    }
+                    sessionId={s.id}
+                    suggestedClockOut={toLocalInputValue(nowIso, utcOffset)}
+                  />
                 </li>
               );
             })}
           </ul>
         )}
         {forgotten.length > 0 ? (
-          <p className="mt-3 text-sm font-bold text-rose-700">
-            Forgot to clock out:{" "}
-            {forgotten.map((s, index) => (
-              <span key={s.id}>
-                {index ? ", " : ""}
-                <Link className="underline" href={link(s.work_date, false)}>
-                  {names.get(s.staff_id) ?? "Staff"} ({shortDate(s.work_date)})
-                </Link>
-              </span>
-            ))}
-          </p>
+          <div className="mt-4">
+            <p className="text-sm font-bold text-rose-700">Forgot to clock out ({forgotten.length})</p>
+            <p className="text-xs text-stone-500">These shifts count as 0 hours until you set when they left.</p>
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {forgotten.map((s) => {
+                const rosterEnd = suggestedOut(s);
+                return (
+                  <li key={s.id}>
+                    <QuickClockOutForm
+                      clockIn={toLocalInputValue(s.clock_in_at, utcOffset)}
+                      hint={
+                        rosterEnd
+                          ? `Clocked in ${shortDate(s.work_date)} at ${time(s.clock_in_at)}. Filled in with their rostered shift end; change it if they left at another time.`
+                          : `Clocked in ${shortDate(s.work_date)} at ${time(s.clock_in_at)}. No shift on the roster that day: enter when they left.`
+                      }
+                      label={`${names.get(s.staff_id) ?? "Staff"} · ${shortDate(s.work_date)}, ${time(s.clock_in_at)}`}
+                      sessionId={s.id}
+                      suggestedClockOut={rosterEnd ? toLocalInputValue(rosterEnd, utcOffset) : ""}
+                      tone="forgotten"
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         ) : null}
       </section>
 
@@ -277,10 +315,10 @@ export default async function StaffAttendancePage({
           Next <ChevronRight size={16} />
         </Link>
         <span className="mx-2 h-6 w-px bg-stone-200" />
-        <Link className={`${navButton} ${!weekView ? "bg-stone-900 text-white" : ""}`} href={link(date, false)}>
+        <Link className={!weekView ? `${tabButton} bg-stone-900 text-white` : `${tabButton} bg-white`} href={link(date, false)}>
           Day
         </Link>
-        <Link className={`${navButton} ${weekView ? "bg-stone-900 text-white" : ""}`} href={link(date, true)}>
+        <Link className={weekView ? `${tabButton} bg-stone-900 text-white` : `${tabButton} bg-white`} href={link(date, true)}>
           Week
         </Link>
         {date !== today ? (
