@@ -8,7 +8,7 @@
 // everyone's items load into the organiser's normal checkout, and the kitchen
 // gets a per-person breakdown in the order notes.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Loader2, Lock, Share2, Trash2, Users, X } from "lucide-react";
 import { useCart } from "@/components/customer/CartProvider";
@@ -273,37 +273,53 @@ export function GroupOrderBar({
     setIdentityLoaded(true);
   }, [token]);
 
-  const refresh = useCallback(async () => {
+  const running = useRef<AbortController | null>(null);
+  const closed = missing || view?.status === "expired" || view?.status === "ordered";
+  const refresh = useCallback(async (background = false) => {
+    if (background && running.current) return;
+    // A user mutation supersedes any older snapshot still in flight.
+    running.current?.abort();
+    const request = new AbortController();
+    running.current = request;
     const params = identity ? `?participant=${encodeURIComponent(identity.participantId)}` : "";
 
     try {
       const response = await fetch(`/api/group-orders/${encodeURIComponent(token)}${params}`, {
         cache: "no-store",
+        signal: request.signal,
         credentials: "same-origin"
       });
 
+      if (request.signal.aborted) return;
       if (response.status === 404) {
         setMissing(true);
         return;
       }
 
       if (response.ok) {
-        setView((await response.json()) as GroupView);
+        const next = (await response.json()) as GroupView;
+        if (!request.signal.aborted) setView(next);
       }
     } catch {
       // Next tick retries.
+    } finally {
+      if (running.current === request) running.current = null;
     }
   }, [identity, token]);
 
   useEffect(() => {
+    if (!identityLoaded || closed) return;
     void refresh();
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
-        void refresh();
+        void refresh(true);
       }
     }, 6000);
-    return () => window.clearInterval(timer);
-  }, [refresh]);
+    return () => {
+      window.clearInterval(timer);
+      running.current?.abort();
+    };
+  }, [closed, identityLoaded, refresh]);
 
   const flash = (message: string) => {
     setNotice(message);

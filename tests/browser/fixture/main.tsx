@@ -1,3 +1,4 @@
+import { GroupOrderBar } from "@/components/customer/GroupOrder";
 import { InstallStaffAppCard } from "@/components/staff/InstallStaffAppCard";
 import { DashboardAppCards } from "@/components/admin/DashboardAppCards";
 import { createRoot } from "react-dom/client";
@@ -95,6 +96,9 @@ function Fixture() {
  if (mode === "staff-feedback") return <main style={{ maxWidth: 420, padding: 20 }}><FeedbackForm token="staffTokenAAAAAAAAAAAAAAAAAAAAAAAA" /></main>;
  if (mode === "promo") return <PromoFixture />;
  if (mode === "item-sheet") return <ItemSheetFixture />;
+ if (mode === "group") return <CartProvider restaurantSlug="group-fixture">
+  <GroupOrderBar checkoutHref="/checkout" language="en" restaurant={demoRestaurant} token="test-group" onLeave={() => {}} />
+ </CartProvider>;
  if (mode === "cart-sheet") return <CartSheetFixture />;
  if (mode === "billing-autopay-failed") return <BillingBanner autopayFailure="insufficient_funds" billingHref="/admin/billing" status="active" />;
  if (mode === "status-paying" || mode === "status-paid") {

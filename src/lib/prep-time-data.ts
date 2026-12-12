@@ -1,4 +1,6 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
+import { recordOrderWork } from "@/lib/order-workload";
 
 import { getSupabaseAdmin } from "@/lib/supabase";
 import {
@@ -18,34 +20,40 @@ const MAX_EVENTS = 6000;
  * Reads only this restaurant's status events (statuses and times), via the
  * service-role client on the server.
  */
-export async function getRestaurantPrepEstimate(
-  restaurantId: string,
-  now: Date = new Date()
-): Promise<PrepEstimate | null> {
+async function calculatePrepEstimate(restaurantId: string): Promise<PrepEstimate | null> {
   const admin = getSupabaseAdmin();
 
   if (!admin) {
     return null;
   }
 
-  const since = new Date(now.getTime() - PREP_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  const since = new Date(Date.now() - PREP_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
 
+  const { data, error } = await admin
+    .from("order_status_events")
+    .select("order_id,to_status,created_at")
+    .eq("restaurant_id", restaurantId)
+    .in("to_status", ["Accepted", "Ready to Serve", "Out for Delivery"])
+    .gte("created_at", since)
+    .order("created_at", { ascending: false })
+    .limit(MAX_EVENTS)
+    .abortSignal(AbortSignal.timeout(4000));
+
+  if (error || !data) throw new Error("Prep history unavailable");
+  recordOrderWork(restaurantId, "prep", data.length);
+
+  return computePrepEstimate(data as PrepEvent[]);
+}
+
+// Next includes restaurantId in the key. Cache only the aggregate (including
+// insufficient history), never the event rows or transient query failures.
+const cachedEstimate = unstable_cache(calculatePrepEstimate, ["restaurant-prep-v1"], {
+  revalidate: 300
+});
+
+export async function getRestaurantPrepEstimate(restaurantId: string) {
   try {
-    const { data, error } = await admin
-      .from("order_status_events")
-      .select("order_id,to_status,created_at")
-      .eq("restaurant_id", restaurantId)
-      .in("to_status", ["Accepted", "Ready to Serve", "Out for Delivery"])
-      .gte("created_at", since)
-      .order("created_at", { ascending: false })
-      .limit(MAX_EVENTS)
-      .abortSignal(AbortSignal.timeout(4000));
-
-    if (error || !data) {
-      return null;
-    }
-
-    return computePrepEstimate(data as PrepEvent[]);
+    return await cachedEstimate(restaurantId);
   } catch {
     return null;
   }

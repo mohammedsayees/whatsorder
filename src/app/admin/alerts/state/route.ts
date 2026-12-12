@@ -1,3 +1,4 @@
+import { recordOrderWork } from "@/lib/order-workload";
 import { NextResponse } from "next/server";
 import { getNewOrderAlertState } from "@/lib/data";
 import { scheduleOrderNotifications } from "@/lib/notification-jobs";
@@ -21,6 +22,7 @@ export async function GET() {
     );
   }
 
+  recordOrderWork(session.restaurantId, "alerts");
   scheduleOrderNotifications(session.restaurantId);
   const state = await getNewOrderAlertState(session.restaurantId);
 

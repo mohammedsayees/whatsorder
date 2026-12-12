@@ -2,16 +2,17 @@ import { CheckCircle2, CreditCard } from "lucide-react";
 import type { OnlinePaymentStatus } from "@/lib/stripe/order-payment-rules";
 import { PaymentConfirmingRefresh } from "@/components/customer/PaymentConfirmingRefresh";
 
-// Server-rendered payment state for a "Pay online" order. No client JS: the
-// customer returns from Stripe to a fresh render of this page.
+// Only a pending Stripe return mounts the payment poller.
 
 export function OnlinePaymentNotice({
+  progressUrl,
   status,
   payHref,
   returned,
   unavailable,
   arabic
 }: {
+  progressUrl: string;
   status: OnlinePaymentStatus | null;
   payHref: string;
   /** Customer just came back from Stripe Checkout (success URL). */
@@ -49,7 +50,7 @@ export function OnlinePaymentNotice({
   return (
     <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-start text-amber-950">
       <p className="font-bold">{message}</p>
-      {confirming && !unavailable ? <PaymentConfirmingRefresh /> : null}
+      {confirming && !unavailable ? <PaymentConfirmingRefresh url={progressUrl} /> : null}
       {unavailable ? null : confirming ? (
         <a className="focus-ring mt-3 inline-flex w-full items-center justify-center rounded-full border border-amber-300 bg-white px-5 py-3 font-black" href="">
           {t("Refresh", "تحديث")}

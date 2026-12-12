@@ -3,10 +3,10 @@
 // Live status for the customer's order page. Authorization is the same signed,
 // httpOnly per-order cookie the thank-you page requires (set when the order
 // was saved): an order reference alone never reveals anything. The response
-// carries status and timestamps only, never items, totals or contact details.
+// carries order progress (including assigned rider details), never items or totals.
 
 import { NextRequest, NextResponse } from "next/server";
-import { loadOrderConfirmation } from "@/lib/order-confirmation";
+import { loadOrderProgress, loadPaymentStatus } from "@/lib/order-confirmation";
 import { toOrderProgressSnapshot } from "@/lib/order-progress";
 
 export const runtime = "nodejs";
@@ -26,7 +26,17 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    const order = await loadOrderConfirmation(restaurantId, orderId);
+    // Only check the webhook-backed payment field. The page reconciles with
+    // Stripe on return and once more if the bounded polling window expires.
+    if (req.nextUrl.searchParams.has("payment")) {
+      const status = await loadPaymentStatus(restaurantId, orderId);
+      return new NextResponse(null, {
+        status: !status ? 404 : status === "pending" ? 202 : 200,
+        headers: privateResponseHeaders
+      });
+    }
+
+    const order = await loadOrderProgress(restaurantId, orderId);
 
     if (!order) {
       return NextResponse.json(
