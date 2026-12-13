@@ -57,7 +57,8 @@ export type ChecklistView = {
   moment: ChecklistMoment;
   /** Doing it for owners who aren't working, e.g. "Ali: on leave". */
   coveringFor?: string | null;
-  items: { id: string; label: string; done: boolean }[];
+  /** doneAt: when it was ticked (ISO), null while not done. */
+  items: { id: string; label: string; done: boolean; doneAt: string | null }[];
 };
 
 /** What one checklist looked like at clock-out. */
@@ -206,7 +207,7 @@ export function checklistView(checklist: Checklist, ticks: Map<string, string>):
     moment: checklist.moment,
     items: [...checklist.items]
       .sort((a, b) => a.sort_order - b.sort_order)
-      .map((item) => ({ id: item.id, label: item.label, done: ticks.has(item.id) }))
+      .map((item) => ({ id: item.id, label: item.label, done: ticks.has(item.id), doneAt: ticks.get(item.id) ?? null }))
   };
 }
 
@@ -484,4 +485,23 @@ export function exampleChecklistName(moment: ChecklistMoment, takenNames: string
 /** Rows that fit every duty plus one spare line, so nothing hides behind a scrollbar. */
 export function dutiesRows(items: string[]): number {
   return Math.min(Math.max(items.length + 1, 6), CHECKLIST_ITEMS_MAX + 1);
+}
+
+// ---------------------------------------------------------------------------
+// Tick times
+// ---------------------------------------------------------------------------
+
+/** Ticks this many minutes apart or closer count as "ticked all at once"... */
+export const TICK_BURST_MINUTES = 2;
+/** ...on a shift with at least this many duties ticked (a short list ticked quickly is normal). */
+export const TICK_BURST_MIN_TICKS = 4;
+
+/**
+ * Whether every duty of a shift was ticked within a couple of minutes, which
+ * usually means ticked from memory at the end rather than as each was done.
+ */
+export function tickedAllAtOnce(tickTimes: string[]): boolean {
+  const times = tickTimes.map((time) => Date.parse(time)).filter((time) => !Number.isNaN(time));
+  if (times.length < TICK_BURST_MIN_TICKS) return false;
+  return Math.max(...times) - Math.min(...times) <= TICK_BURST_MINUTES * 60_000;
 }

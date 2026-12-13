@@ -377,6 +377,10 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
         }
         todayRoster={todayLine && todayLine.text !== "Not scheduled" ? todayLine.text : null}
         takeable={checklists.takeable}
+        tickClock={{
+          locale: getRestaurantLocalization(restaurant).locale,
+          timeZone: getRestaurantLocalization(restaurant).time_zone
+        }}
         token={token}
       />
 

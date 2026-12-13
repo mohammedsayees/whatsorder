@@ -11,7 +11,7 @@ import {
 } from "@/app/staff/[token]/clock-actions";
 import { tickChecklistItemAction } from "@/app/staff/[token]/checklist-actions";
 import { ChecklistCover } from "@/components/staff/ChecklistCover";
-import { ShiftChecklist } from "@/components/staff/ShiftChecklist";
+import { ShiftChecklist, type TickClock } from "@/components/staff/ShiftChecklist";
 import {
   CHECKLIST_SKIP_REASON_MAX,
   missedCount,
@@ -46,7 +46,8 @@ export function ClockCard({
   rejectedRequest,
   checklists = NO_CHECKLISTS,
   takeable = NO_TAKEABLE,
-  coveredByOthers = NO_COVERED
+  coveredByOthers = NO_COVERED,
+  tickClock
 }: {
   token: string;
   /** Local time text, e.g. "7:02 AM", when clocked in. */
@@ -62,6 +63,8 @@ export function ClockCard({
   takeable?: SessionChecklists["takeable"];
   /** Their own lists someone else is doing today. */
   coveredByOthers?: SessionChecklists["coveredByOthers"];
+  /** The restaurant's locale and time zone, for showing when each duty was ticked. */
+  tickClock?: TickClock;
 }) {
   const [state, formAction, pending] = useActionState(clockAction, initialState);
   const [requestState, requestAction, requesting] = useActionState(requestClockAction, initialRequestState);
@@ -94,7 +97,9 @@ export function ClockCard({
       current.map((list) =>
         list.id !== checklistId
           ? list
-          : { ...list, items: list.items.map((item) => (item.id === itemId ? { ...item, done } : item)) }
+          : { ...list, items: list.items.map((item) =>
+                item.id === itemId ? { ...item, done, doneAt: done ? new Date().toISOString() : null } : item
+              ) }
       )
     );
   }
@@ -218,7 +223,13 @@ export function ClockCard({
 
       {clockedInSince ? <ChecklistCover coveredByOthers={coveredByOthers} takeable={takeable} token={token} /> : null}
 
-      <ShiftChecklist checklists={shownLists} error={tickError} onToggle={toggleTick} saving={savingTicks} />
+      <ShiftChecklist
+        checklists={shownLists}
+        clock={tickClock}
+        error={tickError}
+        onToggle={toggleTick}
+        saving={savingTicks}
+      />
 
       {confirmingSkip && missed > 0 ? (
         <div className="mt-4 grid gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3">

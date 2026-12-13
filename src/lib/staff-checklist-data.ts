@@ -532,6 +532,37 @@ export async function getRecentRuns(restaurantId: string, fromDate: string): Pro
   return (data ?? []) as ChecklistRun[];
 }
 
+export type RunTick = { label: string; checkedAt: string };
+
+/** Runs per query: at most 25 duties each, so a page stays under Supabase's 1,000-row cap. */
+const TICK_RUN_CHUNK = 39;
+
+/** Each run's ticks, oldest first: what was ticked and when. */
+export async function getRunTicks(restaurantId: string, runIds: string[]): Promise<Map<string, RunTick[]>> {
+  const ticks = new Map<string, RunTick[]>();
+  const chunks: string[][] = [];
+  for (let index = 0; index < runIds.length; index += TICK_RUN_CHUNK) chunks.push(runIds.slice(index, index + TICK_RUN_CHUNK));
+  const admin = requireAdmin();
+  const pages = await Promise.all(
+    chunks.map((chunk) =>
+      admin
+        .from("staff_checklist_ticks")
+        .select("run_id,label,checked_at")
+        .eq("restaurant_id", restaurantId)
+        .in("run_id", chunk)
+        .order("checked_at", { ascending: true })
+    )
+  );
+  for (const { data, error } of pages) {
+    if (error) throw new Error("Checklist results could not be loaded.");
+    for (const row of (data ?? []) as { run_id: string; label: string; checked_at: string }[]) {
+      ticks.set(row.run_id, [...(ticks.get(row.run_id) ?? []), { label: row.label, checkedAt: row.checked_at }]);
+    }
+  }
+  for (const list of ticks.values()) list.sort((a, b) => Date.parse(a.checkedAt) - Date.parse(b.checkedAt));
+  return ticks;
+}
+
 export async function getChecklistAlertsEnabled(restaurantId: string): Promise<boolean> {
   const { data, error } = await requireAdmin()
     .from("staff_attendance_settings")

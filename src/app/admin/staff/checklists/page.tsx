@@ -5,7 +5,13 @@ import { ChecklistAlertsForm, ChecklistEditForm, DeleteChecklistForm } from "@/c
 import { formatRestaurantTime } from "@/lib/date-time";
 import { STAFF_MANAGEMENT_ROLES } from "@/lib/staff";
 import { getLateRules } from "@/lib/staff-attendance-data";
-import { CHECKLIST_MOMENT_LABELS, runSummary, type ChecklistMoment } from "@/lib/staff-checklist";
+import {
+  CHECKLIST_MOMENT_LABELS,
+  TICK_BURST_MINUTES,
+  runSummary,
+  tickedAllAtOnce,
+  type ChecklistMoment
+} from "@/lib/staff-checklist";
 import {
   getChecklistAlertsEnabled,
   getChecklistOwnerAlertsEnabled,
@@ -13,7 +19,8 @@ import {
   getChecklists,
   getOpeningDeadlineMinutes,
   getRecentCovers,
-  getRecentRuns
+  getRecentRuns,
+  getRunTicks
 } from "@/lib/staff-checklist-data";
 import { getStaffDirectory, staffToday } from "@/lib/staff-data";
 import { hasAlertTargets } from "@/lib/staff-late";
@@ -57,6 +64,15 @@ export default async function StaffChecklistsPage({ searchParams }: { searchPara
       getChecklistOwnerAlertsEnabled(session.restaurantId),
       getOpeningDeadlineMinutes(session.restaurantId)
     ]);
+  const runTicks = await getRunTicks(
+    session.restaurantId,
+    runs.map((run) => run.id)
+  );
+  const ticksOf = (runId: string) => runTicks.get(runId) ?? [];
+  // Closed shifts whose duties were all ticked within a couple of minutes: likely ticked from memory.
+  const burstRuns = new Set(
+    runs.filter((run) => run.closed_at && tickedAllAtOnce(ticksOf(run.id).map((tick) => tick.checkedAt))).map((run) => run.id)
+  );
   const names = new Map(staff.map((member) => [member.id, member.full_name]));
   const checklistNames = new Map(checklists.map((checklist) => [checklist.id, checklist.name]));
   const currentStaff = staff
@@ -76,7 +92,9 @@ export default async function StaffChecklistsPage({ searchParams }: { searchPara
   const onlyMissed = query.show !== "all";
   const missedRuns = runs.filter((run) => run.closed_at && (run.missed_items?.length ?? 0) > 0);
   const closedRuns = runs.filter((run) => run.closed_at);
-  const shownRuns = onlyMissed ? missedRuns : runs;
+  const needsLook = (run: (typeof runs)[number]) =>
+    Boolean(run.closed_at && ((run.missed_items?.length ?? 0) > 0 || burstRuns.has(run.id)));
+  const shownRuns = onlyMissed ? runs.filter(needsLook) : runs;
   const fullyDone = closedRuns.filter((run) => run.item_count !== null && run.done_count === run.item_count).length;
   // A restaurant with a closing list but no opening list is offered the opening one next.
   const hasMoment = (moment: ChecklistMoment) => checklists.some((checklist) => checklist.moment === moment);
@@ -110,13 +128,17 @@ export default async function StaffChecklistsPage({ searchParams }: { searchPara
             className="text-sm font-bold text-leaf underline"
             href={onlyMissed ? "/admin/staff/checklists?show=all" : "/admin/staff/checklists"}
           >
-            {onlyMissed ? "Show every shift" : "Only shifts with duties missed"}
+            {onlyMissed ? "Show every shift" : "Only shifts needing a look"}
           </Link>
         </div>
         <p className="mt-1 text-sm text-stone-600">
           {closedRuns.length === 0
             ? "No clock-outs with a checklist yet."
-            : `${fullyDone} of ${closedRuns.length} clock-outs had every duty done · ${missedRuns.length} with duties missed.`}
+            : `${fullyDone} of ${closedRuns.length} clock-outs had every duty done · ${missedRuns.length} with duties missed${
+                burstRuns.size > 0
+                  ? ` · ${burstRuns.size} with every duty ticked within ${TICK_BURST_MINUTES} min (likely ticked from memory, not as done)`
+                  : ""
+              }.`}
           {uncovered.length > 0
             ? ` ${uncovered.length} ${uncovered.length === 1 ? "time" : "times"} a list had nobody whose duty it was working and nobody took it${uncovered.some((cover) => cover.workDate === today) ? " (or not yet)" : ""}.`
             : ""}
@@ -143,12 +165,13 @@ export default async function StaffChecklistsPage({ searchParams }: { searchPara
         ) : null}
         {shownRuns.length === 0 ? (
           closedRuns.length > 0 && onlyMissed ? (
-            <p className="mt-3 text-sm font-semibold text-leaf">Nothing missed. Well done, team.</p>
+            <p className="mt-3 text-sm font-semibold text-leaf">Nothing missed or ticked all at once. Well done, team.</p>
           ) : null
         ) : (
           <ul className="mt-3 divide-y divide-stone-100">
             {shownRuns.map((run) => {
               const missed = run.missed_items ?? [];
+              const ticks = ticksOf(run.id);
               return (
                 <li className="py-3 text-sm" key={run.id}>
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -156,6 +179,11 @@ export default async function StaffChecklistsPage({ searchParams }: { searchPara
                       {names.get(run.staff_id) ?? "Former staff"} · {run.checklist_name}
                       {run.covering ? (
                         <span className="ml-2 rounded bg-sky-100 px-1.5 py-0.5 text-xs font-black text-sky-900">covering</span>
+                      ) : null}
+                      {burstRuns.has(run.id) ? (
+                        <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-black text-amber-900">
+                          ticked all at once
+                        </span>
                       ) : null}
                     </p>
                     <p className={`font-black ${missed.length > 0 ? "text-rose-700" : run.closed_at ? "text-leaf" : "text-stone-500"}`}>
@@ -169,6 +197,22 @@ export default async function StaffChecklistsPage({ searchParams }: { searchPara
                       ? ` · clocked out ${formatRestaurantTime(run.closed_at, restaurant)}${run.closed_by === "manager" ? " by a manager" : ""}`
                       : ""}
                   </p>
+                  {ticks.length > 0 ? (
+                    <details className="mt-1 text-xs text-stone-600">
+                      <summary className="cursor-pointer font-semibold">
+                        Tick times ({formatRestaurantTime(ticks[0].checkedAt, restaurant)}
+                        {ticks.length > 1 ? ` to ${formatRestaurantTime(ticks[ticks.length - 1].checkedAt, restaurant)}` : ""})
+                      </summary>
+                      <ul className="mt-1 grid gap-0.5 pl-1">
+                        {ticks.map((tick, index) => (
+                          <li key={`${index}-${tick.checkedAt}`}>
+                            <span className="font-bold tabular-nums">{formatRestaurantTime(tick.checkedAt, restaurant)}</span>{" "}
+                            {tick.label}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  ) : null}
                   {missed.length > 0 ? (
                     <>
                       <p className="mt-1 text-rose-800">Not done: {missed.join(", ")}</p>
