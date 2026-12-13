@@ -464,3 +464,24 @@ export function coverTakenMessage(input: {
     input.absentNote ? ` (${input.absentNote})` : ""
   }.`;
 }
+
+// ---------------------------------------------------------------------------
+// Admin form helpers
+// ---------------------------------------------------------------------------
+
+const NAME_EXAMPLES: Record<ChecklistMoment, string[]> = {
+  clock_in: ["Opening", "Morning prep", "Start of shift"],
+  clock_out: ["Closing", "Night close", "End of shift"]
+};
+
+/** An example name that isn't already one of the restaurant's lists, so it doesn't read as a duplicate. */
+export function exampleChecklistName(moment: ChecklistMoment, takenNames: string[]): string {
+  const taken = new Set(takenNames.map((name) => name.trim().toLowerCase()));
+  const examples = NAME_EXAMPLES[moment];
+  return examples.find((name) => !taken.has(name.toLowerCase())) ?? examples[examples.length - 1];
+}
+
+/** Rows that fit every duty plus one spare line, so nothing hides behind a scrollbar. */
+export function dutiesRows(items: string[]): number {
+  return Math.min(Math.max(items.length + 1, 6), CHECKLIST_ITEMS_MAX + 1);
+}
