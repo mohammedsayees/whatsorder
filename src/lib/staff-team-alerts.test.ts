@@ -82,11 +82,21 @@ describe("staff team alerts migration", () => {
     "utf8"
   ).toLowerCase();
 
-  it("allows exactly the kinds the app sends", () => {
-    const start = migration.indexOf("kind text not null check (kind in (");
-    const list = migration.slice(start, migration.indexOf("))", start));
-    const kinds = [...list.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);
-    expect(kinds.sort()).toEqual([...STAFF_ALERT_KINDS].sort());
+  it("allows exactly the kinds the app sends (latest constraint), growing from phase 1", () => {
+    const kindsIn = (sql: string, marker: string) => {
+      const start = sql.indexOf(marker);
+      expect(start).toBeGreaterThan(-1);
+      const list = sql.slice(start, sql.indexOf("))", start));
+      return [...list.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);
+    };
+    const phase2 = readFileSync(
+      join(process.cwd(), "supabase/migrations/20270115090000_staff_decisions_from_staff_page.sql"),
+      "utf8"
+    ).toLowerCase();
+    expect(phase2).toContain("drop constraint if exists staff_alerts_kind_check");
+    const latest = kindsIn(phase2, "add constraint staff_alerts_kind_check check (kind in (");
+    expect([...latest].sort()).toEqual([...STAFF_ALERT_KINDS].sort());
+    for (const kind of kindsIn(migration, "kind text not null check (kind in (")) expect(latest).toContain(kind);
   });
 
   it("keeps both tables tenant-scoped and service-role only", () => {

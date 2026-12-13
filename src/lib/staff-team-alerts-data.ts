@@ -197,8 +197,11 @@ export async function pushTeamAlert(
   return counts.reduce((sum, count) => sum + count, 0);
 }
 
-/** Live dashboard role of a staff profile's linked login, or null when it gets no team alerts. */
-export async function getTeamRoleForStaff(restaurantId: string, staffId: string): Promise<string | null> {
+/** The linked dashboard login and its live role, or null when this staff profile gets no team alerts. */
+export async function getTeamIdentityForStaff(
+  restaurantId: string,
+  staffId: string
+): Promise<{ userId: string; role: string } | null> {
   const admin = getSupabaseAdmin();
   if (!admin) return null;
   const { data: member, error } = await admin
@@ -218,7 +221,13 @@ export async function getTeamRoleForStaff(restaurantId: string, staffId: string)
     .not("accepted_at", "is", null)
     .in("role", [...STAFF_MANAGEMENT_ROLES]);
   if (membershipError) throw new Error("Team role could not be loaded.");
-  return strongestTeamRole(((memberships ?? []) as Array<{ role: string }>).map((row) => row.role));
+  const role = strongestTeamRole(((memberships ?? []) as Array<{ role: string }>).map((row) => row.role));
+  return role ? { userId, role } : null;
+}
+
+/** Live dashboard role of a staff profile's linked login, or null when it gets no team alerts. */
+export async function getTeamRoleForStaff(restaurantId: string, staffId: string): Promise<string | null> {
+  return (await getTeamIdentityForStaff(restaurantId, staffId))?.role ?? null;
 }
 
 /** The receiver's alerts for the last week, or null when this person gets none. */
@@ -297,4 +306,94 @@ export async function getTeamLoginOptions(restaurantId: string): Promise<TeamLog
 export async function isTeamLogin(restaurantId: string, userId: string): Promise<boolean> {
   const options = await getTeamLoginOptions(restaurantId);
   return options.some((option) => option.userId === userId);
+}
+
+export type PendingLeave = {
+  id: string;
+  staffId: string;
+  staffName: string;
+  leaveType: string;
+  startDate: string;
+  endDate: string;
+  days: number;
+  reason: string | null;
+};
+
+export type PendingClock = {
+  id: string;
+  staffId: string;
+  staffName: string;
+  intent: "in" | "out";
+  requestedAt: string;
+  locationStatus: string;
+  distanceM: number | null;
+  note: string | null;
+};
+
+/**
+ * Leave and clock requests waiting for a decision, for a linked owner or
+ * manager's staff page. Never their own requests: someone else decides those.
+ */
+export async function getPendingTeamRequests(
+  restaurantId: string,
+  viewerStaffId: string
+): Promise<{ leave: PendingLeave[]; clock: PendingClock[] }> {
+  const admin = getSupabaseAdmin();
+  if (!admin) return { leave: [], clock: [] };
+  const [leaveResult, clockResult] = await Promise.all([
+    admin
+      .from("staff_leave_requests")
+      .select("id,staff_id,leave_type,start_date,end_date,days,reason")
+      .eq("restaurant_id", restaurantId)
+      .eq("status", "pending")
+      .neq("staff_id", viewerStaffId)
+      .order("start_date", { ascending: true })
+      .limit(30),
+    admin
+      .from("staff_clock_requests")
+      .select("id,staff_id,intent,requested_at,location_status,distance_m,note")
+      .eq("restaurant_id", restaurantId)
+      .eq("status", "pending")
+      .neq("staff_id", viewerStaffId)
+      .order("requested_at", { ascending: true })
+      .limit(30)
+  ]);
+  if (leaveResult.error || clockResult.error) throw new Error("Waiting requests could not be loaded.");
+  type LeaveRow = { id: string; staff_id: string; leave_type: string; start_date: string; end_date: string; days: number | string; reason: string | null };
+  type ClockRow = { id: string; staff_id: string; intent: "in" | "out"; requested_at: string; location_status: string; distance_m: number | null; note: string | null };
+  const leaveRows = (leaveResult.data ?? []) as LeaveRow[];
+  const clockRows = (clockResult.data ?? []) as ClockRow[];
+  const staffIds = [...new Set([...leaveRows, ...clockRows].map((row) => row.staff_id))];
+  const names = new Map<string, string>();
+  if (staffIds.length > 0) {
+    const { data, error } = await admin
+      .from("staff_members")
+      .select("id,full_name")
+      .eq("restaurant_id", restaurantId)
+      .in("id", staffIds);
+    if (error) throw new Error("Waiting requests could not be loaded.");
+    for (const row of (data ?? []) as Array<{ id: string; full_name: string }>) names.set(row.id, row.full_name);
+  }
+  return {
+    leave: leaveRows.map((row) => ({
+      id: row.id,
+      staffId: row.staff_id,
+      staffName: names.get(row.staff_id) ?? "A staff member",
+      leaveType: row.leave_type,
+      startDate: row.start_date,
+      endDate: row.end_date,
+      days: Number(row.days),
+      reason: row.reason
+    })),
+    clock: clockRows.map((row) => ({
+      id: row.id,
+      staffId: row.staff_id,
+      staffName: names.get(row.staff_id) ?? "A staff member",
+      intent: row.intent,
+      requestedAt: row.requested_at,
+      locationStatus: row.location_status,
+      distanceM: row.distance_m,
+      note: row.note
+    }))
+  };
 }

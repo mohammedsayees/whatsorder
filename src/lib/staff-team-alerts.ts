@@ -22,7 +22,9 @@ export const STAFF_ALERT_KINDS = [
   "checklist_missed",
   "checklist_overdue",
   "checklist_uncovered",
-  "checklist_covered"
+  "checklist_covered",
+  "leave_decided",
+  "clock_request_decided"
 ] as const;
 export type StaffAlertKind = (typeof STAFF_ALERT_KINDS)[number];
 
@@ -71,7 +73,9 @@ export const STAFF_ALERT_KIND_LABELS: Record<StaffAlertKind, string> = {
   checklist_missed: "Checklist",
   checklist_overdue: "Checklist",
   checklist_uncovered: "Checklist",
-  checklist_covered: "Checklist"
+  checklist_covered: "Checklist",
+  leave_decided: "Leave decided",
+  clock_request_decided: "Clock request decided"
 };
 
 /** Dashboard page where the alert can be acted on. */
@@ -90,8 +94,17 @@ export const STAFF_ALERT_ADMIN_PATHS: Record<StaffAlertKind, string> = {
   checklist_missed: "/admin/staff/checklists",
   checklist_overdue: "/admin/staff/checklists",
   checklist_uncovered: "/admin/staff/checklists",
-  checklist_covered: "/admin/staff/checklists"
+  checklist_covered: "/admin/staff/checklists",
+  leave_decided: "/admin/staff/leave",
+  clock_request_decided: "/admin/staff/attendance"
 };
+
+/** Kinds that record a decision made in the app: no WhatsApp went out for them. */
+const DECISION_KINDS: ReadonlySet<StaffAlertKind> = new Set<StaffAlertKind>(["leave_decided", "clock_request_decided"]);
+
+export function isDecisionAlert(kind: StaffAlertKind): boolean {
+  return DECISION_KINDS.has(kind);
+}
 
 /** Dashboard roles that get team alerts on their staff page. */
 export function isTeamAlertRole(role: string | null | undefined): boolean {

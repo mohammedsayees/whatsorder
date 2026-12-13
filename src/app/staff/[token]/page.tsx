@@ -14,7 +14,9 @@ import { LeaveRequestForm } from "@/components/staff/LeaveRequestForm";
 import { InstallStaffAppCard } from "@/components/staff/InstallStaffAppCard";
 import { ShiftAlertsCard } from "@/components/staff/ShiftAlertsCard";
 import { TeamAlertsCard, type TeamAlertItem } from "@/components/staff/TeamAlertsCard";
-import { getTeamAlertsView, type TeamAlertsView } from "@/lib/staff-team-alerts-data";
+import { TeamRequestsCard, type TeamClockItem, type TeamLeaveItem } from "@/components/staff/TeamRequestsCard";
+import { LOCATION_STATUS_LABELS, type LocationStatus } from "@/lib/staff-attendance";
+import { getPendingTeamRequests, getTeamAlertsView, type TeamAlertsView } from "@/lib/staff-team-alerts-data";
 import { staffPushPublicKey } from "@/lib/staff-push";
 import {
   getCafeLocation,
@@ -48,6 +50,7 @@ import {
   LEAVE_STATUS_LABELS,
   LEAVE_TYPE_LABELS,
   annualBalance,
+  calendarDays,
   approvedLeaveByDate,
   formatDays,
   type LeaveRequest
@@ -195,6 +198,37 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
         : formatRestaurantShortDateTime(alert.created_at, restaurant),
     unread: index < (team?.unread ?? 0)
   }));
+  // Requests a linked owner/manager can decide here (never their own).
+  let teamLeave: TeamLeaveItem[] = [];
+  let teamClock: TeamClockItem[] = [];
+  if (team) {
+    try {
+      const pending = await getPendingTeamRequests(restaurant.id, staff.id);
+      teamLeave = pending.leave.map((item) => ({
+        id: item.id,
+        staffName: item.staffName,
+        heading: `${LEAVE_TYPE_LABELS[item.leaveType as keyof typeof LEAVE_TYPE_LABELS] ?? "Leave"} · ${
+          item.startDate === item.endDate ? shortDate(item.startDate) : `${shortDate(item.startDate)} – ${shortDate(item.endDate)}`
+        }`,
+        daysLabel: formatDays(item.days),
+        days: item.days,
+        maxDays: calendarDays(item.startDate, item.endDate),
+        reason: item.reason
+      }));
+      teamClock = pending.clock.map((item) => ({
+        id: item.id,
+        staffName: item.staffName,
+        heading: `Clock ${item.intent} at ${formatRestaurantShortDateTime(item.requestedAt, restaurant)}`,
+        location: `${LOCATION_STATUS_LABELS[item.locationStatus as LocationStatus] ?? "Location unknown"}${
+          item.distanceM !== null ? ` (about ${Math.round(item.distanceM)} m away)` : ""
+        }`,
+        note: item.note
+      }));
+    } catch {
+      teamLeave = [];
+      teamClock = [];
+    }
+  }
   let reminders: ShiftReminderSettings = DEFAULT_SHIFT_REMINDER_SETTINGS;
   try {
     reminders = await getShiftReminderSettings(restaurant.id);
@@ -299,6 +333,8 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
           token={token}
         />
       ) : null}
+
+      {team ? <TeamRequestsCard clock={teamClock} leave={teamLeave} token={token} /> : null}
 
       {team ? <TeamAlertsCard alerts={teamItems} token={token} unread={team.unread} /> : null}
 

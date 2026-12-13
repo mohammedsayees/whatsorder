@@ -4,6 +4,7 @@ import {
   STAFF_ALERT_ADMIN_PATHS,
   STAFF_ALERT_KIND_LABELS,
   WHATSAPP_STATUS_NOTES,
+  isDecisionAlert,
   type StaffAlertKind,
   type StaffAlertWhatsAppStatus
 } from "@/lib/staff-team-alerts";
@@ -31,7 +32,10 @@ const WHATSAPP_NOTE_CLASS: Record<StaffAlertWhatsAppStatus, string> = {
  * week. Acting on them (approving leave, advances, …) stays on the dashboard.
  */
 export function TeamAlertsCard({ token, alerts, unread }: { token: string; alerts: TeamAlertItem[]; unread: number }) {
-  const whatsappDown = alerts.slice(0, 5).some((alert) => alert.whatsappStatus === "failed");
+  const whatsappDown = alerts
+    .filter((alert) => !isDecisionAlert(alert.kind))
+    .slice(0, 5)
+    .some((alert) => alert.whatsappStatus === "failed");
   return (
     <section aria-label="Team alerts" className="mt-4 rounded-lg border border-leaf/30 bg-white p-4 shadow-sm">
       <div className="flex items-center justify-between gap-3">
@@ -70,8 +74,15 @@ export function TeamAlertsCard({ token, alerts, unread }: { token: string; alert
               </div>
               <details className="mt-0.5">
                 <summary className="cursor-pointer text-xs text-stone-500">
-                  {STAFF_ALERT_KIND_LABELS[alert.kind]} ·{" "}
-                  <span className={WHATSAPP_NOTE_CLASS[alert.whatsappStatus]}>{WHATSAPP_STATUS_NOTES[alert.whatsappStatus]}</span>
+                  {STAFF_ALERT_KIND_LABELS[alert.kind]}
+                  {isDecisionAlert(alert.kind) ? null : (
+                    <>
+                      {" · "}
+                      <span className={WHATSAPP_NOTE_CLASS[alert.whatsappStatus]}>
+                        {WHATSAPP_STATUS_NOTES[alert.whatsappStatus]}
+                      </span>
+                    </>
+                  )}
                 </summary>
                 <p className="mt-1 whitespace-pre-line rounded bg-stone-50 p-2 text-xs">{alert.body}</p>
                 <a
