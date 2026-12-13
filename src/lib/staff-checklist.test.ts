@@ -5,7 +5,11 @@ import {
   checklistOutcome,
   checklistView,
   checklistsForShift,
+  countsForShift,
   missedCount,
+  openingDueAt,
+  openingOverdueMessage,
+  parseOpeningDeadline,
   parseChecklistItems,
   parseChecklistName,
   planItemChanges,
@@ -257,5 +261,54 @@ describe("owner messages", () => {
     expect(
       coverTakenMessage({ restaurantName: "Chai Xpress", staffName: "Sara", checklistName: "Opening", absentNote: "Ali: on leave" })
     ).toBe("✅ Chai Xpress: Sara is doing Opening today (Ali: on leave).");
+  });
+});
+
+describe("start-of-shift lists made mid-shift", () => {
+  const clockInAt = "2026-12-12T06:59:00.000Z";
+  it("doesn't count a start-of-shift list made after clock-in", () => {
+    expect(countsForShift({ moment: "clock_in", created_at: "2026-12-12T11:54:25.063Z" }, clockInAt)).toBe(false);
+    expect(countsForShift({ moment: "clock_in", created_at: "2026-12-12T06:59:00.000Z" }, clockInAt)).toBe(true);
+    expect(countsForShift({ moment: "clock_in", created_at: "2026-12-01T00:00:00.000Z" }, clockInAt)).toBe(true);
+  });
+  it("always counts end-of-shift lists and lists without a creation time", () => {
+    expect(countsForShift({ moment: "clock_out", created_at: "2026-12-12T11:54:25.063Z" }, clockInAt)).toBe(true);
+    expect(countsForShift({ moment: "clock_in", created_at: null }, clockInAt)).toBe(true);
+    expect(countsForShift({ moment: "clock_in" }, clockInAt)).toBe(true);
+  });
+});
+
+describe("start-of-shift deadline", () => {
+  it("parses whole minutes in range", () => {
+    expect(parseOpeningDeadline(" 45 ")).toEqual({ ok: true, value: 45 });
+    expect(parseOpeningDeadline("9").ok).toBe(false);
+    expect(parseOpeningDeadline("241").ok).toBe(false);
+    expect(parseOpeningDeadline("30.5").ok).toBe(false);
+    expect(parseOpeningDeadline("soon").ok).toBe(false);
+  });
+  it("is due after clock-in, or after taking the list if that was later", () => {
+    const clockInAt = "2026-12-13T07:00:00.000Z";
+    expect(openingDueAt({ clockInAt, minutes: 45 })).toBe(Date.parse("2026-12-13T07:45:00.000Z"));
+    expect(openingDueAt({ clockInAt, coveredAt: "2026-12-13T09:00:00.000Z", minutes: 45 })).toBe(
+      Date.parse("2026-12-13T09:45:00.000Z")
+    );
+    expect(openingDueAt({ clockInAt, coveredAt: "2026-12-13T06:00:00.000Z", minutes: 45 })).toBe(
+      Date.parse("2026-12-13T07:45:00.000Z")
+    );
+  });
+  it("names the person, the wait and what is left", () => {
+    expect(
+      openingOverdueMessage({
+        restaurantName: "Chai Xpress",
+        staffName: "Sahil",
+        clockInTime: "11:00 AM",
+        minutes: 45,
+        outcomes: [
+          { checklistId: "c", name: "Opening", itemCount: 8, doneCount: 6, missed: ["Cash counted", "Delivery device On"], completedAt: null }
+        ]
+      })
+    ).toBe(
+      "⏰ Chai Xpress: Sahil clocked in at 11:00 AM and start-of-shift duties aren't done after 45 min.\nOpening (6/8 done). Not done: Cash counted, Delivery device On"
+    );
   });
 });

@@ -161,6 +161,7 @@ export async function clockAction(_previous: ClockState, formData: FormData): Pr
         staffId: staff.staffId,
         sessionId: open.id,
         workDate: open.work_date,
+        clockInAt: open.clock_in_at,
         skipReason,
         closedBy: "staff",
         closedAt: now

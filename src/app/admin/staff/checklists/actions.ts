@@ -5,9 +5,11 @@ import { STAFF_MANAGEMENT_ROLES } from "@/lib/staff";
 import {
   CHECKLISTS_MAX,
   CHECKLIST_OWNERS_MAX,
+  OPENING_DEADLINE_DEFAULT_MINUTES,
   isChecklistMoment,
   parseChecklistItems,
   parseChecklistName,
+  parseOpeningDeadline,
   planItemChanges
 } from "@/lib/staff-checklist";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
@@ -218,11 +220,19 @@ export async function saveChecklistAlertsAction(
   if (!admin) return { error: "Checklists are unavailable." };
   const enabled = formData.get("checklist_alerts_enabled") === "on";
   const ownerAlerts = formData.get("checklist_owner_alerts_enabled") === "on";
+  let deadline: number | null = null;
+  if (formData.get("checklist_opening_deadline_enabled") === "on") {
+    const raw = field(formData, "checklist_opening_deadline_minutes", 10);
+    const parsed = parseOpeningDeadline(raw || String(OPENING_DEADLINE_DEFAULT_MINUTES));
+    if (!parsed.ok) return { error: parsed.error };
+    deadline = parsed.value;
+  }
   const { error } = await admin.from("staff_attendance_settings").upsert(
     {
       restaurant_id: session.restaurantId,
       checklist_alerts_enabled: enabled,
       checklist_owner_alerts_enabled: ownerAlerts,
+      checklist_opening_deadline_minutes: deadline,
       updated_by_user_id: session.userId,
       updated_at: new Date().toISOString()
     },

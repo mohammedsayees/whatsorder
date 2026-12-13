@@ -16,6 +16,7 @@ vi.mock("@/lib/staff-alerts", () => ({ sendStaffAlert: vi.fn() }));
 import {
   closeChecklistRuns,
   getChecklistViewsForSession,
+  runChecklistDeadlineCheck,
   runChecklistOwnerCheck,
   setChecklistTick,
   takeChecklistCover
@@ -43,7 +44,7 @@ function fakeAdmin(respond: Responder) {
       };
     }
     builder.select = () => builder;
-    for (const name of ["eq", "in", "is", "gte"]) {
+    for (const name of ["eq", "in", "is", "gte", "lte"]) {
       builder[name] = (column: string, value: unknown) => {
         call.filters.push([column, value]);
         return builder;
@@ -116,6 +117,7 @@ describe("closeChecklistRuns", () => {
       staffId,
       sessionId: "s1",
       workDate: "2026-12-07",
+      clockInAt: "2026-12-07T10:00:00.000Z",
       skipReason: "Ran out of time",
       closedBy: "staff",
       closedAt: "2026-12-07T19:00:00.000Z"
@@ -169,11 +171,67 @@ describe("closeChecklistRuns", () => {
       staffId,
       sessionId: "s1",
       workDate: "2026-12-07",
+      clockInAt: "2026-12-07T10:00:00.000Z",
       skipReason: null,
       closedBy: "manager"
     });
     expect(outcomes).toEqual([]);
     expect(calls.some((call) => call.op === "update")).toBe(false);
+  });
+
+  describe("a start-of-shift list made after clock-in", () => {
+    const opening = { id: "c-open", name: "Opening", moment: "clock_in", shift_template_id: null, active: true, created_at: "2026-12-07T11:54:00.000Z" };
+    const openingItems = [
+      { id: "o1", checklist_id: "c-open", label: "Boiler on", sort_order: 0 },
+      { id: "o2", checklist_id: "c-open", label: "Cash counted", sort_order: 1 }
+    ];
+    function setup(sessionRuns: unknown[], tickRows: unknown[]) {
+      return fakeAdmin((call) => {
+        if (call.table === "staff_checklists") return { data: [opening] };
+        if (call.table === "staff_checklist_items") return { data: openingItems };
+        if (call.table === "staff_checklist_runs" && call.op === "select") return { data: sessionRuns };
+        if (call.table === "staff_checklist_ticks") return { data: tickRows };
+        if (call.table === "staff_checklist_runs" && call.op === "update") return { data: [{ id: "x" }] };
+        return { data: [] };
+      });
+    }
+    const close = (clockInAt: string) =>
+      closeChecklistRuns({
+        restaurantId,
+        staffId,
+        sessionId: "s1",
+        workDate: "2026-12-07",
+        clockInAt,
+        skipReason: null,
+        closedBy: "manager",
+        closedAt: "2026-12-07T19:00:00.000Z"
+      });
+
+    it("isn't held against someone who never saw it", async () => {
+      const { admin, calls } = setup([], []);
+      vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+      expect(await close("2026-12-07T06:59:00.000Z")).toEqual([]);
+      expect(calls.some((call) => call.table === "staff_checklist_runs" && (call.op === "upsert" || call.op === "update"))).toBe(false);
+    });
+
+    it("still counts what they ticked once it appeared", async () => {
+      const { admin } = setup(
+        [{ id: "r-open", checklist_id: "c-open", closed_at: null }],
+        [{ run_id: "r-open", item_id: "o1", checked_at: "2026-12-07T12:10:00.000Z" }]
+      );
+      vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+      expect(await close("2026-12-07T06:59:00.000Z")).toEqual([
+        expect.objectContaining({ checklistId: "c-open", doneCount: 1, missed: ["Cash counted"] })
+      ]);
+    });
+
+    it("counts as usual when it existed at clock-in", async () => {
+      const { admin } = setup([], []);
+      vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+      expect(await close("2026-12-08T06:59:00.000Z")).toEqual([
+        expect.objectContaining({ checklistId: "c-open", doneCount: 0, missed: ["Boiler on", "Cash counted"] })
+      ]);
+    });
   });
 });
 
@@ -462,5 +520,148 @@ describe("checklist owners and cover", () => {
         ["covered_by_staff_id", null]
       ]);
     });
+  });
+});
+
+describe("runChecklistDeadlineCheck", () => {
+  const nowIso = "2026-12-07T08:00:00.000Z";
+  const opening = { id: "c-open", name: "Opening", moment: "clock_in", shift_template_id: null, active: true, created_at: "2026-12-01T00:00:00.000Z" };
+  const closing = { id: "c-close", name: "Closing", moment: "clock_out", shift_template_id: null, active: true, created_at: "2026-12-01T00:00:00.000Z" };
+  const listItems = [
+    { id: "o1", checklist_id: "c-open", label: "Boiler on", sort_order: 0 },
+    { id: "o2", checklist_id: "c-open", label: "Cash counted", sort_order: 1 },
+    { id: "k1", checklist_id: "c-close", label: "Gas off", sort_order: 0 }
+  ];
+  const session = { id: "s1", staff_id: staffId, work_date: "2026-12-07", clock_in_at: "2026-12-07T07:00:00.000Z" };
+
+  function setup(options: {
+    deadline?: number | null;
+    lists?: unknown[];
+    sessions?: unknown[];
+    runs?: unknown[];
+    ticks?: unknown[];
+    claimed?: boolean;
+  } = {}) {
+    return fakeAdmin((call) => {
+      if (call.table === "staff_attendance_settings") {
+        return { data: { checklist_opening_deadline_minutes: options.deadline === undefined ? 45 : options.deadline } };
+      }
+      if (call.table === "staff_checklists") return { data: options.lists ?? [opening, closing] };
+      if (call.table === "staff_checklist_items") return { data: listItems };
+      if (call.table === "staff_attendance_sessions") return { data: options.sessions ?? [session] };
+      if (call.table === "restaurants") return { data: { name: "Chai Xpress", time_zone: "Asia/Dubai", phone_country_code: "971" } };
+      if (call.table === "staff_members") return { data: [{ id: staffId, full_name: "Sahil" }] };
+      if (call.table === "staff_checklist_runs" && call.op === "select") {
+        if (filter(call, "checklist_id")) return { data: { id: "r-new", checklist_id: filter(call, "checklist_id"), closed_at: null } };
+        return { data: options.runs ?? [] };
+      }
+      if (call.table === "staff_checklist_ticks") return { data: options.ticks ?? [] };
+      if (call.table === "staff_checklist_runs" && call.op === "update") {
+        return { data: options.claimed === false ? [] : [{ id: "claimed" }] };
+      }
+      return { data: [] };
+    });
+  }
+
+  it("alerts once with what isn't ticked, only for start-of-shift lists past the deadline", async () => {
+    const { admin, calls } = setup({
+      runs: [{ id: "r-open", checklist_id: "c-open", closed_at: null, overdue_alerted_at: null }],
+      ticks: [{ run_id: "r-open", item_id: "o1", checked_at: "2026-12-07T07:10:00.000Z" }]
+    });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 2, failed: 0 });
+
+    expect(await runChecklistDeadlineCheck(restaurantId, nowIso)).toEqual({ alerted: 1 });
+
+    const sessionQuery = calls.find((call) => call.table === "staff_attendance_sessions");
+    expect(sessionQuery?.filters).toEqual(
+      expect.arrayContaining([
+        ["restaurant_id", restaurantId],
+        ["clock_out_at", null],
+        ["clock_in_at", "2026-12-07T07:15:00.000Z"]
+      ])
+    );
+    const claim = calls.find((call) => call.table === "staff_checklist_runs" && call.op === "update");
+    expect(claim?.args[0]).toEqual({ overdue_alerted_at: nowIso });
+    expect(claim?.filters).toEqual(
+      expect.arrayContaining([
+        ["id", "r-open"],
+        ["restaurant_id", restaurantId],
+        ["closed_at", null],
+        ["overdue_alerted_at", null]
+      ])
+    );
+    const message = vi.mocked(sendStaffAlert).mock.calls[0][0].message;
+    expect(message).toContain("Chai Xpress: Sahil clocked in at");
+    expect(message).toContain("after 45 min");
+    expect(message).toContain("Opening (1/2 done). Not done: Cash counted");
+    expect(message).not.toContain("Closing");
+    // Every tenant table is scoped (the restaurant row itself is read by id).
+    for (const call of calls.filter((candidate) => candidate.op !== "upsert" && candidate.table !== "restaurants")) {
+      expect(call.filters).toContainEqual(["restaurant_id", restaurantId]);
+    }
+  });
+
+  it("makes the run for an untouched list so the alert is recorded", async () => {
+    const { admin, calls } = setup();
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 1, failed: 0 });
+    expect(await runChecklistDeadlineCheck(restaurantId, nowIso)).toEqual({ alerted: 1 });
+    const made = calls.find((call) => call.table === "staff_checklist_runs" && call.op === "upsert");
+    expect(made?.args[0]).toMatchObject({ restaurant_id: restaurantId, session_id: "s1", checklist_id: "c-open" });
+    expect(vi.mocked(sendStaffAlert).mock.calls[0][0].message).toContain("Opening (0/2 done)");
+  });
+
+  it("stays quiet when the list is done, already alerted, or made after clock-in", async () => {
+    vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 1, failed: 0 });
+    const done = setup({
+      runs: [{ id: "r-open", checklist_id: "c-open", closed_at: null, overdue_alerted_at: null }],
+      ticks: [
+        { run_id: "r-open", item_id: "o1", checked_at: "2026-12-07T07:10:00.000Z" },
+        { run_id: "r-open", item_id: "o2", checked_at: "2026-12-07T07:20:00.000Z" }
+      ]
+    });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(done.admin as never);
+    expect(await runChecklistDeadlineCheck(restaurantId, nowIso)).toEqual({ alerted: 0 });
+
+    const told = setup({ runs: [{ id: "r-open", checklist_id: "c-open", closed_at: null, overdue_alerted_at: "x" }] });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(told.admin as never);
+    expect(await runChecklistDeadlineCheck(restaurantId, nowIso)).toEqual({ alerted: 0 });
+
+    const late = setup({ lists: [{ ...opening, created_at: "2026-12-07T07:30:00.000Z" }] });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(late.admin as never);
+    expect(await runChecklistDeadlineCheck(restaurantId, nowIso)).toEqual({ alerted: 0 });
+
+    const raced = setup({ claimed: false });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(raced.admin as never);
+    expect(await runChecklistDeadlineCheck(restaurantId, nowIso)).toEqual({ alerted: 0 });
+
+    expect(sendStaffAlert).not.toHaveBeenCalled();
+  });
+
+  it("releases the claim when nothing could be sent", async () => {
+    const { admin, calls } = setup({ runs: [{ id: "r-open", checklist_id: "c-open", closed_at: null, overdue_alerted_at: null }] });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 0, failed: 1 });
+    expect(await runChecklistDeadlineCheck(restaurantId, nowIso)).toEqual({ alerted: 0 });
+    const updates = calls.filter((call) => call.table === "staff_checklist_runs" && call.op === "update");
+    expect(updates.at(-1)?.args[0]).toEqual({ overdue_alerted_at: null });
+    expect(updates.at(-1)?.filters).toEqual(expect.arrayContaining([["restaurant_id", restaurantId], ["id", ["r-open"]]]));
+  });
+
+  it("does nothing when switched off, without lists or without anyone to tell", async () => {
+    const off = setup({ deadline: null });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(off.admin as never);
+    expect(await runChecklistDeadlineCheck(restaurantId, nowIso)).toMatchObject({ alerted: 0, skipped: "disabled" });
+
+    const none = setup({ lists: [closing] });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(none.admin as never);
+    expect(await runChecklistDeadlineCheck(restaurantId, nowIso)).toMatchObject({ skipped: "no_lists" });
+
+    vi.mocked(getLateRules).mockResolvedValue({ alertPhones: [], alertGroupJid: null, noShowMinutes: 15 } as never);
+    const nobody = setup();
+    vi.mocked(getSupabaseAdmin).mockReturnValue(nobody.admin as never);
+    expect(await runChecklistDeadlineCheck(restaurantId, nowIso)).toMatchObject({ skipped: "no_targets" });
+    expect(sendStaffAlert).not.toHaveBeenCalled();
   });
 });

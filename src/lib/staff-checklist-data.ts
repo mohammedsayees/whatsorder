@@ -8,8 +8,12 @@ import {
   checklistOutcome,
   checklistView,
   checklistsForShift,
+  countsForShift,
   hasNoOwnerWorking,
   ownerAbsence,
+  OPENING_DEADLINE_DEFAULT_MINUTES,
+  openingDueAt,
+  openingOverdueMessage,
   ownerMissingAlertMessage,
   planChecklists,
   type Checklist,
@@ -24,9 +28,10 @@ import {
   type OwnerDay
 } from "@/lib/staff-checklist";
 import { sendStaffAlert } from "@/lib/staff-alerts";
+import { formatRestaurantTime } from "@/lib/date-time";
 import { isoToLocal } from "@/lib/staff-attendance";
 import { getLateRules } from "@/lib/staff-attendance-data";
-import { firstShiftWindow } from "@/lib/staff-late";
+import { firstShiftWindow, hasAlertTargets } from "@/lib/staff-late";
 import { getApprovedLeave } from "@/lib/staff-leave-data";
 import { isoWeekday, worksOn } from "@/lib/staff-roster";
 import { getRosterEntries } from "@/lib/staff-roster-data";
@@ -52,7 +57,7 @@ export async function getChecklists(restaurantId: string): Promise<Checklist[]> 
   const [lists, items] = await Promise.all([
     admin
       .from("staff_checklists")
-      .select("id,name,moment,shift_template_id,active")
+      .select("id,name,moment,shift_template_id,active,created_at")
       .eq("restaurant_id", restaurantId)
       .order("created_at", { ascending: true })
       .limit(50),
@@ -82,12 +87,13 @@ type CoverRow = {
   id: string;
   checklist_id: string;
   covered_by_staff_id: string | null;
+  covered_at?: string | null;
   absent_note: string | null;
   alerted_at: string | null;
   reminded_at: string | null;
 };
 
-const COVER_COLUMNS = "id,checklist_id,covered_by_staff_id,absent_note,alerted_at,reminded_at";
+const COVER_COLUMNS = "id,checklist_id,covered_by_staff_id,covered_at,absent_note,alerted_at,reminded_at";
 
 /** Checklist id -> owner staff ids. */
 export async function getChecklistOwners(restaurantId: string): Promise<Map<string, string[]>> {
@@ -302,13 +308,13 @@ export async function getChecklistPlan(
   return { plan, day, templateIds };
 }
 
-type RunRow = { id: string; checklist_id: string | null; closed_at: string | null };
+type RunRow = { id: string; checklist_id: string | null; closed_at: string | null; overdue_alerted_at?: string | null };
 
 async function getSessionRuns(restaurantId: string, sessionId: string) {
   const admin = requireAdmin();
   const { data, error } = await admin
     .from("staff_checklist_runs")
-    .select("id,checklist_id,closed_at")
+    .select("id,checklist_id,closed_at,overdue_alerted_at")
     .eq("restaurant_id", restaurantId)
     .eq("session_id", sessionId);
   if (error) throw new Error("Checklists could not be loaded.");
@@ -443,14 +449,16 @@ export async function setChecklistTick(input: {
 
 /**
  * At clock-out: record, for every checklist of the shift, what was done and
- * what was missed. Runs that were already closed are left alone. Returns the
- * outcomes it recorded.
+ * what was missed. Runs that were already closed are left alone. A
+ * start-of-shift list made after `clockInAt` is recorded only if it was
+ * started. Returns the outcomes it recorded.
  */
 export async function closeChecklistRuns(input: {
   restaurantId: string;
   staffId: string;
   sessionId: string;
   workDate: string;
+  clockInAt: string;
   skipReason: string | null;
   closedBy: "staff" | "manager";
   closedAt?: string;
@@ -461,7 +469,9 @@ export async function closeChecklistRuns(input: {
     getSessionRuns(input.restaurantId, input.sessionId)
   ]);
   const all = day.checklists;
-  const checklists = plan.mine.map((entry) => entry.checklist);
+  const checklists = plan.mine
+    .map((entry) => entry.checklist)
+    .filter((checklist) => countsForShift(checklist, input.clockInAt));
   const covering = new Set(plan.mine.filter((entry) => entry.covering).map((entry) => entry.checklist.id));
   // Checklists of the shift, plus any started this shift that has since been
   // switched off or moved to another shift: what was ticked still counts.
@@ -794,4 +804,134 @@ export async function getChecklistOwnerAlertsEnabled(restaurantId: string): Prom
     .maybeSingle();
   if (error) throw new Error("Checklist settings could not be loaded.");
   return (data as { checklist_owner_alerts_enabled?: boolean } | null)?.checklist_owner_alerts_enabled !== false;
+}
+
+/** Minutes after clock-in by which start-of-shift lists should be done; null = off. */
+export async function getOpeningDeadlineMinutes(restaurantId: string): Promise<number | null> {
+  const { data, error } = await requireAdmin()
+    .from("staff_attendance_settings")
+    .select("checklist_opening_deadline_minutes")
+    .eq("restaurant_id", restaurantId)
+    .maybeSingle();
+  if (error) throw new Error("Checklist settings could not be loaded.");
+  if (!data) return OPENING_DEADLINE_DEFAULT_MINUTES;
+  const minutes = (data as { checklist_opening_deadline_minutes?: number | null }).checklist_opening_deadline_minutes;
+  return typeof minutes === "number" && minutes > 0 ? minutes : null;
+}
+
+export type DeadlineCheckResult = { alerted: number; skipped?: string };
+
+/** Open sessions older than this are left to the manager (forgotten clock-outs). */
+const DEADLINE_LOOKBACK_HOURS = 16;
+
+/**
+ * For one restaurant (run by the periodic staff check): tell the alert group
+ * and numbers when someone on shift hasn't finished a start-of-shift list by
+ * the deadline after clocking in (or after taking the list for the day).
+ * Once per list and shift. Lists made after they clocked in don't count.
+ * Claims the run before sending and releases it if the send fails, so
+ * overlapping checks never double-post.
+ */
+export async function runChecklistDeadlineCheck(restaurantId: string, nowIso: string): Promise<DeadlineCheckResult> {
+  const admin = getSupabaseAdmin();
+  if (!admin) return { alerted: 0, skipped: "database" };
+
+  const minutes = await getOpeningDeadlineMinutes(restaurantId);
+  if (minutes === null) return { alerted: 0, skipped: "disabled" };
+  const checklists = await getChecklists(restaurantId);
+  if (!checklists.some((checklist) => checklist.active && checklist.moment === "clock_in" && checklist.items.length > 0)) {
+    return { alerted: 0, skipped: "no_lists" };
+  }
+  const rules = await getLateRules(restaurantId);
+  if (!hasAlertTargets(rules)) return { alerted: 0, skipped: "no_targets" };
+
+  const now = Date.parse(nowIso);
+  const { data: open, error: openError } = await admin
+    .from("staff_attendance_sessions")
+    .select("id,staff_id,work_date,clock_in_at")
+    .eq("restaurant_id", restaurantId)
+    .is("clock_out_at", null)
+    .lte("clock_in_at", new Date(now - minutes * 60_000).toISOString())
+    .gte("clock_in_at", new Date(now - DEADLINE_LOOKBACK_HOURS * 3_600_000).toISOString())
+    .limit(200);
+  if (openError) throw new Error("Checklist deadline lookup failed.");
+  const sessions = (open ?? []) as { id: string; staff_id: string; work_date: string; clock_in_at: string }[];
+  if (sessions.length === 0) return { alerted: 0 };
+
+  const [{ localized }, staff] = await Promise.all([
+    getRestaurantClock(restaurantId),
+    getStaffRows(restaurantId, [...new Set(sessions.map((session) => session.staff_id))])
+  ]);
+  const names = new Map(staff.map((member) => [member.id, member.full_name]));
+  const restaurantName = localized?.name ?? "Staff";
+
+  let alerted = 0;
+  for (const session of sessions) {
+    const [{ plan, day }, { runs, ticks }] = await Promise.all([
+      getChecklistPlan(restaurantId, session.staff_id, session.work_date),
+      getSessionRuns(restaurantId, session.id)
+    ]);
+    const due = plan.mine.filter(({ checklist }) => {
+      if (checklist.moment !== "clock_in" || !countsForShift(checklist, session.clock_in_at)) return false;
+      const cover = day.coverRows.find((row) => row.checklist_id === checklist.id);
+      const coveredAt = cover?.covered_by_staff_id === session.staff_id ? cover.covered_at ?? null : null;
+      return now >= openingDueAt({ clockInAt: session.clock_in_at, coveredAt, minutes });
+    });
+
+    const claimed: { runId: string; outcome: ChecklistOutcome }[] = [];
+    for (const { checklist, covering } of due) {
+      const existing = runs.find((run) => run.checklist_id === checklist.id);
+      if (existing?.closed_at || existing?.overdue_alerted_at) continue;
+      const outcome = checklistOutcome(checklist, (existing && ticks.get(existing.id)) || new Map());
+      if (outcome.missed.length === 0) continue;
+      const run =
+        existing ??
+        (await ensureRun({
+          restaurantId,
+          staffId: session.staff_id,
+          sessionId: session.id,
+          workDate: session.work_date,
+          checklist,
+          covering
+        }));
+      const { data, error } = await admin
+        .from("staff_checklist_runs")
+        .update({ overdue_alerted_at: nowIso })
+        .eq("id", run.id)
+        .eq("restaurant_id", restaurantId)
+        .is("closed_at", null)
+        .is("overdue_alerted_at", null)
+        .select("id");
+      if (error) throw new Error("Checklist alert could not be recorded.");
+      if (data && data.length > 0) claimed.push({ runId: run.id, outcome });
+    }
+    if (claimed.length === 0) continue;
+
+    const result = await sendStaffAlert({
+      restaurantId,
+      rules,
+      phoneCountryCode: localized?.phone_country_code,
+      message: openingOverdueMessage({
+        restaurantName,
+        staffName: names.get(session.staff_id) ?? "Someone",
+        clockInTime: formatRestaurantTime(session.clock_in_at, localized),
+        minutes,
+        outcomes: claimed.map((entry) => entry.outcome)
+      })
+    });
+    if (result.sent > 0) {
+      alerted += 1;
+      continue;
+    }
+    // Release the claims so the next check tries again.
+    await admin
+      .from("staff_checklist_runs")
+      .update({ overdue_alerted_at: null })
+      .eq("restaurant_id", restaurantId)
+      .in(
+        "id",
+        claimed.map((entry) => entry.runId)
+      );
+  }
+  return { alerted };
 }

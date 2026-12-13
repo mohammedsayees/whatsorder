@@ -12,6 +12,9 @@ import {
   CHECKLIST_ITEMS_MAX,
   CHECKLIST_NAME_MAX,
   CHECKLIST_OWNERS_MAX,
+  OPENING_DEADLINE_DEFAULT_MINUTES,
+  OPENING_DEADLINE_MAX_MINUTES,
+  OPENING_DEADLINE_MIN_MINUTES,
   type ChecklistMoment
 } from "@/lib/staff-checklist";
 
@@ -187,12 +190,15 @@ export function ChecklistAlertsForm({
   enabled,
   hasTargets,
   ownerAlertsEnabled,
-  hasGroup
+  hasGroup,
+  openingDeadlineMinutes
 }: {
   enabled: boolean;
   hasTargets: boolean;
   ownerAlertsEnabled: boolean;
   hasGroup: boolean;
+  /** Null = the start-of-shift deadline alert is off. */
+  openingDeadlineMinutes: number | null;
 }) {
   const [state, formAction, pending] = useActionState(saveChecklistAlertsAction, initialState);
   return (
@@ -216,6 +222,33 @@ export function ChecklistAlertsForm({
             {hasGroup
               ? "For lists with people chosen. Posted once someone else is on shift, with one reminder after 30 minutes if nobody has taken it. Needs WhatsApp Web connected."
               : "Set an alert group in Attendance first. Staff on shift still see an “I’ll do it today” card."}
+          </span>
+        </span>
+      </label>
+      <label className="flex items-start gap-2 text-sm font-bold">
+        <input
+          className="mt-1"
+          defaultChecked={openingDeadlineMinutes !== null}
+          name="checklist_opening_deadline_enabled"
+          type="checkbox"
+        />
+        <span>
+          WhatsApp me when start-of-shift duties aren&rsquo;t done within{" "}
+          <input
+            aria-label="Minutes after clocking in"
+            className="focus-ring mx-1 inline-block w-16 rounded border border-stone-300 px-1.5 py-0.5 text-sm"
+            defaultValue={openingDeadlineMinutes ?? OPENING_DEADLINE_DEFAULT_MINUTES}
+            inputMode="numeric"
+            max={OPENING_DEADLINE_MAX_MINUTES}
+            min={OPENING_DEADLINE_MIN_MINUTES}
+            name="checklist_opening_deadline_minutes"
+            type="number"
+          />{" "}
+          minutes of clocking in
+          <span className="block text-xs font-semibold text-stone-500">
+            {hasTargets
+              ? "Once per list and shift, to the alert group and numbers, with what isn’t ticked yet. Lists made after someone clocked in don’t count for that shift."
+              : "Set an alert group or numbers in Attendance first, or nothing will be sent."}
           </span>
         </span>
       </label>

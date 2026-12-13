@@ -5,6 +5,7 @@ let signatureOk = true;
 const runCheck = vi.fn(async (..._args: unknown[]) => ({ alerted: 1 }));
 const runReminders = vi.fn(async (..._args: unknown[]) => ({ reminded: 2 }));
 const runOwnerCheck = vi.fn(async (..._args: unknown[]) => ({ alerted: 1, reminded: 1 }));
+const runDeadlineCheck = vi.fn(async (..._args: unknown[]) => ({ alerted: 1 }));
 const runBreakCheck = vi.fn(async (..._args: unknown[]) => ({ alerted: 1 }));
 const posAllowed = vi.fn(async (..._args: unknown[]) => true);
 let integrations: Array<{ restaurant_id: string; connector_session_id: string }> = [];
@@ -18,7 +19,8 @@ vi.mock("@/lib/whatsapp-web-signing", () => ({
 vi.mock("@/lib/staff-no-show", () => ({ runNoShowCheck: (...args: unknown[]) => runCheck(...args) }));
 vi.mock("@/lib/staff-shift-reminders", () => ({ runShiftReminders: (...args: unknown[]) => runReminders(...args) }));
 vi.mock("@/lib/staff-checklist-data", () => ({
-  runChecklistOwnerCheck: (...args: unknown[]) => runOwnerCheck(...args)
+  runChecklistOwnerCheck: (...args: unknown[]) => runOwnerCheck(...args),
+  runChecklistDeadlineCheck: (...args: unknown[]) => runDeadlineCheck(...args)
 }));
 vi.mock("@/lib/staff-breaks-data", () => ({
   runBreakOverrunCheck: (...args: unknown[]) => runBreakCheck(...args)
@@ -63,6 +65,7 @@ describe("POST /api/whatsapp-web/staff-check", () => {
     runReminders.mockClear();
     runBreakCheck.mockClear();
     runOwnerCheck.mockClear();
+    runDeadlineCheck.mockClear();
     posAllowed.mockClear();
     posAllowed.mockResolvedValue(true);
     filters.length = 0;
@@ -86,13 +89,15 @@ describe("POST /api/whatsapp-web/staff-check", () => {
         ]
       })
     );
-    expect(await response.json()).toEqual({ ok: true, checked: 1, alerted: 1, reminded: 2, checklistAlerts: 2, breakAlerts: 1 });
+    expect(await response.json()).toEqual({ ok: true, checked: 1, alerted: 1, reminded: 2, checklistAlerts: 3, breakAlerts: 1 });
     expect(runCheck).toHaveBeenCalledTimes(1);
     expect(runCheck.mock.calls[0][0]).toBe(A);
     expect(runReminders).toHaveBeenCalledTimes(1);
     expect(runReminders.mock.calls[0][0]).toBe(A);
     expect(runOwnerCheck).toHaveBeenCalledTimes(1);
     expect(runOwnerCheck.mock.calls[0][0]).toBe(A);
+    expect(runDeadlineCheck).toHaveBeenCalledTimes(1);
+    expect(runDeadlineCheck.mock.calls[0]).toEqual([A, expect.any(String)]);
     expect(runBreakCheck).toHaveBeenCalledTimes(1);
     expect(runBreakCheck.mock.calls[0][0]).toBe(A);
     expect(filters).toEqual(
@@ -114,7 +119,7 @@ describe("POST /api/whatsapp-web/staff-check", () => {
     const response = await POST(
       request({ sessions: [{ sessionId: "sess-a", restaurantId: A }, { sessionId: "sess-b", restaurantId: B }] })
     );
-    expect(await response.json()).toEqual({ ok: true, checked: 0, alerted: 0, reminded: 2, checklistAlerts: 2, breakAlerts: 1 });
+    expect(await response.json()).toEqual({ ok: true, checked: 0, alerted: 0, reminded: 2, checklistAlerts: 3, breakAlerts: 1 });
     expect(runCheck).toHaveBeenCalledTimes(1);
     expect(runCheck.mock.calls[0][0]).toBe(B);
     // A failing no-show check doesn't stop that restaurant's shift reminders.
@@ -123,6 +128,9 @@ describe("POST /api/whatsapp-web/staff-check", () => {
     // ...nor its checklist owner check.
     expect(runOwnerCheck).toHaveBeenCalledTimes(1);
     expect(runOwnerCheck.mock.calls[0][0]).toBe(B);
+    // ...nor its start-of-shift deadline check.
+    expect(runDeadlineCheck).toHaveBeenCalledTimes(1);
+    expect(runDeadlineCheck.mock.calls[0][0]).toBe(B);
     // ...nor its break over-time check.
     expect(runBreakCheck).toHaveBeenCalledTimes(1);
     expect(runBreakCheck.mock.calls[0][0]).toBe(B);
