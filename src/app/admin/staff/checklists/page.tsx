@@ -205,9 +205,9 @@ export default async function StaffChecklistsPage({ searchParams }: { searchPara
 
       {checklists.map((checklist) => (
         <section aria-label={checklist.name} className={card} key={checklist.id}>
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
             <h2 className="text-lg font-black">{checklist.name}</h2>
-            <p className={`text-xs font-black ${checklist.active ? "text-leaf" : "text-stone-500"}`}>
+            <p className={`mt-0.5 text-xs font-black ${checklist.active ? "text-leaf" : "text-stone-500"}`}>
               {checklist.active ? "On" : "Off"} · {CHECKLIST_MOMENT_LABELS[checklist.moment]} ·{" "}
               {checklist.shift_template_id
                 ? `${templateNames.get(checklist.shift_template_id) ?? "One"} shift only`
@@ -251,6 +251,7 @@ export default async function StaffChecklistsPage({ searchParams }: { searchPara
             defaultMoment={nextMoment}
             key={nextMoment}
             staff={currentStaff}
+            takenNames={checklists.map((checklist) => checklist.name)}
             templates={templates}
           />
         </div>

@@ -15,6 +15,8 @@ import {
   OPENING_DEADLINE_DEFAULT_MINUTES,
   OPENING_DEADLINE_MAX_MINUTES,
   OPENING_DEADLINE_MIN_MINUTES,
+  dutiesRows,
+  exampleChecklistName,
   type ChecklistMoment
 } from "@/lib/staff-checklist";
 
@@ -44,7 +46,8 @@ export function ChecklistEditForm({
   checklist,
   templates,
   staff,
-  defaultMoment = "clock_out"
+  defaultMoment = "clock_out",
+  takenNames = []
 }: {
   checklist: {
     id: string;
@@ -60,6 +63,8 @@ export function ChecklistEditForm({
   staff: { id: string; name: string }[];
   /** For a new checklist. */
   defaultMoment?: ChecklistMoment;
+  /** For a new checklist: names already in use, so the example name isn't one of them. */
+  takenNames?: string[];
 }) {
   const [state, formAction, pending] = useActionState(saveChecklistAction, initialState);
   const formRef = useRef<HTMLFormElement>(null);
@@ -88,7 +93,7 @@ export function ChecklistEditForm({
             defaultValue={checklist?.name ?? ""}
             maxLength={CHECKLIST_NAME_MAX}
             name="name"
-            placeholder={(checklist?.moment ?? defaultMoment) === "clock_in" ? "Opening" : "Closing"}
+            placeholder={checklist ? undefined : exampleChecklistName(defaultMoment, takenNames)}
             required
           />
         </label>
@@ -114,9 +119,10 @@ export function ChecklistEditForm({
       <label className="text-xs font-bold text-stone-600">
         Duties, one per line (up to {CHECKLIST_ITEMS_MAX})
         <textarea
-          className={`${inputClass} min-h-40 font-normal`}
+          className={`${inputClass} font-normal leading-6`}
           defaultValue={checklist?.items.join("\n") ?? ""}
           name="items"
+          rows={dutiesRows(checklist?.items ?? [])}
           placeholder={"Gas valve off\nFridges and freezers closed\nFloor mopped\nRubbish taken out\nCash drawer counted"}
           required
         />
@@ -124,11 +130,15 @@ export function ChecklistEditForm({
       {staff.length > 0 ? (
         <fieldset className="grid gap-1">
           <legend className="text-xs font-bold text-stone-600">Whose duty is it? (optional, up to {CHECKLIST_OWNERS_MAX})</legend>
-          <p className="text-xs text-stone-500">
-            Leave everyone unticked and anyone it applies to can tick it. Tick people and only they see it; when none of
-            them is working (leave, day off, not clocked in), the alert group is told and anyone on the shift can tap
-            &ldquo;I&apos;ll do it today&rdquo;.
-          </p>
+          {/* Spelled out on the new-list form; folded away on each saved list so it isn't repeated down the page. */}
+          <details className="text-xs text-stone-500" open={!checklist}>
+            <summary className="cursor-pointer font-semibold text-stone-600">How this works</summary>
+            <p className="mt-1">
+              Leave everyone unticked and anyone it applies to can tick it. Tick people and only they see it; when none
+              of them is working (leave, day off, not clocked in), the alert group is told and anyone on the shift can
+              tap &ldquo;I&apos;ll do it today&rdquo;.
+            </p>
+          </details>
           <div className="mt-1 grid gap-1 sm:grid-cols-3">
             {staff.map((member) => (
               <label className="flex items-center gap-2 text-sm font-semibold" key={member.id}>

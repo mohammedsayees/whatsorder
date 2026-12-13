@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  dutiesRows,
+  exampleChecklistName,
   CHECKLIST_ITEMS_MAX,
   checklistMissedAlertMessage,
   checklistOutcome,
@@ -310,5 +312,33 @@ describe("start-of-shift deadline", () => {
     ).toBe(
       "⏰ Chai Xpress: Sahil clocked in at 11:00 AM and start-of-shift duties aren't done after 45 min.\nOpening (6/8 done). Not done: Cash counted, Delivery device On"
     );
+  });
+});
+
+describe("exampleChecklistName", () => {
+  it("suggests the usual name when it is free", () => {
+    expect(exampleChecklistName("clock_out", ["Opening"])).toBe("Closing");
+    expect(exampleChecklistName("clock_in", [])).toBe("Opening");
+  });
+
+  it("skips names already used, ignoring case and spaces", () => {
+    expect(exampleChecklistName("clock_out", ["Closing", "Closing hannan"])).toBe("Night close");
+    expect(exampleChecklistName("clock_in", [" opening "])).toBe("Morning prep");
+  });
+
+  it("falls back to the last example when all are taken", () => {
+    expect(exampleChecklistName("clock_out", ["Closing", "Night close", "End of shift"])).toBe("End of shift");
+  });
+});
+
+describe("dutiesRows", () => {
+  it("fits every duty plus a spare line, at least 6 rows", () => {
+    expect(dutiesRows([])).toBe(6);
+    expect(dutiesRows(Array(5).fill("x"))).toBe(6);
+    expect(dutiesRows(Array(8).fill("x"))).toBe(9);
+  });
+
+  it("stops growing at the duty limit", () => {
+    expect(dutiesRows(Array(40).fill("x"))).toBe(26);
   });
 });
