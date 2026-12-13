@@ -189,7 +189,7 @@ function AdvanceRow({ token, item, hasPin }: { token: string; item: TeamAdvanceI
             </label>
           </div>
           <label className="mt-2 flex items-center gap-2 text-xs font-semibold text-stone-700">
-            <input name="over_limit" type="checkbox" /> Allow more than my limit
+            <input name="over_limit" type="checkbox" /> Above the limit (only if you mean to)
           </label>
           <label className="mt-2 block text-xs font-bold text-stone-700">
             Your PIN
