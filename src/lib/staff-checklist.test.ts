@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  TICK_BURST_MIN_TICKS,
+  tickedAllAtOnce,
   dutiesRows,
   exampleChecklistName,
   CHECKLIST_ITEMS_MAX,
@@ -340,5 +342,46 @@ describe("dutiesRows", () => {
 
   it("stops growing at the duty limit", () => {
     expect(dutiesRows(Array(40).fill("x"))).toBe(26);
+  });
+});
+
+describe("tick times", () => {
+  const closing: Checklist = {
+    id: "c1",
+    name: "Closing",
+    moment: "clock_out",
+    shift_template_id: null,
+    active: true,
+    items: [
+      { id: "i1", label: "Gas off", sort_order: 0 },
+      { id: "i2", label: "Floor mopped", sort_order: 1 }
+    ]
+  } as Checklist;
+
+  it("gives each ticked duty its tick time and leaves the rest empty", () => {
+    const view = checklistView(closing, new Map([["i2", "2026-12-13T10:14:00.000Z"]]));
+    expect(view.items).toEqual([
+      { id: "i1", label: "Gas off", done: false, doneAt: null },
+      { id: "i2", label: "Floor mopped", done: true, doneAt: "2026-12-13T10:14:00.000Z" }
+    ]);
+  });
+
+  const at = (minute: number, second = 0) =>
+    `2026-12-13T22:${String(minute).padStart(2, "0")}:${String(second).padStart(2, "0")}.000Z`;
+
+  it("flags every duty ticked within two minutes", () => {
+    expect(tickedAllAtOnce([at(58), at(58, 20), at(59), at(59, 50)])).toBe(true);
+    expect(tickedAllAtOnce([at(59, 59), at(58, 30), at(58), at(59)])).toBe(true);
+  });
+
+  it("doesn't flag duties ticked through the shift", () => {
+    expect(tickedAllAtOnce([at(10), at(25), at(40), at(58)])).toBe(false);
+    expect(tickedAllAtOnce([at(55), at(56), at(57), at(58)])).toBe(false);
+  });
+
+  it(`needs at least ${TICK_BURST_MIN_TICKS} ticks, since a short list is quick to do`, () => {
+    expect(tickedAllAtOnce([at(58), at(58), at(58)])).toBe(false);
+    expect(tickedAllAtOnce([])).toBe(false);
+    expect(tickedAllAtOnce(["not a time", at(58), at(58), at(58)])).toBe(false);
   });
 });

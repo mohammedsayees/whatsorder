@@ -6,8 +6,11 @@ import type { ChecklistView } from "@/lib/staff-checklist";
 
 const HEADINGS: Record<ChecklistView["moment"], string> = {
   clock_in: "start of shift",
-  clock_out: "before you clock out"
+  clock_out: "tick as you go · all done by clock-out"
 };
+
+/** How tick times read on the staff page. */
+export type TickClock = { locale: string; timeZone: string };
 
 /**
  * The shift's duties: opening lists (to do right after clocking in) first,
@@ -19,14 +22,25 @@ export function ShiftChecklist({
   checklists,
   saving,
   error,
-  onToggle
+  onToggle,
+  clock
 }: {
   checklists: ChecklistView[];
   /** Item ids whose tick is being saved. */
   saving: Set<string>;
   error: string | null;
   onToggle: (checklistId: string, itemId: string, done: boolean) => void;
+  /** Shows when each duty was ticked; left out, no times show. */
+  clock?: TickClock;
 }) {
+  const timeOf = (iso: string | null) => {
+    if (!iso || !clock) return null;
+    try {
+      return new Intl.DateTimeFormat(clock.locale, { timeStyle: "short", timeZone: clock.timeZone }).format(new Date(iso));
+    } catch {
+      return null;
+    }
+  };
   // Finished opening lists fold away so the closing duties come first on screen.
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   if (checklists.length === 0) return null;
@@ -67,12 +81,14 @@ export function ShiftChecklist({
               <p className="mt-0.5 text-xs font-semibold text-sky-800">You&apos;re covering today ({checklist.coveringFor}).</p>
             ) : null}
             <ul className="mt-2 grid gap-1">
-              {checklist.items.map((item) => (
+              {checklist.items.map((item) => {
+                const tickedAt = item.done ? timeOf(item.doneAt) : null;
+                return (
                 <li key={item.id}>
                   <button
                     aria-pressed={item.done}
                     className={`focus-ring flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left text-sm font-semibold ${
-                      item.done ? "bg-emerald-50 text-stone-500 line-through" : "bg-stone-50 text-stone-900"
+                      item.done ? "bg-emerald-50 text-stone-500" : "bg-stone-50 text-stone-900"
                     }`}
                     onClick={() => onToggle(checklist.id, item.id, !item.done)}
                     type="button"
@@ -84,10 +100,17 @@ export function ShiftChecklist({
                     ) : (
                       <Square className="shrink-0 text-stone-400" size={20} />
                     )}
-                    {item.label}
+                    <span className={`min-w-0 flex-1 ${item.done ? "line-through" : ""}`}>{item.label}</span>
+                    {tickedAt ? (
+                      <span className="shrink-0 text-xs font-bold text-leaf">
+                        <span className="sr-only">ticked at </span>
+                        {tickedAt}
+                      </span>
+                    ) : null}
                   </button>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </div>
         );
