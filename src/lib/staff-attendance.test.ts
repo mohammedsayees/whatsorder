@@ -8,6 +8,7 @@ import {
   fromLocalInputValue,
   isoToLocal,
   localToIso,
+  missedClockOutMessage,
   parseReportedPosition,
   sessionMinutes,
   summarizeDays,
@@ -258,5 +259,22 @@ describe("clock messages", () => {
         note: null
       })
     ).toBe("🕒 Chai Xpress: Ali asked to be clocked in at 9:02 AM (location not shared). Approve or reject in Staff → Attendance.");
+  });
+});
+
+describe("missedClockOutMessage", () => {
+  it("names the person, the day and who clocked them out", () => {
+    expect(
+      missedClockOutMessage({
+        staffName: "Shahul",
+        restaurantName: "Chai Xpress",
+        day: "7 Dec",
+        clockIn: "4:02 PM",
+        clockOut: "4:00 AM",
+        by: "A manager"
+      })
+    ).toBe(
+      "⏰ Chai Xpress: Shahul forgot to clock out (7 Dec, in at 4:02 PM).\nA manager clocked them out at 4:00 AM.\nShahul, please clock out on your staff page before you leave."
+    );
   });
 });

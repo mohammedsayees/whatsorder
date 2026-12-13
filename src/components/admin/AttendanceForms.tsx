@@ -166,6 +166,84 @@ export function AddAttendanceForm({
   );
 }
 
+function NotifyGroupCheckbox() {
+  return (
+    <label className="flex items-start gap-2 text-xs font-bold">
+      <input className="mt-0.5 h-4 w-4" defaultChecked name="notify_group" type="checkbox" />
+      <span>
+        Send a reminder to the staff WhatsApp group
+        <span className="block font-semibold text-stone-500">So they remember to clock out next time.</span>
+      </span>
+    </label>
+  );
+}
+
+export type OpenSessionOption = {
+  sessionId: string;
+  /** e.g. "Shahul (7 Dec, in 4:02 PM)" */
+  label: string;
+  /** datetime-local values in restaurant time. */
+  clockIn: string;
+  suggestedClockOut: string;
+};
+
+/**
+ * Clock out someone who left without clocking out, straight from the
+ * "clocked in" card (no need to find the day in the table). Optionally posts
+ * a reminder to the alert group.
+ */
+export function ManagerClockOutForm({ sessions }: { sessions: OpenSessionOption[] }) {
+  const [state, formAction, pending] = useActionState(editAttendanceSessionAction, initialState);
+  const [selectedId, setSelectedId] = useState(sessions[0]?.sessionId ?? "");
+  const selected = sessions.find((option) => option.sessionId === selectedId) ?? sessions[0];
+  if (!selected) return null;
+  return (
+    <form action={formAction} className="grid gap-3 sm:grid-cols-2" key={`${selected.sessionId}-${state.success ?? ""}`}>
+      <input name="session_id" type="hidden" value={selected.sessionId} />
+      <input name="clock_in" type="hidden" value={selected.clockIn} />
+      {sessions.length > 1 ? (
+        <label className="text-xs font-bold sm:col-span-2">
+          Staff member
+          <select className={inputClass} onChange={(event) => setSelectedId(event.target.value)} value={selected.sessionId}>
+            {sessions.map((option) => (
+              <option key={option.sessionId} value={option.sessionId}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <p className="text-sm font-black sm:col-span-2">{selected.label}</p>
+      )}
+      <label className="text-xs font-bold">
+        Left at
+        <input
+          className={inputClass}
+          defaultValue={selected.suggestedClockOut}
+          min={selected.clockIn}
+          name="clock_out"
+          required
+          type="datetime-local"
+        />
+      </label>
+      <label className="text-xs font-bold">
+        Reason
+        <input className={inputClass} defaultValue="Forgot to clock out" maxLength={300} name="reason" required />
+      </label>
+      <div className="sm:col-span-2">
+        <NotifyGroupCheckbox />
+      </div>
+      <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+        <button className={`${buttonClass} bg-stone-900 text-white`} disabled={pending} type="submit">
+          {pending ? <Loader2 className="animate-spin" size={14} /> : null}
+          Clock out
+        </button>
+        <Feedback state={state} />
+      </div>
+    </form>
+  );
+}
+
 /** "Fix" under a session: change its times (or clock them out), or remove it. */
 export function AttendanceSessionEditor({
   sessionId,
@@ -201,6 +279,11 @@ export function AttendanceSessionEditor({
             Reason
             <input className={inputClass} maxLength={300} name="reason" placeholder="Forgot to clock out" required />
           </label>
+          {clockOut ? null : (
+            <div className="sm:col-span-2">
+              <NotifyGroupCheckbox />
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
             <button className={`${buttonClass} bg-stone-900 text-white`} disabled={editPending} type="submit">
               {editPending ? <Loader2 className="animate-spin" size={14} /> : null}

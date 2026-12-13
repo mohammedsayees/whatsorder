@@ -198,6 +198,26 @@ export function punchAlertMessage(input: {
   return `${input.intent === "in" ? "✅" : "👋"} ${input.restaurantName}: ${input.staffName} clocked ${input.intent} at ${input.time}${where}`;
 }
 
+/**
+ * Group reminder when a manager clocks out someone who left without
+ * clocking out. Names and times only.
+ */
+export function missedClockOutMessage(input: {
+  staffName: string;
+  restaurantName: string;
+  /** e.g. "7 Dec" */
+  day: string;
+  clockIn: string;
+  clockOut: string;
+  by: string;
+}): string {
+  return [
+    `⏰ ${input.restaurantName}: ${input.staffName} forgot to clock out (${input.day}, in at ${input.clockIn}).`,
+    `${input.by} clocked them out at ${input.clockOut}.`,
+    `${input.staffName}, please clock out on your staff page before you leave.`
+  ].join("\n");
+}
+
 // ---------------------------------------------------------------------------
 // Local time conversion (fixed-offset zones)
 // ---------------------------------------------------------------------------
