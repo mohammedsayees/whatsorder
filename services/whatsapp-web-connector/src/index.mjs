@@ -283,11 +283,23 @@ async function startSession(sessionId, restaurantId, reconnectAttempts = 0) {
       const policy = connectionClosePolicy({
         code,
         closing: session.closing,
+        // Set once a QR scan links the device; absent while waiting for a scan.
+        paired: Boolean(state.creds.me),
         reconnectAttempts: session.reconnectAttempts
       });
 
       if (policy.removeAuth) {
         await rm(sessionDirectory(sessionId), { recursive: true, force: true });
+      }
+
+      if (policy.notify) {
+        logger.warn({ code: code || "unknown", sessionId }, "WhatsApp quick reconnects exhausted");
+        await postEvent({
+          type: "disconnected",
+          restaurantId,
+          sessionId,
+          reason: policy.reason
+        });
       }
 
       if (policy.reconnect) {
@@ -323,6 +335,15 @@ async function startSession(sessionId, restaurantId, reconnectAttempts = 0) {
         return;
       }
 
+      logger.warn(
+        {
+          code: code || "unknown",
+          error: lastDisconnect?.error?.message,
+          removedAuth: policy.removeAuth,
+          sessionId
+        },
+        "WhatsApp session stopped"
+      );
       await postEvent({
         type: "disconnected",
         restaurantId,
@@ -481,10 +502,14 @@ server.listen(port, "0.0.0.0", () => {
   logger.info({ port, dataDir }, "WhatsOrder WhatsApp Web connector listening");
 });
 
+// A restart or redeploy must keep the linked devices: drop the sessions from
+// the map first so their close handlers ignore the shutdown (no auth removal,
+// no reconnect, no "disconnected" event). restoreSessions picks them up again.
 async function shutdown() {
   server.close();
-  for (const session of sessions.values()) {
-    session.closing = true;
+  const active = [...sessions.values()];
+  sessions.clear();
+  for (const session of active) {
     session.socket.end(undefined);
   }
 }

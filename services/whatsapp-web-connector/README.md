@@ -36,6 +36,17 @@ retried in order with backoff (1 s doubling to 5 min), including after a
 restart. Messages older than 24 hours, or beyond 5,000 queued, are dropped
 with a warning. The app de-duplicates on message id, so redelivery is safe.
 
+## Reconnects
+
+Dropped sockets are retried quickly (1 s doubling to 10 s, six times), then
+every 5 minutes until WhatsApp accepts the session again; the dashboard is
+told "disconnected" once and "connected" when it recovers. Stored credentials
+are deleted only when WhatsApp logs the device out (401), on a multi-device
+mismatch (411), or when the owner disconnects. Stream errors without a code,
+which Baileys reports as 500 ("bad session"), are retried with the credentials
+kept. A restart or redeploy keeps every session linked. A QR that expires
+unscanned stops the session until the owner generates a new one.
+
 This is an unofficial WhatsApp Web integration. A restaurant may need to scan a
 new QR after logout or a WhatsApp-side session reset, and WhatsApp may restrict
 unsupported automation. Keep the existing official Cloud API transport
