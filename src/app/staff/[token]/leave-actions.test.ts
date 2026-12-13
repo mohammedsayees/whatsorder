@@ -12,7 +12,13 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/server", () => ({ after: (task: () => Promise<void>) => afterTasks.push(task) }));
 vi.mock("@/lib/public-app-url", () => ({ publicAppUrl: () => "https://app.example" }));
-vi.mock("@/lib/staff-alerts", () => ({ sendStaffAlert: vi.fn() }));
+vi.mock("@/lib/staff-alerts", () => ({
+  sendStaffAlert: vi.fn(),
+  staffAlertHasTargets: vi.fn(
+    async (_restaurantId: string, rules: { alertPhones: string[]; alertGroupJid: string | null }) =>
+      Boolean(rules.alertGroupJid) || rules.alertPhones.length > 0
+  )
+}));
 vi.mock("@/lib/staff-attendance-data", () => ({ getLateRules: vi.fn() }));
 vi.mock("next/headers", () => ({
   cookies: vi.fn(async () => ({ get: () => ({ value: "device-secret" }) }))
@@ -110,7 +116,7 @@ describe("requestLeaveAction", () => {
   it("alerts the owner's numbers with type and dates but not the reason", async () => {
     withMember();
     vi.mocked(getLateRules).mockResolvedValue({ ...DEFAULT_LATE_RULES, alertPhones: ["971501234567"] });
-    vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 1, failed: 0 });
+    vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 1, failed: 0, recorded: false });
 
     await requestLeaveAction({}, form({ leave_type: "sick", start_date: today, reason: "Fever and flu" }));
     expect(afterTasks).toHaveLength(1);

@@ -4,12 +4,18 @@ import { DEFAULT_LATE_RULES, type LateRules } from "@/lib/staff-late";
 vi.mock("server-only", () => ({}));
 
 let rules: LateRules;
-const sendAlert = vi.fn(async (..._args: unknown[]) => ({ sent: 1, failed: 0 }));
+const sendAlert = vi.fn(async (..._args: unknown[]) => ({ sent: 1, failed: 0, recorded: false }));
 let tables: Record<string, { data: unknown; error: null }>;
 const ops: Array<{ table: string; op: string; args: unknown[] }> = [];
 
 vi.mock("@/lib/staff-attendance-data", () => ({ getLateRules: async () => rules }));
-vi.mock("@/lib/staff-alerts", () => ({ sendStaffAlert: (...args: unknown[]) => sendAlert(...args) }));
+vi.mock("@/lib/staff-alerts", () => ({
+  sendStaffAlert: (...args: unknown[]) => sendAlert(...args),
+  staffAlertHasTargets: vi.fn(
+    async (_restaurantId: string, rules: { alertPhones: string[]; alertGroupJid: string | null }) =>
+      Boolean(rules.alertGroupJid) || rules.alertPhones.length > 0
+  )
+}));
 vi.mock("@/lib/staff-leave-data", () => ({
   getApprovedLeave: async () => [{ staff_id: "on-leave" }]
 }));
@@ -54,7 +60,7 @@ describe("runNoShowCheck", () => {
   beforeEach(() => {
     rules = { ...DEFAULT_LATE_RULES, alertGroupJid: "120363012345678901@g.us", alertGroupName: "Staff" };
     sendAlert.mockClear();
-    sendAlert.mockResolvedValue({ sent: 1, failed: 0 });
+    sendAlert.mockResolvedValue({ sent: 1, failed: 0, recorded: false });
     ops.length = 0;
     tables = {
       "restaurants.select": { data: { name: "Chai Xpress", country_code: "AE", time_zone: "Asia/Dubai" }, error: null },
@@ -101,7 +107,7 @@ describe("runNoShowCheck", () => {
   });
 
   it("releases the claim when every send fails so the next check retries", async () => {
-    sendAlert.mockResolvedValue({ sent: 0, failed: 1 });
+    sendAlert.mockResolvedValue({ sent: 0, failed: 1, recorded: false });
     expect(await runNoShowCheck(restaurantId, now)).toEqual({ alerted: 0, skipped: "send_failed" });
     expect(ops.some((entry) => entry.table === "staff_no_show_alerts" && entry.op === "delete")).toBe(true);
   });

@@ -17,6 +17,7 @@ import {
   type StaffDocumentType
 } from "@/lib/staff";
 import { newStaffPortalToken } from "@/lib/staff-portal-data";
+import { isTeamLogin } from "@/lib/staff-team-alerts-data";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { buildWhatsAppUrl, normalizeCustomerPhone } from "@/lib/whatsapp";
@@ -378,4 +379,56 @@ export async function revokeStaffLinkAction(formData: FormData) {
     .eq("restaurant_id", session.restaurantId);
   if (error) throw new Error("The link could not be turned off.");
   revalidateStaff(staffId);
+}
+
+/**
+ * Owners only: link a staff profile to its dashboard login (or unlink with an
+ * empty user_id). A linked owner or manager gets team alerts on their staff
+ * page; what they see follows the login's live dashboard role.
+ */
+export async function linkStaffDashboardLoginAction(
+  _previous: StaffFormState,
+  formData: FormData
+): Promise<StaffFormState> {
+  const session = await requireRestaurantRole([...STAFF_SALARY_ROLES]);
+  const admin = getSupabaseAdmin();
+  const staffId = field(formData, "staff_id", 80);
+  const userId = field(formData, "user_id", 80);
+  if (!admin) return { error: "Staff records are unavailable." };
+  if (!UUID_PATTERN.test(staffId)) return { error: "Staff member not found." };
+  if (userId && !UUID_PATTERN.test(userId)) return { error: "Choose a dashboard login." };
+
+  if (userId) {
+    let allowed = false;
+    try {
+      allowed = await isTeamLogin(session.restaurantId, userId);
+    } catch {
+      return { error: "Dashboard logins could not be checked. Please try again." };
+    }
+    if (!allowed) return { error: "Choose an owner or manager login of this restaurant." };
+  }
+
+  const { data, error } = await admin
+    .from("staff_members")
+    .update({ user_id: userId || null })
+    .eq("id", staffId)
+    .eq("restaurant_id", session.restaurantId)
+    .neq("status", "left")
+    .select("id");
+  if (error) {
+    return {
+      error:
+        error.code === "23505"
+          ? "That login is already linked to another staff member."
+          : "The change could not be saved. Please try again."
+    };
+  }
+  if (!data || data.length === 0) return { error: "Staff member not found." };
+
+  revalidateStaff(staffId);
+  return {
+    success: userId
+      ? "Linked. They'll see team alerts on their staff page."
+      : "Unlinked. They no longer get team alerts on their staff page."
+  };
 }

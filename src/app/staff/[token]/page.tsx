@@ -13,6 +13,8 @@ import { FeedbackForm } from "@/components/staff/FeedbackForm";
 import { LeaveRequestForm } from "@/components/staff/LeaveRequestForm";
 import { InstallStaffAppCard } from "@/components/staff/InstallStaffAppCard";
 import { ShiftAlertsCard } from "@/components/staff/ShiftAlertsCard";
+import { TeamAlertsCard, type TeamAlertItem } from "@/components/staff/TeamAlertsCard";
+import { getTeamAlertsView, type TeamAlertsView } from "@/lib/staff-team-alerts-data";
 import { staffPushPublicKey } from "@/lib/staff-push";
 import {
   getCafeLocation,
@@ -21,7 +23,12 @@ import {
   getPendingClockRequests,
   getShiftReminderSettings
 } from "@/lib/staff-attendance-data";
-import { formatRestaurantDate, formatRestaurantTime, getRestaurantDateKey } from "@/lib/date-time";
+import {
+  formatRestaurantDate,
+  formatRestaurantShortDateTime,
+  formatRestaurantTime,
+  getRestaurantDateKey
+} from "@/lib/date-time";
 import {
   EMPLOYMENT_TYPE_LABELS,
   documentDisplayName,
@@ -169,6 +176,25 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
       checklists = NO_SESSION_CHECKLISTS;
     }
   }
+  // Linked owners/managers: the team's alerts (null for everyone else).
+  let team: TeamAlertsView | null = null;
+  try {
+    team = await getTeamAlertsView(restaurant.id, staff.id);
+  } catch {
+    team = null;
+  }
+  const teamItems: TeamAlertItem[] = (team?.alerts ?? []).map((alert, index) => ({
+    id: alert.id,
+    kind: alert.kind,
+    title: alert.title,
+    body: alert.body,
+    whatsappStatus: alert.whatsapp_status,
+    time:
+      getRestaurantDateKey(new Date(alert.created_at), restaurant) === getRestaurantDateKey(new Date(), restaurant)
+        ? formatRestaurantTime(alert.created_at, restaurant)
+        : formatRestaurantShortDateTime(alert.created_at, restaurant),
+    unread: index < (team?.unread ?? 0)
+  }));
   let reminders: ShiftReminderSettings = DEFAULT_SHIFT_REMINDER_SETTINGS;
   try {
     reminders = await getShiftReminderSettings(restaurant.id);
@@ -274,8 +300,15 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
         />
       ) : null}
 
-      {reminders.enabled && pushPublicKey ? (
-        <ShiftAlertsCard minutes={reminders.minutes} publicKey={pushPublicKey} token={token} />
+      {team ? <TeamAlertsCard alerts={teamItems} token={token} unread={team.unread} /> : null}
+
+      {(reminders.enabled || team) && pushPublicKey ? (
+        <ShiftAlertsCard
+          minutes={reminders.enabled ? reminders.minutes : null}
+          publicKey={pushPublicKey}
+          teamAlerts={Boolean(team)}
+          token={token}
+        />
       ) : null}
 
       <section className="mt-4 rounded-lg border border-stone-200 bg-white p-4 shadow-sm">

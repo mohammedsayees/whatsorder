@@ -37,9 +37,28 @@ async function register(token: string): Promise<ServiceWorkerRegistration> {
   return ready;
 }
 
-/** Staff page: turn on push "shift starts soon" alerts for this phone. */
-export function ShiftAlertsCard({ token, publicKey, minutes }: { token: string; publicKey: string; minutes: number }) {
+/**
+ * Staff page: turn on push alerts for this phone. "Shift starts soon"
+ * reminders when `minutes` is set; team alerts for linked owners/managers.
+ */
+export function ShiftAlertsCard({
+  token,
+  publicKey,
+  minutes,
+  teamAlerts = false
+}: {
+  token: string;
+  publicKey: string;
+  minutes: number | null;
+  teamAlerts?: boolean;
+}) {
   const [state, setState] = useState<State>("checking");
+  const what = [
+    minutes !== null ? `${minutes} minutes before each shift` : null,
+    teamAlerts ? "for team alerts (late, no-show, leave and advance requests, …)" : null
+  ]
+    .filter(Boolean)
+    .join(" and ");
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -98,8 +117,8 @@ export function ShiftAlertsCard({ token, publicKey, minutes }: { token: string; 
       }
       setState("enabled");
       // Show one right away so they know what it looks like.
-      await registration.showNotification("Shift alerts are on", {
-        body: `You'll get an alert like this ${minutes} minutes before each shift.`,
+      await registration.showNotification(teamAlerts ? "Alerts are on" : "Shift alerts are on", {
+        body: `You'll get an alert like this ${what}.`,
         icon: "/icons/staff-icon-192.png",
         tag: "shift-alerts-on"
       });
@@ -130,13 +149,13 @@ export function ShiftAlertsCard({ token, publicKey, minutes }: { token: string; 
     <section className="mt-4 rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
       <h2 className="flex items-center gap-2 font-black">
         {state === "enabled" ? <BellRing size={18} /> : state === "blocked" ? <BellOff size={18} /> : <Bell size={18} />}
-        Shift alerts
+        {teamAlerts ? "Phone alerts" : "Shift alerts"}
       </h2>
 
       {state === "enabled" ? (
         <>
           <p className="mt-1 flex items-center gap-1 text-sm font-semibold text-leaf">
-            <CheckCircle2 size={16} /> On for this phone. You&apos;ll get an alert {minutes} minutes before each shift.
+            <CheckCircle2 size={16} /> On for this phone. You&apos;ll get an alert {what}.
           </p>
           <button className="focus-ring mt-2 text-xs font-bold text-stone-500 underline" onClick={disable} type="button">
             Turn off
@@ -144,7 +163,7 @@ export function ShiftAlertsCard({ token, publicKey, minutes }: { token: string; 
         </>
       ) : state === "ios-install" ? (
         <p className="mt-1 text-sm text-stone-600">
-          To get an alert before each shift on iPhone: tap <Share aria-label="Share" className="inline" size={14} />{" "}
+          To get alerts on iPhone: tap <Share aria-label="Share" className="inline" size={14} />{" "}
           <strong>Share</strong>, then <strong>Add to Home Screen</strong>. Open your staff page from the new icon and
           turn alerts on there.
         </p>
@@ -155,7 +174,7 @@ export function ShiftAlertsCard({ token, publicKey, minutes }: { token: string; 
       ) : (
         <>
           <p className="mt-1 text-sm text-stone-600">
-            Get a notification on this phone {minutes} minutes before each shift, as well as the WhatsApp message.
+            Get a notification on this phone {what}, as well as the WhatsApp message.
           </p>
           <button
             className="focus-ring mt-3 inline-flex items-center gap-2 rounded-lg bg-leaf px-4 py-2 text-sm font-black text-white disabled:opacity-60"
@@ -164,7 +183,7 @@ export function ShiftAlertsCard({ token, publicKey, minutes }: { token: string; 
             type="button"
           >
             {state === "working" ? <Loader2 className="animate-spin" size={16} /> : <Bell size={16} />}
-            Turn on shift alerts
+            {teamAlerts ? "Turn on alerts" : "Turn on shift alerts"}
           </button>
           {state === "error" ? (
             <p className="mt-2 text-xs font-semibold text-rose-700" role="alert">

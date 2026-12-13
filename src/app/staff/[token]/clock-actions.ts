@@ -20,8 +20,8 @@ import {
   type ClockBlockReason
 } from "@/lib/staff-attendance";
 import { getAttendanceSessions, getCafeLocation, getLateRules, getOpenSession } from "@/lib/staff-attendance-data";
-import { firstShiftStartIso, hasAlertTargets, lateAlertMessage, lateMinutesAt, lateWarningText } from "@/lib/staff-late";
-import { sendStaffAlert } from "@/lib/staff-alerts";
+import { firstShiftStartIso, lateAlertMessage, lateMinutesAt, lateWarningText } from "@/lib/staff-late";
+import { sendStaffAlert, staffAlertHasTargets } from "@/lib/staff-alerts";
 import { CHECKLIST_SKIP_REASON_MAX, checklistMissedAlertMessage, type ChecklistOutcome } from "@/lib/staff-checklist";
 import { closeChecklistRuns, getChecklistAlertsEnabled } from "@/lib/staff-checklist-data";
 import { getRosterEntries } from "@/lib/staff-roster-data";
@@ -202,17 +202,43 @@ export async function clockAction(_previous: ClockState, formData: FormData): Pr
         })
       : null;
     const phoneCountryCode = restaurant?.phone_country_code ?? null;
+    const restaurantName = restaurant?.name ?? "Staff";
+    const subjectStaffId = staff.staffId;
+    const staffName = staff.fullName;
     // Optional group post (owner's setting), after the response; never fails the punch.
     // Duties left undone go to the group and the alert numbers instead.
+    // Both also go to the staff page of linked owners/managers.
     after(async () => {
       try {
         const rules = await getLateRules(restaurantId);
-        if (checklistMessage && hasAlertTargets(rules) && (await getChecklistAlertsEnabled(restaurantId))) {
-          await sendStaffAlert({ restaurantId, rules, phoneCountryCode, message: checklistMessage });
+        if (
+          checklistMessage &&
+          (await staffAlertHasTargets(restaurantId, rules)) &&
+          (await getChecklistAlertsEnabled(restaurantId))
+        ) {
+          await sendStaffAlert({
+            restaurantId,
+            rules,
+            phoneCountryCode,
+            message: checklistMessage,
+            team: { kind: "checklist_missed", title: `📋 ${staffName} left checklist items undone`, subjectStaffId, restaurantName }
+          });
           return;
         }
-        if (!rules.punchAlertsEnabled || !rules.alertGroupJid) return;
-        await sendStaffAlert({ restaurantId, rules: { alertPhones: [], alertGroupJid: rules.alertGroupJid }, message });
+        if (!rules.punchAlertsEnabled) return;
+        const groupOnly = { alertPhones: [], alertGroupJid: rules.alertGroupJid };
+        if (!(await staffAlertHasTargets(restaurantId, groupOnly))) return;
+        await sendStaffAlert({
+          restaurantId,
+          rules: groupOnly,
+          message,
+          team: {
+            kind: "punch",
+            title: `${staffName} clocked ${intent} at ${time}`,
+            subjectStaffId,
+            restaurantName
+          }
+        });
       } catch {
         // Best effort.
       }
@@ -308,6 +334,8 @@ export async function requestClockAction(_previous: ClockRequestState, formData:
   const restaurant = (restaurantRow ?? null) as (Partial<RestaurantLocalization> & { name?: string }) | null;
   const time = formatRestaurantTime(now, restaurant);
   const restaurantId = staff.restaurantId;
+  const subjectStaffId = staff.staffId;
+  const staffName = staff.fullName;
   const message = clockRequestAlert({
     staffName: staff.fullName,
     restaurantName: restaurant?.name ?? "Staff",
@@ -320,7 +348,18 @@ export async function requestClockAction(_previous: ClockRequestState, formData:
   after(async () => {
     try {
       const rules = await getLateRules(restaurantId);
-      await sendStaffAlert({ restaurantId, rules, phoneCountryCode: restaurant?.phone_country_code, message });
+      await sendStaffAlert({
+        restaurantId,
+        rules,
+        phoneCountryCode: restaurant?.phone_country_code,
+        message,
+        team: {
+          kind: "clock_request",
+          title: `🕒 ${staffName} asks to be clocked ${intent}`,
+          subjectStaffId,
+          restaurantName: restaurant?.name
+        }
+      });
     } catch {
       // Best effort: the request is on the attendance page either way.
     }
@@ -384,7 +423,7 @@ async function checkLateClockIn(input: {
     if (lateMinutes <= ATTENDANCE_GRACE_MINUTES) return none;
     const shiftStartLabel = formatRestaurantTime(shiftStart, input.restaurant);
 
-    const alerted = lateMinutes > rules.alertMinutes && hasAlertTargets(rules);
+    const alerted = lateMinutes > rules.alertMinutes && (await staffAlertHasTargets(input.restaurantId, rules));
     if (alerted) {
       const message = lateAlertMessage({
         staffName: input.staffName,
@@ -399,7 +438,13 @@ async function checkLateClockIn(input: {
           restaurantId: input.restaurantId,
           rules,
           phoneCountryCode: input.restaurant?.phone_country_code,
-          message
+          message,
+          team: {
+            kind: "late",
+            title: `⏰ ${input.staffName} is ${lateMinutes} min late`,
+            subjectStaffId: input.staffId,
+            restaurantName: input.restaurant?.name
+          }
         });
       });
     }

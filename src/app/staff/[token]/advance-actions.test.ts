@@ -16,7 +16,13 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("@/lib/supabase", () => ({ getSupabaseAdmin: vi.fn() }));
 vi.mock("@/lib/public-app-url", () => ({ publicAppUrl: () => "https://app.example" }));
-vi.mock("@/lib/staff-alerts", () => ({ sendStaffAlert: vi.fn() }));
+vi.mock("@/lib/staff-alerts", () => ({
+  sendStaffAlert: vi.fn(),
+  staffAlertHasTargets: vi.fn(
+    async (_restaurantId: string, rules: { alertPhones: string[]; alertGroupJid: string | null }) =>
+      Boolean(rules.alertGroupJid) || rules.alertPhones.length > 0
+  )
+}));
 vi.mock("@/lib/staff-attendance-data", () => ({ getLateRules: vi.fn() }));
 vi.mock("@/lib/staff-advances-data", () => ({ getAdvanceRoom: vi.fn() }));
 vi.mock("@/lib/staff-portal-data", () => ({

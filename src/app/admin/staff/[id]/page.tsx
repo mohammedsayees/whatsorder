@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Lock } from "lucide-react";
+import { ArrowLeft, BellRing, Lock } from "lucide-react";
 import {
   deleteStaffDocumentAction,
   resetStaffLinkDeviceAction,
@@ -11,7 +11,8 @@ import {
   AddStaffDocumentForm,
   SendStaffLinkForm,
   StaffCompensationForm,
-  StaffProfileForm
+  StaffProfileForm,
+  StaffTeamLoginForm
 } from "@/components/admin/StaffForms";
 import { formatCurrency } from "@/lib/currency";
 import { formatRestaurantDate, formatRestaurantShortDateTime } from "@/lib/date-time";
@@ -32,6 +33,7 @@ import { LEAVE_TYPE_LABELS, annualBalance, formatDays, sickDaysInYear } from "@/
 import { getLeaveAdjustments, getLeaveRequests } from "@/lib/staff-leave-data";
 import { shortDate } from "@/lib/staff-roster";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
+import { getTeamLoginOptions, type TeamLoginOption } from "@/lib/staff-team-alerts-data";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +67,15 @@ export default async function AdminStaffMemberPage({
     getLeaveAdjustments(session.restaurantId, id)
   ]);
   if (!detail) notFound();
+  // Owners decide who gets team alerts (salary advances among them).
+  let loginOptions: TeamLoginOption[] = [];
+  if (salaryVisible) {
+    try {
+      loginOptions = await getTeamLoginOptions(session.restaurantId);
+    } catch {
+      loginOptions = [];
+    }
+  }
 
   const { member, documents, link, compensation } = detail;
   const today = staffToday(restaurant);
@@ -150,6 +161,22 @@ export default async function AdminStaffMemberPage({
           </>
         )}
       </section>
+
+      {salaryVisible && member.status !== "left" ? (
+        <section aria-label="Team alerts" className={cardClass}>
+          <h2 className="flex items-center gap-2 text-lg font-black">
+            <BellRing size={16} /> Team alerts on their staff page
+          </h2>
+          <p className="mt-1 text-sm text-stone-600">
+            For an owner or manager who also works here. Link their dashboard login and their staff page shows every
+            staff alert (late, no-show, leave and advance requests, …) with a phone notification, as well as WhatsApp.
+            They never see alerts about themselves.
+          </p>
+          <div className="mt-3">
+            <StaffTeamLoginForm currentUserId={member.user_id} options={loginOptions} staffId={member.id} />
+          </div>
+        </section>
+      ) : null}
 
       <section aria-label="Leave" className={cardClass}>
         <div className="flex flex-wrap items-center justify-between gap-2">

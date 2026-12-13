@@ -16,7 +16,13 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("@/lib/public-app-url", () => ({ publicAppUrl: () => "https://app.example" }));
 vi.mock("@/lib/supabase", () => ({ getSupabaseAdmin: vi.fn() }));
-vi.mock("@/lib/staff-alerts", () => ({ sendStaffAlert: vi.fn() }));
+vi.mock("@/lib/staff-alerts", () => ({
+  sendStaffAlert: vi.fn(),
+  staffAlertHasTargets: vi.fn(
+    async (_restaurantId: string, rules: { alertPhones: string[]; alertGroupJid: string | null }) =>
+      Boolean(rules.alertGroupJid) || rules.alertPhones.length > 0
+  )
+}));
 vi.mock("@/lib/staff-attendance-data", () => ({ getLateRules: vi.fn() }));
 vi.mock("@/lib/staff-feedback-data", () => ({ countSentToday: vi.fn(), feedbackReceiptHash: vi.fn() }));
 vi.mock("@/lib/staff-portal-data", () => ({
@@ -77,7 +83,7 @@ beforeEach(() => {
   vi.mocked(countSentToday).mockResolvedValue(0);
   vi.mocked(feedbackReceiptHash).mockReturnValue("f".repeat(64));
   vi.mocked(getLateRules).mockResolvedValue({ ...DEFAULT_LATE_RULES, alertPhones: ["971501234567"] });
-  vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 1, failed: 0 });
+  vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 1, failed: 0, recorded: false });
 });
 
 describe("sendFeedbackAction", () => {

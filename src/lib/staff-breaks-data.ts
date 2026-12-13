@@ -2,7 +2,8 @@ import "server-only";
 
 import { formatRestaurantTime } from "@/lib/date-time";
 import { orderReference } from "@/lib/order-notifications";
-import { sendStaffAlert } from "@/lib/staff-alerts";
+import { sendStaffAlert, staffAlertHasTargets } from "@/lib/staff-alerts";
+import { staffAlertNeedsRetry } from "@/lib/staff-team-alerts";
 import { isStaleOpenSession } from "@/lib/staff-attendance";
 import { getLateRules, getOpenSessions } from "@/lib/staff-attendance-data";
 import {
@@ -15,7 +16,6 @@ import {
   type BreakSettings,
   type StaffBreak
 } from "@/lib/staff-breaks";
-import { hasAlertTargets } from "@/lib/staff-late";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import type { RestaurantLocalization } from "@/lib/types";
 
@@ -168,7 +168,7 @@ export async function runBreakOverrunCheck(restaurantId: string, nowIso: string)
   const settings = await getBreakSettings(restaurantId);
   if (settings.alertsMode === "off") return { alerted: 0, skipped: "disabled" };
   const rules = await getLateRules(restaurantId);
-  if (!hasAlertTargets(rules)) return { alerted: 0, skipped: "no_targets" };
+  if (!(await staffAlertHasTargets(restaurantId, rules))) return { alerted: 0, skipped: "no_targets" };
 
   const { data, error } = await admin
     .from("staff_attendance_breaks")
@@ -224,9 +224,22 @@ export async function runBreakOverrunCheck(restaurantId: string, nowIso: string)
     restaurantId,
     rules,
     phoneCountryCode: restaurant?.phone_country_code,
-    message
+    message,
+    team: {
+      kind: "break_overrun",
+      title:
+        toAlert.length === 1
+          ? `⌛ ${names.get(toAlert[0].staff_id) ?? "A staff member"} is over their break time`
+          : `⌛ ${toAlert.length} people are over their break time`,
+      subjectStaffId: toAlert.length === 1 ? toAlert[0].staff_id : null,
+      restaurantName: restaurant?.name,
+      dedupeKey: `break_overrun:${toAlert
+        .map((item) => item.id)
+        .sort()
+        .join(",")}`
+    }
   });
-  if (result.sent === 0) {
+  if (staffAlertNeedsRetry(result)) {
     await admin
       .from("staff_attendance_breaks")
       .update({ overrun_alerted_at: null })
@@ -257,7 +270,8 @@ export async function notifyRiderTrip(input: {
     const settings = await getBreakSettings(input.restaurantId);
     if (!settings.riderTripAlertsEnabled) return false;
     const rules = await getLateRules(input.restaurantId);
-    if (!rules.alertGroupJid) return false;
+    const groupOnly = { alertPhones: [], alertGroupJid: rules.alertGroupJid };
+    if (!(await staffAlertHasTargets(input.restaurantId, groupOnly))) return false;
 
     const { data: assignment } = await admin
       .from("order_rider_assignments")
@@ -303,8 +317,16 @@ export async function notifyRiderTrip(input: {
     });
     const result = await sendStaffAlert({
       restaurantId: input.restaurantId,
-      rules: { alertPhones: [], alertGroupJid: rules.alertGroupJid },
-      message
+      rules: groupOnly,
+      message,
+      team: {
+        kind: "rider_trip",
+        title: `🛵 ${staff.full_name as string} ${
+          input.action === "picked_up" ? "picked up" : input.action === "delivered" ? "delivered" : "couldn't deliver"
+        } order #${orderReference(assignment.order_id as string)}`,
+        subjectStaffId: staff.id as string,
+        restaurantName: restaurant?.name
+      }
     });
     return result.sent > 0;
   } catch {

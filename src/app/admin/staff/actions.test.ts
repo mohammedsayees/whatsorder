@@ -15,9 +15,12 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/supabase", () => ({ getSupabaseAdmin: vi.fn() }));
 vi.mock("@/lib/super-admin-auth", () => ({ requireRestaurantRole: vi.fn() }));
 vi.mock("@/lib/rider-whatsapp", () => ({ sendRiderWhatsApp: vi.fn() }));
+vi.mock("@/lib/staff-team-alerts-data", () => ({ isTeamLogin: vi.fn() }));
 
+import { isTeamLogin } from "@/lib/staff-team-alerts-data";
 import {
   createStaffMemberAction,
+  linkStaffDashboardLoginAction,
   saveStaffCompensationAction,
   sendStaffLinkAction,
   updateStaffMemberAction
@@ -49,6 +52,7 @@ function fakeAdmin(results: Record<string, { data?: unknown; error?: unknown }> 
       return builder;
     };
     builder.is = builder.eq;
+    builder.neq = builder.eq;
     builder.single = () => Promise.resolve(result());
     builder.maybeSingle = () => Promise.resolve(result());
     builder.then = (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
@@ -242,5 +246,62 @@ describe("sendStaffLinkAction", () => {
     expect(result.error).toContain("left");
     expect(calls.some((call) => call.table === "staff_portal_links")).toBe(false);
     expect(sendRiderWhatsApp).not.toHaveBeenCalled();
+  });
+});
+
+describe("linkStaffDashboardLoginAction", () => {
+  const userId = "73000000-0000-4000-8000-000000000001";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(requireRestaurantRole).mockResolvedValue(session("owner") as never);
+    vi.mocked(isTeamLogin).mockResolvedValue(true);
+  });
+
+  it("is owner-only", async () => {
+    const { admin } = fakeAdmin({ "staff_members.update": { data: [{ id: staffId }] } });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    await linkStaffDashboardLoginAction({}, form({ staff_id: staffId, user_id: userId }));
+    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner"]);
+  });
+
+  it("links an owner/manager login of this restaurant, scoped to the restaurant", async () => {
+    const { admin, calls } = fakeAdmin({ "staff_members.update": { data: [{ id: staffId }] } });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    const result = await linkStaffDashboardLoginAction({}, form({ staff_id: staffId, user_id: userId }));
+    expect(result.success).toMatch(/^Linked/);
+    expect(isTeamLogin).toHaveBeenCalledWith(restaurantId, userId);
+    expect(calls[0].args[0]).toEqual({ user_id: userId });
+    expect(calls[0].filters).toEqual(
+      expect.arrayContaining([
+        ["id", staffId],
+        ["restaurant_id", restaurantId]
+      ])
+    );
+  });
+
+  it("refuses a login that isn't an owner or manager here", async () => {
+    vi.mocked(isTeamLogin).mockResolvedValue(false);
+    const { admin, calls } = fakeAdmin();
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    const result = await linkStaffDashboardLoginAction({}, form({ staff_id: staffId, user_id: userId }));
+    expect(result.error).toMatch(/owner or manager/);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("unlinks with an empty login", async () => {
+    const { admin, calls } = fakeAdmin({ "staff_members.update": { data: [{ id: staffId }] } });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    const result = await linkStaffDashboardLoginAction({}, form({ staff_id: staffId, user_id: "" }));
+    expect(result.success).toMatch(/^Unlinked/);
+    expect(isTeamLogin).not.toHaveBeenCalled();
+    expect(calls[0].args[0]).toEqual({ user_id: null });
+  });
+
+  it("explains a login already linked to someone else", async () => {
+    const { admin } = fakeAdmin({ "staff_members.update": { error: { code: "23505" } } });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    const result = await linkStaffDashboardLoginAction({}, form({ staff_id: staffId, user_id: userId }));
+    expect(result.error).toBe("That login is already linked to another staff member.");
   });
 });

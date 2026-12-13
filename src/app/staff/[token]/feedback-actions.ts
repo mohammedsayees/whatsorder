@@ -5,11 +5,10 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { publicAppUrl } from "@/lib/public-app-url";
-import { sendStaffAlert } from "@/lib/staff-alerts";
+import { sendStaffAlert, staffAlertHasTargets } from "@/lib/staff-alerts";
 import { getLateRules } from "@/lib/staff-attendance-data";
 import { FEEDBACK_DAILY_LIMIT, feedbackAlert, utcDayStartIso, validateFeedback } from "@/lib/staff-feedback";
 import { countSentToday, feedbackReceiptHash } from "@/lib/staff-feedback-data";
-import { hasAlertTargets } from "@/lib/staff-late";
 import { STAFF_DEVICE_COOKIE, STAFF_TOKEN_PATTERN, resolveStaffForDevice } from "@/lib/staff-portal-data";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
@@ -80,13 +79,14 @@ export async function sendFeedbackAction(_previous: StaffFeedbackState, formData
   if (!feedback.anonymous && !feedback.ownerOnly) {
     const restaurantId = staff.restaurantId;
     const staffName = staff.fullName;
+    const subjectStaffId = staff.staffId;
     after(async () => {
       try {
         const [rules, restaurantResult] = await Promise.all([
           getLateRules(restaurantId),
           admin.from("restaurants").select("name,phone_country_code").eq("id", restaurantId).maybeSingle()
         ]);
-        if (!hasAlertTargets(rules)) return;
+        if (!(await staffAlertHasTargets(restaurantId, rules))) return;
         const restaurant = (restaurantResult.data ?? null) as { name?: string; phone_country_code?: string | null } | null;
         await sendStaffAlert({
           restaurantId,
@@ -97,7 +97,13 @@ export async function sendFeedbackAction(_previous: StaffFeedbackState, formData
             restaurantName: restaurant?.name ?? "Staff",
             category: feedback.category,
             appUrl: publicAppUrl()
-          })
+          }),
+          team: {
+            kind: "feedback",
+            title: `💬 New feedback from ${staffName}`,
+            subjectStaffId,
+            restaurantName: restaurant?.name
+          }
         });
       } catch {
         // Best effort: the message is on the Feedback page either way.

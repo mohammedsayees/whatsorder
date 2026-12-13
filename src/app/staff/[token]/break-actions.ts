@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { formatRestaurantTime } from "@/lib/date-time";
 import { getLateRules, getOpenSession } from "@/lib/staff-attendance-data";
-import { sendStaffAlert } from "@/lib/staff-alerts";
+import { sendStaffAlert, staffAlertHasTargets } from "@/lib/staff-alerts";
 import {
   BREAK_KIND_LABELS,
   BREAK_REASON_MAX,
@@ -142,6 +142,8 @@ export async function startBreakAction(_previous: BreakState, formData: FormData
   const restaurant = await restaurantFor(staff.restaurantId);
   const time = formatRestaurantTime(nowIso, restaurant);
   const restaurantId = staff.restaurantId;
+  const subjectStaffId = staff.staffId;
+  const startTitle = `☕ ${staff.fullName} ${kind === "break" ? "went on a break" : kind === "delivery" ? "went out on a delivery" : "stepped out"} at ${time}`;
   const message = breakStartMessage({
     restaurantName: restaurant?.name ?? "Staff",
     staffName: staff.fullName,
@@ -157,8 +159,14 @@ export async function startBreakAction(_previous: BreakState, formData: FormData
     after(async () => {
       try {
         const rules = await getLateRules(restaurantId);
-        if (!rules.alertGroupJid) return;
-        await sendStaffAlert({ restaurantId, rules: { alertPhones: [], alertGroupJid: rules.alertGroupJid }, message });
+        const groupOnly = { alertPhones: [], alertGroupJid: rules.alertGroupJid };
+        if (!(await staffAlertHasTargets(restaurantId, groupOnly))) return;
+        await sendStaffAlert({
+          restaurantId,
+          rules: groupOnly,
+          message,
+          team: { kind: "break", title: startTitle, subjectStaffId, restaurantName: restaurant?.name }
+        });
       } catch {
         // Best effort.
       }
@@ -218,6 +226,8 @@ export async function endBreakAction(_previous: BreakState, formData: FormData):
   // Everyone hears "back" in 'all' mode; in 'overrun' mode only after an over-time alert went out.
   const post = settings?.alertsMode === "all" || (settings?.alertsMode === "overrun" && Boolean(ended.overrun_alerted_at));
   if (post) {
+    const endTitle = `${staff.fullName} is back${over > 0 ? `, ${over} min over` : ""} at ${time}`;
+    const subjectStaffId = staff.staffId;
     const message = breakEndMessage({
       restaurantName: restaurant?.name ?? "Staff",
       staffName: staff.fullName,
@@ -229,8 +239,14 @@ export async function endBreakAction(_previous: BreakState, formData: FormData):
     after(async () => {
       try {
         const rules = await getLateRules(restaurantId);
-        if (!rules.alertGroupJid) return;
-        await sendStaffAlert({ restaurantId, rules: { alertPhones: [], alertGroupJid: rules.alertGroupJid }, message });
+        const groupOnly = { alertPhones: [], alertGroupJid: rules.alertGroupJid };
+        if (!(await staffAlertHasTargets(restaurantId, groupOnly))) return;
+        await sendStaffAlert({
+          restaurantId,
+          rules: groupOnly,
+          message,
+          team: { kind: "break", title: endTitle, subjectStaffId, restaurantName: restaurant?.name }
+        });
       } catch {
         // Best effort.
       }

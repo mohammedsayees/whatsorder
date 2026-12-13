@@ -3,10 +3,11 @@ import "server-only";
 import { formatRestaurantTime } from "@/lib/date-time";
 import { getRestaurantLocalization } from "@/lib/localization";
 import type { RestaurantLocalization } from "@/lib/types";
-import { sendStaffAlert } from "@/lib/staff-alerts";
+import { sendStaffAlert, staffAlertHasTargets } from "@/lib/staff-alerts";
+import { staffAlertNeedsRetry } from "@/lib/staff-team-alerts";
 import { isoToLocal, localToIso } from "@/lib/staff-attendance";
 import { getLateRules } from "@/lib/staff-attendance-data";
-import { findNoShows, hasAlertTargets, noShowAlertMessage } from "@/lib/staff-late";
+import { findNoShows, noShowAlertMessage } from "@/lib/staff-late";
 import { getApprovedLeave } from "@/lib/staff-leave-data";
 import { worksOn } from "@/lib/staff-roster";
 import { getRosterEntries } from "@/lib/staff-roster-data";
@@ -27,7 +28,7 @@ export async function runNoShowCheck(restaurantId: string, nowIso: string): Prom
 
   const rules = await getLateRules(restaurantId);
   if (!rules.noShowEnabled) return { alerted: 0, skipped: "disabled" };
-  if (!hasAlertTargets(rules)) return { alerted: 0, skipped: "no_targets" };
+  if (!(await staffAlertHasTargets(restaurantId, rules))) return { alerted: 0, skipped: "no_targets" };
 
   const { data: restaurant } = await admin
     .from("restaurants")
@@ -120,13 +121,24 @@ export async function runNoShowCheck(restaurantId: string, nowIso: string): Prom
       minutesAgo: Math.max(0, Math.floor((now - Date.parse(row.shiftStartIso)) / 60_000))
     }))
   });
+  const alertedIds = toAlert.map((row) => row.staffId).sort();
   const result = await sendStaffAlert({
     restaurantId,
     rules,
     phoneCountryCode: localized?.phone_country_code,
-    message
+    message,
+    team: {
+      kind: "no_show",
+      title:
+        toAlert.length === 1
+          ? `🚫 ${names.get(toAlert[0].staffId) ?? "A staff member"} hasn't clocked in`
+          : `🚫 ${toAlert.length} people haven't clocked in`,
+      subjectStaffId: toAlert.length === 1 ? toAlert[0].staffId : null,
+      restaurantName: localized?.name,
+      dedupeKey: `no_show:${today}:${alertedIds.join(",")}`
+    }
   });
-  if (result.sent === 0) {
+  if (staffAlertNeedsRetry(result)) {
     await admin
       .from("staff_no_show_alerts")
       .delete()

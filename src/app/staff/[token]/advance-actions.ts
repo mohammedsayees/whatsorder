@@ -8,9 +8,8 @@ import { advanceRequestAlert, parseAdvanceAmount } from "@/lib/staff-advances";
 import { getAdvanceRoom } from "@/lib/staff-advances-data";
 import { fromFils } from "@/lib/staff-payroll";
 import type { RestaurantLocalization } from "@/lib/types";
-import { sendStaffAlert } from "@/lib/staff-alerts";
+import { sendStaffAlert, staffAlertHasTargets } from "@/lib/staff-alerts";
 import { getLateRules } from "@/lib/staff-attendance-data";
-import { hasAlertTargets } from "@/lib/staff-late";
 import { STAFF_DEVICE_COOKIE, STAFF_TOKEN_PATTERN, resolveStaffForDevice } from "@/lib/staff-portal-data";
 import { publicAppUrl } from "@/lib/public-app-url";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -92,6 +91,7 @@ export async function requestAdvanceAction(_previous: StaffAdvanceState, formDat
 
   const restaurantId = staff.restaurantId;
   const staffName = staff.fullName;
+  const subjectStaffId = staff.staffId;
   const loaded = restaurant as RestaurantRow | null;
   const restaurantName = loaded?.name ?? "Staff";
   const phoneCountryCode = loaded?.phone_country_code;
@@ -99,12 +99,21 @@ export async function requestAdvanceAction(_previous: StaffAdvanceState, formDat
     try {
       // Salary matters: the owner's alert numbers only, never the staff group.
       const rules = await getLateRules(restaurantId);
-      if (!hasAlertTargets({ alertPhones: rules.alertPhones, alertGroupJid: null })) return;
+      const ownerPhones = { alertPhones: rules.alertPhones, alertGroupJid: null };
+      if (!(await staffAlertHasTargets(restaurantId, ownerPhones, "owners"))) return;
       await sendStaffAlert({
         restaurantId,
-        rules: { alertPhones: rules.alertPhones, alertGroupJid: null },
+        rules: ownerPhones,
         phoneCountryCode,
-        message: advanceRequestAlert({ staffName, restaurantName, appUrl: publicAppUrl() })
+        message: advanceRequestAlert({ staffName, restaurantName, appUrl: publicAppUrl() }),
+        // Salary matters: owners only. No amount on the lock screen.
+        team: {
+          kind: "advance_request",
+          title: `💵 ${staffName} asks for a salary advance`,
+          subjectStaffId,
+          audience: "owners",
+          restaurantName
+        }
       });
     } catch {
       // Best effort: the request is on the Advances page either way.

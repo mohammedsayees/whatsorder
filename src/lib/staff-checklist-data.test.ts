@@ -11,7 +11,13 @@ vi.mock("@/lib/supabase", () => ({ getSupabaseAdmin: vi.fn() }));
 vi.mock("@/lib/staff-roster-data", () => ({ getRosterEntries: vi.fn() }));
 vi.mock("@/lib/staff-attendance-data", () => ({ getLateRules: vi.fn() }));
 vi.mock("@/lib/staff-leave-data", () => ({ getApprovedLeave: vi.fn() }));
-vi.mock("@/lib/staff-alerts", () => ({ sendStaffAlert: vi.fn() }));
+vi.mock("@/lib/staff-alerts", () => ({
+  sendStaffAlert: vi.fn(),
+  staffAlertHasTargets: vi.fn(
+    async (_restaurantId: string, rules: { alertPhones: string[]; alertGroupJid: string | null }) =>
+      Boolean(rules.alertGroupJid) || rules.alertPhones.length > 0
+  )
+}));
 
 import {
   closeChecklistRuns,
@@ -448,7 +454,7 @@ describe("checklist owners and cover", () => {
   describe("runChecklistOwnerCheck", () => {
     it("tells only the alert group once, while someone who could take it is on shift", async () => {
       onLeave();
-      vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 1, failed: 0 });
+      vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 1, failed: 0, recorded: false });
       const { admin, calls } = setup();
       vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
       expect(await runChecklistOwnerCheck(restaurantId, nowIso)).toEqual({ alerted: 1, reminded: 0 });
@@ -483,7 +489,7 @@ describe("checklist owners and cover", () => {
 
     it("reminds once after 30 minutes if nobody took it, and releases the claim when sending fails", async () => {
       onLeave();
-      vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 1, failed: 0 });
+      vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 1, failed: 0, recorded: false });
       const cover = (alertedAt: string, remindedAt: string | null = null): Cover => ({
         id: "cover-1",
         checklist_id: "c-all",
@@ -509,7 +515,7 @@ describe("checklist owners and cover", () => {
       vi.mocked(getSupabaseAdmin).mockReturnValue(done.admin as never);
       expect(await runChecklistOwnerCheck(restaurantId, nowIso)).toEqual({ alerted: 0, reminded: 0 });
 
-      vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 0, failed: 1 });
+      vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 0, failed: 1, recorded: false });
       const failing = setup();
       vi.mocked(getSupabaseAdmin).mockReturnValue(failing.admin as never);
       expect(await runChecklistOwnerCheck(restaurantId, nowIso)).toEqual({ alerted: 0, reminded: 0 });
@@ -569,7 +575,7 @@ describe("runChecklistDeadlineCheck", () => {
       ticks: [{ run_id: "r-open", item_id: "o1", checked_at: "2026-12-07T07:10:00.000Z" }]
     });
     vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
-    vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 2, failed: 0 });
+    vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 2, failed: 0, recorded: false });
 
     expect(await runChecklistDeadlineCheck(restaurantId, nowIso)).toEqual({ alerted: 1 });
 
@@ -605,7 +611,7 @@ describe("runChecklistDeadlineCheck", () => {
   it("makes the run for an untouched list so the alert is recorded", async () => {
     const { admin, calls } = setup();
     vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
-    vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 1, failed: 0 });
+    vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 1, failed: 0, recorded: false });
     expect(await runChecklistDeadlineCheck(restaurantId, nowIso)).toEqual({ alerted: 1 });
     const made = calls.find((call) => call.table === "staff_checklist_runs" && call.op === "upsert");
     expect(made?.args[0]).toMatchObject({ restaurant_id: restaurantId, session_id: "s1", checklist_id: "c-open" });
@@ -613,7 +619,7 @@ describe("runChecklistDeadlineCheck", () => {
   });
 
   it("stays quiet when the list is done, already alerted, or made after clock-in", async () => {
-    vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 1, failed: 0 });
+    vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 1, failed: 0, recorded: false });
     const done = setup({
       runs: [{ id: "r-open", checklist_id: "c-open", closed_at: null, overdue_alerted_at: null }],
       ticks: [
@@ -642,7 +648,7 @@ describe("runChecklistDeadlineCheck", () => {
   it("releases the claim when nothing could be sent", async () => {
     const { admin, calls } = setup({ runs: [{ id: "r-open", checklist_id: "c-open", closed_at: null, overdue_alerted_at: null }] });
     vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
-    vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 0, failed: 1 });
+    vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 0, failed: 1, recorded: false });
     expect(await runChecklistDeadlineCheck(restaurantId, nowIso)).toEqual({ alerted: 0 });
     const updates = calls.filter((call) => call.table === "staff_checklist_runs" && call.op === "update");
     expect(updates.at(-1)?.args[0]).toEqual({ overdue_alerted_at: null });
