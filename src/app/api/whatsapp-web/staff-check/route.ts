@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { posAllowed } from "@/lib/plan-gates";
 import { runBreakOverrunCheck } from "@/lib/staff-breaks-data";
-import { runChecklistOwnerCheck } from "@/lib/staff-checklist-data";
+import { runChecklistDeadlineCheck, runChecklistOwnerCheck } from "@/lib/staff-checklist-data";
 import { runNoShowCheck } from "@/lib/staff-no-show";
 import { runShiftReminders } from "@/lib/staff-shift-reminders";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -20,7 +20,8 @@ const MAX_SESSIONS = 200;
 /**
  * Called every few minutes by the WhatsApp Web connector (signed) with the
  * sessions it holds. Runs the staff no-show check, the shift reminders, the
- * "nobody owns this checklist today" alerts and the "break running over" alerts for
+ * "nobody owns this checklist today" alerts, the "start-of-shift list not done in
+ * time" alerts and the "break running over" alerts for
  * each restaurant whose WhatsApp Web connection is active and matches the
  * session.
  */
@@ -123,6 +124,16 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       console.error(
         "WhatsOrder checklist owner check failed",
         checklistError instanceof Error ? checklistError.message : "unknown"
+      );
+    }
+    try {
+      const result = await runChecklistDeadlineCheck(restaurantId, nowIso);
+      checklistAlerts += result.alerted;
+    } catch (deadlineError) {
+      ok = false;
+      console.error(
+        "WhatsOrder checklist deadline check failed",
+        deadlineError instanceof Error ? deadlineError.message : "unknown"
       );
     }
     try {

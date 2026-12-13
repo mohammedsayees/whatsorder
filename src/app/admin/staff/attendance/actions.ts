@@ -47,6 +47,7 @@ async function closeChecklistsForManagerClockOut(input: {
   staffId: string;
   sessionId: string;
   workDate: string;
+  clockInAt: string;
   closedAt: string;
 }) {
   try {
@@ -387,6 +388,7 @@ export async function editAttendanceSessionAction(
       staffId: before.staff_id,
       sessionId,
       workDate: isoToLocal(times.clockIn, utcOffset).date,
+      clockInAt: times.clockIn,
       closedAt: times.clockOut
     });
   }
@@ -566,6 +568,7 @@ export async function decideClockRequestAction(
       staffId: request.staff_id,
       sessionId: closed.id,
       workDate: closed.work_date,
+      clockInAt: closed.clock_in_at,
       closedAt: request.requested_at
     });
   }

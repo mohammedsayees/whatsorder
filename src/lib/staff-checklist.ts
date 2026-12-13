@@ -29,6 +29,8 @@ export type Checklist = {
   shift_template_id: string | null;
   active: boolean;
   items: ChecklistItem[];
+  /** When the list was made; a start-of-shift list made after someone clocked in isn't theirs that shift. */
+  created_at?: string | null;
 };
 
 export type ChecklistRun = {
@@ -163,6 +165,20 @@ export function checklistsForShift(checklists: Checklist[], rosteredTemplateIds:
 }
 
 /**
+ * Whether a list counts for a shift that began at `clockInAt`. A
+ * start-of-shift list made after the person clocked in was never shown to
+ * them at clock-in, so it isn't held against them (what they tick still
+ * counts). End-of-shift lists are shown at clock-out, so they always count.
+ */
+export function countsForShift(checklist: Pick<Checklist, "moment" | "created_at">, clockInAt: string): boolean {
+  if (checklist.moment !== "clock_in" || !checklist.created_at) return true;
+  const created = Date.parse(checklist.created_at);
+  const clockIn = Date.parse(clockInAt);
+  if (Number.isNaN(created) || Number.isNaN(clockIn)) return true;
+  return created <= clockIn;
+}
+
+/**
  * Done and missed duties for one checklist, in the checklist's order.
  * `ticks` maps each ticked duty to when it was ticked.
  */
@@ -212,6 +228,58 @@ export function checklistMissedAlertMessage(input: {
     lines.push(`${outcome.name} (${outcome.doneCount}/${outcome.itemCount} done). Not done: ${outcome.missed.join(", ")}`);
   }
   lines.push(input.reason ? `Reason: ${input.reason}` : "No reason given.");
+  return lines.join("\n");
+}
+
+// ---------------------------------------------------------------------------
+// Start-of-shift deadline
+// ---------------------------------------------------------------------------
+
+export const OPENING_DEADLINE_DEFAULT_MINUTES = 45;
+export const OPENING_DEADLINE_MIN_MINUTES = 10;
+export const OPENING_DEADLINE_MAX_MINUTES = 240;
+
+/** Minutes from the form, or an error. */
+export function parseOpeningDeadline(value: string): ParseResult<number> {
+  const minutes = Number(value.trim());
+  if (
+    !Number.isInteger(minutes) ||
+    minutes < OPENING_DEADLINE_MIN_MINUTES ||
+    minutes > OPENING_DEADLINE_MAX_MINUTES
+  ) {
+    return {
+      ok: false,
+      error: `Give the start-of-shift deadline in whole minutes, ${OPENING_DEADLINE_MIN_MINUTES} to ${OPENING_DEADLINE_MAX_MINUTES}.`
+    };
+  }
+  return { ok: true, value: minutes };
+}
+
+/**
+ * When a start-of-shift list is due: the deadline after clock-in, or after
+ * the person took the list for the day if that was later.
+ */
+export function openingDueAt(input: { clockInAt: string; coveredAt?: string | null; minutes: number }): number {
+  const clockIn = Date.parse(input.clockInAt);
+  const covered = input.coveredAt ? Date.parse(input.coveredAt) : Number.NaN;
+  const start = Number.isNaN(covered) ? clockIn : Math.max(clockIn, covered);
+  return start + input.minutes * 60_000;
+}
+
+/** WhatsApp alert when start-of-shift duties aren't done in time. */
+export function openingOverdueMessage(input: {
+  restaurantName: string;
+  staffName: string;
+  clockInTime: string;
+  minutes: number;
+  outcomes: ChecklistOutcome[];
+}): string {
+  const lines = [
+    `⏰ ${input.restaurantName}: ${input.staffName} clocked in at ${input.clockInTime} and start-of-shift duties aren't done after ${input.minutes} min.`
+  ];
+  for (const outcome of input.outcomes) {
+    lines.push(`${outcome.name} (${outcome.doneCount}/${outcome.itemCount} done). Not done: ${outcome.missed.join(", ")}`);
+  }
   return lines.join("\n");
 }
 

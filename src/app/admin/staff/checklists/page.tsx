@@ -11,6 +11,7 @@ import {
   getChecklistOwnerAlertsEnabled,
   getChecklistOwners,
   getChecklists,
+  getOpeningDeadlineMinutes,
   getRecentCovers,
   getRecentRuns
 } from "@/lib/staff-checklist-data";
@@ -32,7 +33,18 @@ export default async function StaffChecklistsPage({ searchParams }: { searchPara
   const restaurant = session.restaurant;
   const today = staffToday(restaurant);
   const fromDate = addDays(today, -(RESULT_DAYS - 1));
-  const [checklists, templates, runs, { staff }, alertsEnabled, lateRules, owners, covers, ownerAlertsEnabled] =
+  const [
+    checklists,
+    templates,
+    runs,
+    { staff },
+    alertsEnabled,
+    lateRules,
+    owners,
+    covers,
+    ownerAlertsEnabled,
+    openingDeadlineMinutes
+  ] =
     await Promise.all([
       getChecklists(session.restaurantId),
       getShiftTemplates(session.restaurantId),
@@ -42,7 +54,8 @@ export default async function StaffChecklistsPage({ searchParams }: { searchPara
       getLateRules(session.restaurantId),
       getChecklistOwners(session.restaurantId),
       getRecentCovers(session.restaurantId, fromDate),
-      getChecklistOwnerAlertsEnabled(session.restaurantId)
+      getChecklistOwnerAlertsEnabled(session.restaurantId),
+      getOpeningDeadlineMinutes(session.restaurantId)
     ]);
   const names = new Map(staff.map((member) => [member.id, member.full_name]));
   const checklistNames = new Map(checklists.map((checklist) => [checklist.id, checklist.name]));
@@ -184,6 +197,7 @@ export default async function StaffChecklistsPage({ searchParams }: { searchPara
             enabled={alertsEnabled}
             hasGroup={Boolean(lateRules.alertGroupJid)}
             hasTargets={hasAlertTargets(lateRules)}
+            openingDeadlineMinutes={openingDeadlineMinutes}
             ownerAlertsEnabled={ownerAlertsEnabled}
           />
         </div>

@@ -168,6 +168,7 @@ describe("editAttendanceSessionAction", () => {
       staffId: existing.staff_id,
       sessionId,
       workDate: "2026-12-01",
+      clockInAt: existing.clock_in_at,
       closedAt: "2026-12-01T11:00:00.000Z",
       skipReason: null,
       closedBy: "manager"
