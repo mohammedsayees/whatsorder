@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { posAllowed } from "@/lib/plan-gates";
 import { runBreakOverrunCheck } from "@/lib/staff-breaks-data";
 import { runChecklistDeadlineCheck, runChecklistOwnerCheck } from "@/lib/staff-checklist-data";
+import { runMissedClockOutCheck } from "@/lib/staff-missed-clock-out";
 import { runNoShowCheck } from "@/lib/staff-no-show";
 import { runShiftReminders } from "@/lib/staff-shift-reminders";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -21,7 +22,8 @@ const MAX_SESSIONS = 200;
  * Called every few minutes by the WhatsApp Web connector (signed) with the
  * sessions it holds. Runs the staff no-show check, the shift reminders, the
  * "nobody owns this checklist today" alerts, the "start-of-shift list not done in
- * time" alerts and the "break running over" alerts for
+ * time" alerts, the "break running over" alerts and the "hasn't clocked
+ * out after their shift" reminders for
  * each restaurant whose WhatsApp Web connection is active and matches the
  * session.
  */
@@ -104,6 +106,16 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       console.error(
         "WhatsOrder staff no-show check failed",
         checkError instanceof Error ? checkError.message : "unknown"
+      );
+    }
+    try {
+      const result = await runMissedClockOutCheck(restaurantId, nowIso);
+      alerted += result.alerted;
+    } catch (missedError) {
+      ok = false;
+      console.error(
+        "WhatsOrder staff missed clock-out check failed",
+        missedError instanceof Error ? missedError.message : "unknown"
       );
     }
     try {

@@ -527,8 +527,8 @@ export default async function StaffAttendancePage({
             ? `Payroll deducts ${describeDeductionRule(lateRules)}.`
             : "Payroll deduction for late arrivals is off."}{" "}
           {lateRules.noShowEnabled
-            ? `Managers are alerted when someone hasn't clocked in ${lateRules.noShowMinutes} minutes after their shift starts.`
-            : "No-show alerts are off."}{" "}
+            ? `Managers are alerted when someone hasn't clocked in ${lateRules.noShowMinutes} minutes after their shift starts, and the group is reminded when someone hasn't clocked out an hour after it ends.`
+            : "No-show and missed clock-out alerts are off."}{" "}
           {lateRules.punchAlertsEnabled && lateRules.alertGroupJid
             ? `Every clock-in and clock-out is posted to ${lateRules.alertGroupName ?? "the WhatsApp group"}.`
             : ""}

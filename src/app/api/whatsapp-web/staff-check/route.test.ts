@@ -7,6 +7,7 @@ const runReminders = vi.fn(async (..._args: unknown[]) => ({ reminded: 2 }));
 const runOwnerCheck = vi.fn(async (..._args: unknown[]) => ({ alerted: 1, reminded: 1 }));
 const runDeadlineCheck = vi.fn(async (..._args: unknown[]) => ({ alerted: 1 }));
 const runBreakCheck = vi.fn(async (..._args: unknown[]) => ({ alerted: 1 }));
+const runMissedCheck = vi.fn(async (..._args: unknown[]) => ({ alerted: 0 }));
 const posAllowed = vi.fn(async (..._args: unknown[]) => true);
 let integrations: Array<{ restaurant_id: string; connector_session_id: string }> = [];
 const filters: Array<[string, unknown]> = [];
@@ -17,6 +18,9 @@ vi.mock("@/lib/whatsapp-web-signing", () => ({
   verifyConnectorPayload: (input: { target: string }) => signatureOk && input.target === "POST:/api/whatsapp-web/staff-check"
 }));
 vi.mock("@/lib/staff-no-show", () => ({ runNoShowCheck: (...args: unknown[]) => runCheck(...args) }));
+vi.mock("@/lib/staff-missed-clock-out", () => ({
+  runMissedClockOutCheck: (...args: unknown[]) => runMissedCheck(...args)
+}));
 vi.mock("@/lib/staff-shift-reminders", () => ({ runShiftReminders: (...args: unknown[]) => runReminders(...args) }));
 vi.mock("@/lib/staff-checklist-data", () => ({
   runChecklistOwnerCheck: (...args: unknown[]) => runOwnerCheck(...args),
@@ -92,6 +96,8 @@ describe("POST /api/whatsapp-web/staff-check", () => {
     expect(await response.json()).toEqual({ ok: true, checked: 1, alerted: 1, reminded: 2, checklistAlerts: 3, breakAlerts: 1 });
     expect(runCheck).toHaveBeenCalledTimes(1);
     expect(runCheck.mock.calls[0][0]).toBe(A);
+    expect(runMissedCheck).toHaveBeenCalledTimes(1);
+    expect(runMissedCheck.mock.calls[0][0]).toBe(A);
     expect(runReminders).toHaveBeenCalledTimes(1);
     expect(runReminders.mock.calls[0][0]).toBe(A);
     expect(runOwnerCheck).toHaveBeenCalledTimes(1);
