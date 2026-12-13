@@ -4,9 +4,8 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { getRestaurantDateKey } from "@/lib/date-time";
-import { sendStaffAlert } from "@/lib/staff-alerts";
+import { sendStaffAlert, staffAlertHasTargets } from "@/lib/staff-alerts";
 import { getLateRules } from "@/lib/staff-attendance-data";
-import { hasAlertTargets } from "@/lib/staff-late";
 import { formatDays, leaveRequestAlert, validateLeaveRequest } from "@/lib/staff-leave";
 import { hasOverlappingLeave } from "@/lib/staff-leave-data";
 import { publicAppUrl } from "@/lib/public-app-url";
@@ -113,11 +112,19 @@ export async function requestLeaveAction(_previous: StaffLeaveState, formData: F
     appUrl: publicAppUrl()
   });
   const phoneCountryCode = restaurant?.phone_country_code;
+  const subjectStaffId = staff.staffId;
+  const title = `🌴 ${staff.fullName} asks for ${formatDays(leave.days)} leave`;
   after(async () => {
     try {
       const rules = await getLateRules(restaurantId);
-      if (!hasAlertTargets(rules)) return;
-      await sendStaffAlert({ restaurantId, rules, phoneCountryCode, message });
+      if (!(await staffAlertHasTargets(restaurantId, rules))) return;
+      await sendStaffAlert({
+        restaurantId,
+        rules,
+        phoneCountryCode,
+        message,
+        team: { kind: "leave_request", title, subjectStaffId, restaurantName: restaurant?.name }
+      });
     } catch {
       // Best effort: the request is on the Leave page and dashboard either way.
     }

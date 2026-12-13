@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { formatCurrency } from "@/lib/currency";
 import { sendRiderWhatsApp } from "@/lib/rider-whatsapp";
 import { STAFF_SALARY_ROLES, parseDateKey } from "@/lib/staff";
@@ -13,6 +14,7 @@ import {
   type AdvancePaymentMethod
 } from "@/lib/staff-advances";
 import { getAdvance, getAdvanceRoom, getAdvances, getRepayments } from "@/lib/staff-advances-data";
+import { announceStaffDecision, decideAdvanceRequest, type Decider } from "@/lib/staff-decisions";
 import { staffToday } from "@/lib/staff-data";
 import { fromFils } from "@/lib/staff-payroll";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
@@ -150,53 +152,34 @@ export async function decideAdvanceAction(_previous: AdvanceFormState, formData:
   if (!UUID_PATTERN.test(advanceId) || (decision !== "approve" && decision !== "reject")) {
     return { error: "Refresh the page and try again." };
   }
-  const advance = await getAdvance(session.restaurantId, advanceId);
-  if (!advance) return { error: "Advance request not found." };
-  if (advance.status !== "requested") return { error: "This request has already been decided." };
-  const member = await loadMember(session.restaurantId, advance.staff_id);
-  if (!member) return { error: "Staff member not found." };
-
-  const approved = decision === "approve";
-  let amountFils: number | null = null;
-  if (approved) {
-    const raw = field(formData, "amount", 14);
-    amountFils = raw ? parseAdvanceAmount(raw) : advance.requested_fils;
-    if (!amountFils) return { error: "Enter the amount to approve." };
-    const overLimit = await limitError(session, advance.staff_id, amountFils, formData);
-    if (overLimit) return { error: overLimit };
-  }
-
-  const { data, error } = await requireAdmin()
-    .from("staff_salary_advances")
-    .update({
-      status: approved ? "approved" : "rejected",
-      amount_fils: amountFils,
-      decided_by_user_id: session.userId,
-      decided_at: new Date().toISOString(),
-      decision_note: note
-    })
-    .eq("id", advanceId)
-    .eq("restaurant_id", session.restaurantId)
-    .eq("status", "requested")
-    .select("id");
-  if (error) return { error: "The decision could not be saved. Please try again." };
-  if (!data || data.length === 0) return { error: "This request has already been decided." };
-  revalidateAdvances();
-
-  const amount = amountFils ? money(session, amountFils) : "";
-  const message = advanceDecisionMessage({
-    staffName: member.full_name,
-    restaurantName: session.restaurant.name,
-    approved,
-    amount,
-    note
-  });
-  return {
-    success: approved
-      ? `Approved ${amount} for ${member.full_name}. Mark it as given when you hand it over.`
-      : `Request from ${member.full_name} not approved.`,
-    ...(await notify(session, member.phone, message))
+  const decider: Decider = {
+    restaurantId: session.restaurantId,
+    userId: session.userId,
+    via: "dashboard",
+    restaurant: session.restaurant
   };
+  const result = await decideAdvanceRequest(decider, {
+    advanceId,
+    decision,
+    note,
+    amountRaw: field(formData, "amount", 14),
+    overLimit: formData.get("over_limit") === "on"
+  });
+  if ("error" in result) return { error: result.error };
+  revalidateAdvances();
+  after(() =>
+    announceStaffDecision({
+      decider,
+      deciderFallbackName: "an owner",
+      kind: "advance_decided",
+      audience: "owners",
+      approved: result.approved,
+      subjectStaffId: result.member.id,
+      subjectName: result.member.full_name,
+      what: "salary advance request"
+    })
+  );
+  return { success: result.success, ...(await notify(session, result.member.phone, result.message)) };
 }
 
 /** The approved advance was handed over. */

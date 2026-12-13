@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { sendStaffAlert } from "@/lib/staff-alerts";
+import { sendStaffAlert, staffAlertHasTargets } from "@/lib/staff-alerts";
 import { getLateRules, getOpenSession } from "@/lib/staff-attendance-data";
 import { coverTakenMessage } from "@/lib/staff-checklist";
 import { setChecklistTick, takeChecklistCover } from "@/lib/staff-checklist-data";
@@ -94,13 +94,20 @@ export async function takeChecklistAction(formData: FormData): Promise<Checklist
       after(async () => {
         try {
           const rules = await getLateRules(restaurantId);
-          if (!rules.alertGroupJid) return;
+          const groupOnly = { alertPhones: [], alertGroupJid: rules.alertGroupJid };
+          if (!(await staffAlertHasTargets(restaurantId, groupOnly))) return;
           const admin = getSupabaseAdmin();
           if (!admin) return;
           const { data: restaurant } = await admin.from("restaurants").select("name").eq("id", restaurantId).maybeSingle();
           await sendStaffAlert({
             restaurantId,
-            rules: { alertPhones: [], alertGroupJid: rules.alertGroupJid },
+            rules: groupOnly,
+            team: {
+              kind: "checklist_covered",
+              title: `✅ ${staff.fullName} took over ${result.checklistName}`,
+              subjectStaffId: staff.staffId,
+              restaurantName: (restaurant as { name?: string } | null)?.name
+            },
             message: coverTakenMessage({
               restaurantName: (restaurant as { name?: string } | null)?.name ?? "Staff",
               staffName: staff.fullName,

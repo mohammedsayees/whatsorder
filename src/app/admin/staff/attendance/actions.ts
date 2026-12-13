@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { getRestaurantLocalization } from "@/lib/localization";
 import { STAFF_MANAGEMENT_ROLES, STAFF_SALARY_ROLES } from "@/lib/staff";
 import { parseLateRules } from "@/lib/staff-late";
@@ -16,7 +17,14 @@ import {
   type AttendanceSession
 } from "@/lib/staff-attendance";
 import { CLOCK_REQUEST_COLUMNS, SESSION_COLUMNS, type ClockRequest } from "@/lib/staff-attendance-data";
-import { closeChecklistRuns } from "@/lib/staff-checklist-data";
+import {
+  announceStaffDecision,
+  closeChecklistsForManagerClockOut,
+  decideClockRequest,
+  loadDecisionMember,
+  staffSessionsAround,
+  type Decider
+} from "@/lib/staff-decisions";
 import { worksOn } from "@/lib/staff-roster";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -41,21 +49,6 @@ function revalidateAttendance() {
   revalidatePath("/admin/staff/attendance");
 }
 
-/** A manager clocked someone out: record their checklists as they stand. Best effort. */
-async function closeChecklistsForManagerClockOut(input: {
-  restaurantId: string;
-  staffId: string;
-  sessionId: string;
-  workDate: string;
-  clockInAt: string;
-  closedAt: string;
-}) {
-  try {
-    await closeChecklistRuns({ ...input, skipReason: null, closedBy: "manager" });
-  } catch {
-    // The checklist stays open; the clock-out is what matters.
-  }
-}
 
 export async function saveAttendanceSettingsAction(
   _previous: AttendanceFormState,
@@ -215,20 +208,7 @@ export async function loadWhatsAppGroupsAction(): Promise<WhatsAppGroupsState> {
   return { groups: result.groups };
 }
 
-async function staffSessions(restaurantId: string, staffId: string, aroundIso: string) {
-  // Sessions starting within 2 days either side are enough to find overlaps.
-  const from = new Date(Date.parse(aroundIso) - 2 * 86_400_000).toISOString();
-  const to = new Date(Date.parse(aroundIso) + 2 * 86_400_000).toISOString();
-  const { data, error } = await (getSupabaseAdmin() as NonNullable<ReturnType<typeof getSupabaseAdmin>>)
-    .from("staff_attendance_sessions")
-    .select(SESSION_COLUMNS)
-    .eq("restaurant_id", restaurantId)
-    .eq("staff_id", staffId)
-    .gte("clock_in_at", from)
-    .lte("clock_in_at", to);
-  if (error) throw new Error("Attendance could not be loaded.");
-  return (data ?? []) as AttendanceSession[];
-}
+const staffSessions = staffSessionsAround;
 
 function readTimes(formData: FormData, utcOffset: string) {
   const inRaw = field(formData, "clock_in", 20);
@@ -446,133 +426,34 @@ export async function decideClockRequestAction(
   formData: FormData
 ): Promise<AttendanceFormState> {
   const session = await managers();
-  const admin = getSupabaseAdmin();
-  if (!admin) return { error: "Attendance is unavailable." };
-  const { utcOffset } = getRestaurantLocalization(session.restaurant);
+  if (!getSupabaseAdmin()) return { error: "Attendance is unavailable." };
   const requestId = field(formData, "request_id", 80);
   const decision = field(formData, "decision", 10);
   if (!UUID_PATTERN.test(requestId) || (decision !== "approve" && decision !== "reject")) {
     return { error: "Refresh and try again." };
   }
 
-  const { data } = await admin
-    .from("staff_clock_requests")
-    .select(CLOCK_REQUEST_COLUMNS)
-    .eq("id", requestId)
-    .eq("restaurant_id", session.restaurantId)
-    .maybeSingle();
-  const request = data as ClockRequest | null;
-  if (!request || request.status !== "pending") return { error: "This request was already handled." };
-  if (decision === "approve" && request.intent === "in") {
-    const nearby = await staffSessions(session.restaurantId, request.staff_id, request.requested_at);
-    if (nearby.some((other) => rangesOverlap({ start: request.requested_at, end: null }, { start: other.clock_in_at, end: other.clock_out_at }))) {
-      return { error: "This overlaps attendance already recorded for them. Reject it, or fix the day view." };
-    }
-  }
-
-  // Claim it first, so two managers can't both approve it.
-  const decidedAt = new Date().toISOString();
-  const { data: claimed, error: claimError } = await admin
-    .from("staff_clock_requests")
-    .update({
-      status: decision === "approve" ? "approved" : "rejected",
-      decided_by_user_id: session.userId,
-      decided_at: decidedAt
-    })
-    .eq("id", requestId)
-    .eq("restaurant_id", session.restaurantId)
-    .eq("status", "pending")
-    .select("id");
-  if (claimError) return { error: "Couldn't save. Please try again." };
-  if (!claimed || claimed.length === 0) return { error: "This request was already handled." };
-  if (decision === "reject") {
-    revalidateAttendance();
-    return { success: "Rejected." };
-  }
-
-  const reason = `Approved clock-${request.intent} request (${LOCATION_STATUS_LABELS[request.location_status].toLowerCase()}${
-    request.distance_m !== null ? `, ${Math.round(request.distance_m)} m away` : ""
-  })`;
-  const location = (prefix: "in" | "out") => ({
-    [`${prefix}_latitude`]: request.latitude,
-    [`${prefix}_longitude`]: request.longitude,
-    [`${prefix}_accuracy_m`]: request.accuracy_m,
-    [`${prefix}_distance_m`]: request.distance_m,
-    [`${prefix}_location_status`]: request.location_status
-  });
-  const undo = async () => {
-    await admin
-      .from("staff_clock_requests")
-      .update({ status: "pending", decided_by_user_id: null, decided_at: null })
-      .eq("id", requestId)
-      .eq("restaurant_id", session.restaurantId);
+  const decider: Decider = {
+    restaurantId: session.restaurantId,
+    userId: session.userId,
+    via: "dashboard",
+    restaurant: session.restaurant
   };
-
-  if (request.intent === "in") {
-    const { data: created, error } = await admin
-      .from("staff_attendance_sessions")
-      .insert({
-        restaurant_id: session.restaurantId,
-        staff_id: request.staff_id,
-        work_date: isoToLocal(request.requested_at, utcOffset).date,
-        clock_in_at: request.requested_at,
-        in_source: "manager",
-        ...location("in")
-      })
-      .select("id")
-      .single();
-    if (error || !created) {
-      await undo();
-      return {
-        error: error?.code === "23505" ? "They're already clocked in. Reject this request instead." : "Couldn't save. Please try again."
-      };
-    }
-    await admin.from("staff_clock_requests").update({ session_id: created.id }).eq("id", requestId).eq("restaurant_id", session.restaurantId);
-    await admin.from("staff_attendance_corrections").insert({
-      restaurant_id: session.restaurantId,
-      staff_id: request.staff_id,
-      session_id: created.id,
-      action: "added",
-      new_clock_in_at: request.requested_at,
-      reason,
-      corrected_by_user_id: session.userId
-    });
-  } else {
-    const { data: updated, error } = await admin
-      .from("staff_attendance_sessions")
-      .update({ clock_out_at: request.requested_at, out_source: "manager", ...location("out") })
-      .eq("id", request.session_id as string)
-      .eq("restaurant_id", session.restaurantId)
-      .eq("staff_id", request.staff_id)
-      .is("clock_out_at", null)
-      .lt("clock_in_at", request.requested_at)
-      .select("id,clock_in_at,work_date");
-    const closed = (updated ?? [])[0] as { id: string; clock_in_at: string; work_date: string } | undefined;
-    if (error || !closed) {
-      await undo();
-      return { error: "That shift is no longer open. Fix it in the day view and reject this request." };
-    }
-    await admin.from("staff_attendance_corrections").insert({
-      restaurant_id: session.restaurantId,
-      staff_id: request.staff_id,
-      session_id: closed.id,
-      action: "clocked_out",
-      old_clock_in_at: closed.clock_in_at,
-      new_clock_in_at: closed.clock_in_at,
-      new_clock_out_at: request.requested_at,
-      reason,
-      corrected_by_user_id: session.userId
-    });
-    await closeChecklistsForManagerClockOut({
-      restaurantId: session.restaurantId,
-      staffId: request.staff_id,
-      sessionId: closed.id,
-      workDate: closed.work_date,
-      clockInAt: closed.clock_in_at,
-      closedAt: request.requested_at
-    });
-  }
-
+  const result = await decideClockRequest(decider, { requestId, decision });
+  if ("error" in result) return { error: result.error };
   revalidateAttendance();
-  return { success: request.intent === "in" ? "Approved: clocked in." : "Approved: clocked out." };
+  const { request } = result;
+  after(async () => {
+    const member = await loadDecisionMember(session.restaurantId, request.staff_id).catch(() => null);
+    await announceStaffDecision({
+      decider,
+      deciderFallbackName: session.role === "manager" ? "a manager" : "an owner",
+      kind: "clock_request_decided",
+      approved: result.approved,
+      subjectStaffId: request.staff_id,
+      subjectName: member?.full_name ?? "A staff member",
+      what: `clock-${request.intent} request`
+    });
+  });
+  return { success: result.success };
 }

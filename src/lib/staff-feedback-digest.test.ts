@@ -8,7 +8,13 @@ import { DEFAULT_LATE_RULES } from "@/lib/staff-late";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/public-app-url", () => ({ publicAppUrl: () => "https://app.example" }));
 vi.mock("@/lib/supabase", () => ({ getSupabaseAdmin: vi.fn() }));
-vi.mock("@/lib/staff-alerts", () => ({ sendStaffAlert: vi.fn() }));
+vi.mock("@/lib/staff-alerts", () => ({
+  sendStaffAlert: vi.fn(),
+  staffAlertHasTargets: vi.fn(
+    async (_restaurantId: string, rules: { alertPhones: string[]; alertGroupJid: string | null }) =>
+      Boolean(rules.alertGroupJid) || rules.alertPhones.length > 0
+  )
+}));
 vi.mock("@/lib/staff-attendance-data", () => ({ getLateRules: vi.fn() }));
 
 import { processStaffFeedbackDigest } from "@/lib/staff-feedback-digest";
@@ -49,7 +55,7 @@ const updates = (calls: Call[]) => calls.filter((call) => call.op === "update");
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 1, failed: 0 });
+  vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 1, failed: 0, recorded: false });
 });
 
 describe("processStaffFeedbackDigest", () => {
@@ -89,7 +95,7 @@ describe("processStaffFeedbackDigest", () => {
     vi.mocked(getLateRules).mockImplementation(async (id) =>
       id === cafeA ? { ...DEFAULT_LATE_RULES } : { ...DEFAULT_LATE_RULES, alertPhones: ["971501234567"] }
     );
-    vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 0, failed: 1 });
+    vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 0, failed: 1, recorded: false });
 
     expect(await processStaffFeedbackDigest()).toEqual({ restaurants: 2, sent: 0, skipped: 1, failed: 1 });
     expect(updates(calls).map((call) => call.filters[0])).toEqual([["eq:restaurant_id", cafeA]]);

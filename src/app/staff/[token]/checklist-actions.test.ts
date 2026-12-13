@@ -20,7 +20,13 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/server", () => ({ after: (task: () => Promise<void>) => afterTasks.push(task) }));
 vi.mock("@/lib/staff-attendance-data", () => ({ getOpenSession: vi.fn(), getLateRules: vi.fn() }));
 vi.mock("@/lib/staff-checklist-data", () => ({ setChecklistTick: vi.fn(), takeChecklistCover: vi.fn() }));
-vi.mock("@/lib/staff-alerts", () => ({ sendStaffAlert: vi.fn() }));
+vi.mock("@/lib/staff-alerts", () => ({
+  sendStaffAlert: vi.fn(),
+  staffAlertHasTargets: vi.fn(
+    async (_restaurantId: string, rules: { alertPhones: string[]; alertGroupJid: string | null }) =>
+      Boolean(rules.alertGroupJid) || rules.alertPhones.length > 0
+  )
+}));
 vi.mock("@/lib/supabase", () => ({
   getSupabaseAdmin: () => ({
     from: () => {
@@ -112,7 +118,13 @@ describe("takeChecklistAction", () => {
     expect(sendStaffAlert).toHaveBeenCalledWith({
       restaurantId,
       rules: { alertPhones: [], alertGroupJid: "group@g.us" },
-      message: "✅ Chai Xpress: Ali Khan is doing Opening today (Sara: on leave)."
+      message: "✅ Chai Xpress: Ali Khan is doing Opening today (Sara: on leave).",
+      team: {
+        kind: "checklist_covered",
+        title: "✅ Ali Khan took over Opening",
+        subjectStaffId: expect.any(String),
+        restaurantName: "Chai Xpress"
+      }
     });
   });
 

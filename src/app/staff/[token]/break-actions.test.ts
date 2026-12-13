@@ -28,7 +28,13 @@ vi.mock("@/lib/staff-breaks-data", () => ({
   getStaffAtCafe: vi.fn()
 }));
 vi.mock("@/lib/staff-roster-data", () => ({ getRosterEntries: vi.fn() }));
-vi.mock("@/lib/staff-alerts", () => ({ sendStaffAlert: vi.fn() }));
+vi.mock("@/lib/staff-alerts", () => ({
+  sendStaffAlert: vi.fn(),
+  staffAlertHasTargets: vi.fn(
+    async (_restaurantId: string, rules: { alertPhones: string[]; alertGroupJid: string | null }) =>
+      Boolean(rules.alertGroupJid) || rules.alertPhones.length > 0
+  )
+}));
 const afterTasks: Array<() => Promise<void>> = [];
 vi.mock("next/server", () => ({ after: (task: () => Promise<void>) => afterTasks.push(task) }));
 
@@ -90,7 +96,7 @@ beforeEach(() => {
   vi.mocked(getBreakSettings).mockResolvedValue({ ...DEFAULT_BREAK_SETTINGS });
   vi.mocked(getLateRules).mockResolvedValue({ ...DEFAULT_LATE_RULES, alertGroupJid: groupJid, alertPhones: ["971500000001"] });
   vi.mocked(getRosterEntries).mockResolvedValue([]);
-  vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 1, failed: 0 });
+  vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 1, failed: 0, recorded: false });
 });
 afterEach(() => vi.useRealTimers());
 
@@ -145,7 +151,14 @@ describe("startBreakAction", () => {
       restaurantId,
       // Group only: the alert numbers aren't pinged for every break.
       rules: { alertPhones: [], alertGroupJid: groupJid },
-      message: expect.stringMatching(/^☕ Chai Xpress: Ali on break at 3:10 .*\(25 min\) · still on shift: Sara$/)
+      message: expect.stringMatching(/^☕ Chai Xpress: Ali on break at 3:10 .*\(25 min\) · still on shift: Sara$/),
+      // Also on the staff page of linked owners/managers, never about themselves.
+      team: {
+        kind: "break",
+        title: expect.stringMatching(/^☕ Ali went on a break at 3:10/),
+        subjectStaffId: expect.any(String),
+        restaurantName: "Chai Xpress"
+      }
     });
   });
 

@@ -27,11 +27,12 @@ import {
   type SessionChecklists,
   type OwnerDay
 } from "@/lib/staff-checklist";
-import { sendStaffAlert } from "@/lib/staff-alerts";
+import { sendStaffAlert, staffAlertHasTargets } from "@/lib/staff-alerts";
 import { formatRestaurantTime } from "@/lib/date-time";
 import { isoToLocal } from "@/lib/staff-attendance";
 import { getLateRules } from "@/lib/staff-attendance-data";
-import { firstShiftWindow, hasAlertTargets } from "@/lib/staff-late";
+import { firstShiftWindow } from "@/lib/staff-late";
+import { staffAlertNeedsRetry } from "@/lib/staff-team-alerts";
 import { getApprovedLeave } from "@/lib/staff-leave-data";
 import { isoWeekday, worksOn } from "@/lib/staff-roster";
 import { getRosterEntries } from "@/lib/staff-roster-data";
@@ -640,7 +641,8 @@ export async function runChecklistOwnerCheck(restaurantId: string, nowIso: strin
   if (settings.error) throw new Error("Checklist settings could not be loaded.");
   const enabled = (settings.data as { checklist_owner_alerts_enabled?: boolean } | null)?.checklist_owner_alerts_enabled;
   if (enabled === false) return { alerted: 0, reminded: 0, skipped: "disabled" };
-  if (!rules.alertGroupJid) return { alerted: 0, reminded: 0, skipped: "no_group" };
+  const groupOnly = { alertPhones: [] as string[], alertGroupJid: rules.alertGroupJid };
+  if (!(await staffAlertHasTargets(restaurantId, groupOnly))) return { alerted: 0, reminded: 0, skipped: "no_group" };
 
   const { localized, utcOffset } = await getRestaurantClock(restaurantId);
   const today = isoToLocal(nowIso, utcOffset).date;
@@ -683,7 +685,6 @@ export async function runChecklistOwnerCheck(restaurantId: string, nowIso: strin
   };
 
   const restaurantName = localized?.name ?? "Staff";
-  const groupOnly = { alertPhones: [] as string[], alertGroupJid: rules.alertGroupJid };
   let alerted = 0;
   let reminded = 0;
   for (const checklist of candidates) {
@@ -721,9 +722,15 @@ export async function runChecklistOwnerCheck(restaurantId: string, nowIso: strin
       restaurantId,
       rules: groupOnly,
       phoneCountryCode: localized?.phone_country_code,
-      message: ownerMissingAlertMessage({ restaurantName, checklistName: checklist.name, absentNote: note, reminder })
+      message: ownerMissingAlertMessage({ restaurantName, checklistName: checklist.name, absentNote: note, reminder }),
+      team: {
+        kind: "checklist_uncovered",
+        title: `📋 Nobody is doing ${checklist.name} today`,
+        restaurantName,
+        dedupeKey: `checklist_uncovered:${checklist.id}:${today}:${reminder ? "reminder" : "first"}`
+      }
     });
-    if (result.sent > 0) {
+    if (!staffAlertNeedsRetry(result)) {
       if (reminder) reminded += 1;
       else alerted += 1;
       continue;
@@ -843,7 +850,7 @@ export async function runChecklistDeadlineCheck(restaurantId: string, nowIso: st
     return { alerted: 0, skipped: "no_lists" };
   }
   const rules = await getLateRules(restaurantId);
-  if (!hasAlertTargets(rules)) return { alerted: 0, skipped: "no_targets" };
+  if (!(await staffAlertHasTargets(restaurantId, rules))) return { alerted: 0, skipped: "no_targets" };
 
   const now = Date.parse(nowIso);
   const { data: open, error: openError } = await admin
@@ -917,9 +924,19 @@ export async function runChecklistDeadlineCheck(restaurantId: string, nowIso: st
         clockInTime: formatRestaurantTime(session.clock_in_at, localized),
         minutes,
         outcomes: claimed.map((entry) => entry.outcome)
-      })
+      }),
+      team: {
+        kind: "checklist_overdue",
+        title: `📋 ${names.get(session.staff_id) ?? "Someone"}'s opening checklist is overdue`,
+        subjectStaffId: session.staff_id,
+        restaurantName,
+        dedupeKey: `checklist_overdue:${claimed
+          .map((entry) => entry.runId)
+          .sort()
+          .join(",")}`
+      }
     });
-    if (result.sent > 0) {
+    if (!staffAlertNeedsRetry(result)) {
       alerted += 1;
       continue;
     }

@@ -6,6 +6,7 @@ import { closeChecklistRuns } from "@/lib/staff-checklist-data";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/server", () => ({ after: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ getSupabaseAdmin: vi.fn() }));
 vi.mock("@/lib/super-admin-auth", () => ({ requireRestaurantRole: vi.fn() }));
 vi.mock("@/lib/staff-checklist-data", () => ({ closeChecklistRuns: vi.fn() }));

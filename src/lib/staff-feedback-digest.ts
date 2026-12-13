@@ -1,10 +1,10 @@
 import "server-only";
 
 import { publicAppUrl } from "@/lib/public-app-url";
-import { sendStaffAlert } from "@/lib/staff-alerts";
+import { sendStaffAlert, staffAlertHasTargets } from "@/lib/staff-alerts";
 import { getLateRules } from "@/lib/staff-attendance-data";
 import { feedbackDigestMessage } from "@/lib/staff-feedback";
-import { hasAlertTargets } from "@/lib/staff-late";
+import { staffAlertNeedsRetry } from "@/lib/staff-team-alerts";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 // Morning summary (run by the notifications cron) of staff messages that get
@@ -36,7 +36,8 @@ export async function processStaffFeedbackDigest(): Promise<FeedbackDigestResult
   for (const [restaurantId, rows] of byRestaurant) {
     try {
       const rules = await getLateRules(restaurantId);
-      if (hasAlertTargets(rules)) {
+      // Owner-only messages are counted, so the staff page copy is for owners only.
+      if (await staffAlertHasTargets(restaurantId, rules, "owners")) {
         const { data: restaurant } = await admin
           .from("restaurants")
           .select("name,phone_country_code")
@@ -53,10 +54,20 @@ export async function processStaffFeedbackDigest(): Promise<FeedbackDigestResult
             anonymous: rows.filter((row) => row.anonymous).length,
             ownerOnly: rows.filter((row) => row.owner_only).length,
             appUrl: publicAppUrl()
-          })
+          }),
+          team: {
+            kind: "feedback_digest",
+            title: `💬 ${rows.length} new staff message${rows.length === 1 ? "" : "s"} to read`,
+            audience: "owners",
+            restaurantName: loaded?.name,
+            dedupeKey: `feedback_digest:${rows
+              .map((row) => row.id)
+              .sort()
+              .join(",")}`
+          }
         });
         // Nothing delivered: keep them for tomorrow's summary.
-        if (outcome.sent === 0) {
+        if (staffAlertNeedsRetry(outcome)) {
           result.failed += 1;
           continue;
         }

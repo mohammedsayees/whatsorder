@@ -5,6 +5,8 @@ import { Check, Copy, Loader2, Send } from "lucide-react";
 import {
   addStaffDocumentAction,
   createStaffMemberAction,
+  linkStaffDashboardLoginAction,
+  saveStaffPagePinAction,
   saveStaffCompensationAction,
   sendStaffLinkAction,
   updateStaffMemberAction,
@@ -356,5 +358,97 @@ export function SendStaffLinkForm({ staffId, hasLink }: { staffId: string; hasLi
         </div>
       ) : null}
     </div>
+  );
+}
+
+const TEAM_ROLE_LABELS: Record<string, string> = {
+  restaurant_admin: "Owner",
+  owner: "Owner",
+  manager: "Manager"
+};
+
+/** Owners only: link this person's staff page to their dashboard login for team alerts. */
+export function StaffTeamLoginForm({
+  staffId,
+  currentUserId,
+  options
+}: {
+  staffId: string;
+  currentUserId: string | null;
+  options: ReadonlyArray<{ userId: string; label: string; role: string }>;
+}) {
+  const [state, formAction, pending] = useActionState(linkStaffDashboardLoginAction, initialState);
+  const currentMissing = Boolean(currentUserId && !options.some((option) => option.userId === currentUserId));
+  return (
+    <form action={formAction} className="grid gap-3">
+      <input name="staff_id" type="hidden" value={staffId} />
+      <Field
+        hint="Only owner and manager logins are listed. Managers don't see salary advance alerts."
+        label="Their dashboard login"
+      >
+        <select className={staffInputClass} defaultValue={currentUserId ?? ""} name="user_id">
+          <option value="">Not linked (no team alerts)</option>
+          {currentMissing ? (
+            <option value={currentUserId as string}>Linked login (no longer an owner or manager)</option>
+          ) : null}
+          {options.map((option) => (
+            <option key={option.userId} value={option.userId}>
+              {option.label} · {TEAM_ROLE_LABELS[option.role] ?? option.role}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <div>
+        <button className={`${buttonClass} bg-leaf text-white`} disabled={pending} type="submit">
+          {pending ? <Loader2 className="animate-spin" size={16} /> : <Check size={16} />}
+          Save
+        </button>
+      </div>
+      <Feedback state={state} />
+    </form>
+  );
+}
+
+/** The signed-in owner's own PIN for deciding salary advances on their staff page. */
+export function StaffPagePinForm({ hasPin }: { hasPin: boolean }) {
+  const [state, formAction, pending] = useActionState(saveStaffPagePinAction, initialState);
+  const pinInput = {
+    autoComplete: "new-password",
+    className: staffInputClass,
+    inputMode: "numeric" as const,
+    maxLength: 6,
+    pattern: "[0-9]{4,6}",
+    type: "password"
+  };
+  return (
+    <form action={formAction} className="grid gap-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field hint="4 to 6 digits. Not 1111 or 1234." label={hasPin ? "New PIN" : "PIN"}>
+          <input {...pinInput} name="pin" />
+        </Field>
+        <Field label="Type it again">
+          <input {...pinInput} name="pin_confirm" />
+        </Field>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button className={`${buttonClass} bg-leaf text-white`} disabled={pending} type="submit">
+          {pending ? <Loader2 className="animate-spin" size={16} /> : <Check size={16} />}
+          {hasPin ? "Change PIN" : "Set PIN"}
+        </button>
+        {hasPin ? (
+          <button
+            className={`${buttonClass} border border-stone-200 bg-white text-stone-700`}
+            disabled={pending}
+            formNoValidate
+            name="remove"
+            type="submit"
+            value="1"
+          >
+            Remove PIN
+          </button>
+        ) : null}
+      </div>
+      <Feedback state={state} />
+    </form>
   );
 }
