@@ -123,6 +123,24 @@ describe("sendStaffAlert", () => {
     });
   });
 
+  it("onlyOnce: sends nothing when the key was already used or the alert couldn't be saved", async () => {
+    const rules = { alertPhones: [], alertGroupJid: "123456@g.us" };
+    const onceTeam = { ...team, dedupeKey: "missed_clock_out:s1", onlyOnce: true };
+    vi.mocked(recordStaffAlert).mockResolvedValueOnce({ id: "alert-1", isNew: false });
+    expect(await sendStaffAlert({ restaurantId, rules, message: "m", team: onceTeam })).toEqual({
+      sent: 0,
+      failed: 0,
+      recorded: false
+    });
+    vi.mocked(recordStaffAlert).mockResolvedValueOnce(null);
+    await sendStaffAlert({ restaurantId, rules, message: "m", team: onceTeam });
+    expect(sendRestaurantWhatsAppText).not.toHaveBeenCalled();
+    expect(pushTeamAlert).not.toHaveBeenCalled();
+
+    const result = await sendStaffAlert({ restaurantId, rules, message: "m", team: onceTeam });
+    expect(result).toMatchObject({ sent: 1, recorded: true });
+  });
+
   it("never throws when saving fails, and still sends WhatsApp", async () => {
     vi.mocked(recordStaffAlert).mockRejectedValue(new Error("db down"));
     const result = await sendStaffAlert({

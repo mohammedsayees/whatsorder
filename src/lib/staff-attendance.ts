@@ -218,6 +218,80 @@ export function missedClockOutMessage(input: {
   ].join("\n");
 }
 
+/** Automatic reminder: this long after the rostered shift ends with no clock-out. */
+export const MISSED_CLOCK_OUT_GRACE_MINUTES = 60;
+/** With no shift rostered that day: this long after clocking in. */
+export const MISSED_CLOCK_OUT_UNROSTERED_HOURS = 14;
+/** Older open sessions are left to managers (no reminder about last week). */
+export const MISSED_CLOCK_OUT_MAX_AGE_HOURS = 36;
+
+export type MissedClockOut = {
+  session: Pick<AttendanceSession, "id" | "staff_id" | "work_date" | "clock_in_at">;
+  /** End of their last rostered shift that day, or null when not rostered. */
+  shiftEndIso: string | null;
+};
+
+/**
+ * Open sessions that should have been clocked out by now: an hour past the
+ * end of the person's last rostered shift that work day (overnight shifts end
+ * the next morning), or 14 hours after clocking in when not rostered.
+ */
+export function findMissedClockOuts(input: {
+  sessions: ReadonlyArray<Pick<AttendanceSession, "id" | "staff_id" | "work_date" | "clock_in_at" | "clock_out_at">>;
+  entries: ReadonlyArray<Pick<RosterEntry, "staff_id" | "work_date" | "entry_kind" | "start_time" | "end_time">>;
+  nowIso: string;
+  utcOffset: string;
+}): MissedClockOut[] {
+  const now = Date.parse(input.nowIso);
+  const missed: MissedClockOut[] = [];
+  for (const session of input.sessions) {
+    if (session.clock_out_at) continue;
+    const clockIn = Date.parse(session.clock_in_at);
+    if (!Number.isFinite(clockIn) || now - clockIn > MISSED_CLOCK_OUT_MAX_AGE_HOURS * 3_600_000) continue;
+    const midnight = localToIso(session.work_date, "00:00", input.utcOffset);
+    const ends = input.entries
+      .filter(
+        (entry) =>
+          entry.staff_id === session.staff_id &&
+          entry.work_date === session.work_date &&
+          entry.entry_kind === "shift" &&
+          entry.start_time &&
+          entry.end_time
+      )
+      .map((entry) => shiftSpan(entry.start_time as string, entry.end_time as string))
+      .filter((span): span is { start: number; end: number } => Boolean(span))
+      .map((span) => Date.parse(midnight ?? "") + span.end * 60_000)
+      .filter((end) => Number.isFinite(end) && end > clockIn);
+    const shiftEnd = ends.length ? Math.max(...ends) : null;
+    const due =
+      shiftEnd !== null
+        ? shiftEnd + MISSED_CLOCK_OUT_GRACE_MINUTES * 60_000
+        : clockIn + MISSED_CLOCK_OUT_UNROSTERED_HOURS * 3_600_000;
+    if (now < due) continue;
+    missed.push({
+      session: { id: session.id, staff_id: session.staff_id, work_date: session.work_date, clock_in_at: session.clock_in_at },
+      shiftEndIso: shiftEnd !== null ? new Date(shiftEnd).toISOString() : null
+    });
+  }
+  return missed;
+}
+
+/** Automatic group reminder for a missed clock-out. Names and times only. */
+export function autoMissedClockOutMessage(input: {
+  restaurantName: string;
+  staffName: string;
+  clockIn: string;
+  /** Formatted end of the rostered shift, or null when not rostered. */
+  shiftEnd: string | null;
+}): string {
+  return [
+    `⏰ ${input.restaurantName}: ${input.staffName} hasn't clocked out (in at ${input.clockIn}${
+      input.shiftEnd ? `, shift ended ${input.shiftEnd}` : ""
+    }).`,
+    `${input.staffName}, if you've left, clock out on your staff page now. Managers can fix the time on the Attendance page.`
+  ].join("\n");
+}
+
 // ---------------------------------------------------------------------------
 // Local time conversion (fixed-offset zones)
 // ---------------------------------------------------------------------------

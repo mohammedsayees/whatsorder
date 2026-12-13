@@ -400,7 +400,7 @@ export function LateRulesForm({ rules }: { rules: LateRules }) {
         </label>
         <label className="flex items-center gap-2 text-sm font-semibold">
           <input checked={noShow} name="no_show_enabled" onChange={(event) => setNoShow(event.target.checked)} type="checkbox" />
-          Alert when someone hasn&apos;t clocked in for their shift
+          Alert when someone hasn&apos;t clocked in for their shift, or hasn&apos;t clocked out an hour after it ends
         </label>
         <label className={`text-xs font-bold text-stone-600 sm:w-64 ${noShow ? "" : "opacity-50"}`}>
           Not clocked in after shift start (minutes)

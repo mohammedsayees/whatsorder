@@ -8,6 +8,8 @@ import {
   fromLocalInputValue,
   isoToLocal,
   localToIso,
+  autoMissedClockOutMessage,
+  findMissedClockOuts,
   missedClockOutMessage,
   parseReportedPosition,
   sessionMinutes,
@@ -276,5 +278,68 @@ describe("missedClockOutMessage", () => {
     ).toBe(
       "⏰ Chai Xpress: Shahul forgot to clock out (7 Dec, in at 4:02 PM).\nA manager clocked them out at 4:00 AM.\nShahul, please clock out on your staff page before you leave."
     );
+  });
+});
+
+describe("findMissedClockOuts", () => {
+  const dubai = "+04:00";
+  // Firoz, 4pm–4am shift on 13 Dec; clocked in 4:05 pm Dubai.
+  const session = {
+    id: "s1",
+    staff_id: "firoz",
+    work_date: "2026-12-13",
+    clock_in_at: "2026-12-13T12:05:00.000Z",
+    clock_out_at: null
+  };
+  const shift = { staff_id: "firoz", work_date: "2026-12-13", entry_kind: "shift" as const, start_time: "16:00:00", end_time: "04:00:00" };
+
+  it("waits until an hour after an overnight shift ends", () => {
+    const at = (nowIso: string) => findMissedClockOuts({ sessions: [session], entries: [shift], nowIso, utcOffset: dubai });
+    // 4:59 am Dubai: not yet.
+    expect(at("2026-12-14T00:59:00.000Z")).toEqual([]);
+    // 5:00 am Dubai: due, with the shift end.
+    expect(at("2026-12-14T01:00:00.000Z")).toEqual([
+      {
+        session: { id: "s1", staff_id: "firoz", work_date: "2026-12-13", clock_in_at: session.clock_in_at },
+        shiftEndIso: "2026-12-14T00:00:00.000Z"
+      }
+    ]);
+  });
+
+  it("uses 14 hours after clock-in when not rostered, and skips closed or old sessions", () => {
+    const find = (nowIso: string, sessions = [session]) =>
+      findMissedClockOuts({ sessions, entries: [], nowIso, utcOffset: dubai });
+    expect(find("2026-12-14T02:04:00.000Z")).toEqual([]);
+    expect(find("2026-12-14T02:05:00.000Z")[0]?.shiftEndIso).toBeNull();
+    expect(find("2026-12-14T02:05:00.000Z", [{ ...session, clock_out_at: "2026-12-14T00:00:00.000Z" } as never])).toEqual([]);
+    // More than 36 hours since clock-in: left to managers.
+    expect(find("2026-12-15T01:00:00.000Z")).toEqual([]);
+  });
+
+  it("ignores other people's shifts and a later shift of their own", () => {
+    const missed = findMissedClockOuts({
+      sessions: [session],
+      entries: [
+        { ...shift, staff_id: "other", end_time: "18:00:00" },
+        { ...shift, start_time: "11:00:00", end_time: "15:00:00" }
+      ],
+      nowIso: "2026-12-14T01:00:00.000Z",
+      utcOffset: dubai
+    });
+    // The 11–3 shift ended before they clocked in, so it falls back to 14 hours: not due yet.
+    expect(missed).toEqual([]);
+  });
+});
+
+describe("autoMissedClockOutMessage", () => {
+  it("mentions the shift end when rostered", () => {
+    expect(
+      autoMissedClockOutMessage({ restaurantName: "Chai Xpress", staffName: "Firoz", clockIn: "4:05 PM", shiftEnd: "4:00 AM" })
+    ).toBe(
+      "⏰ Chai Xpress: Firoz hasn't clocked out (in at 4:05 PM, shift ended 4:00 AM).\nFiroz, if you've left, clock out on your staff page now. Managers can fix the time on the Attendance page."
+    );
+    expect(
+      autoMissedClockOutMessage({ restaurantName: "Chai Xpress", staffName: "Firoz", clockIn: "4:05 PM", shiftEnd: null })
+    ).toContain("(in at 4:05 PM).");
   });
 });

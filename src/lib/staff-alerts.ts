@@ -26,6 +26,12 @@ export type TeamAlertInput = {
   restaurantName?: string | null;
   /** For checks that retry WhatsApp: the same key never saves the alert twice. */
   dedupeKey?: string | null;
+  /**
+   * With a dedupe key: the saved alert is the claim. Send nothing when this
+   * key was already used (or the alert couldn't be saved), so overlapping
+   * checks never post the same reminder twice. Not retried on failure.
+   */
+  onlyOnce?: boolean;
 };
 
 export type StaffAlertResult = {
@@ -117,6 +123,9 @@ export async function sendStaffAlert(input: {
     });
   } catch {
     saved = null;
+  }
+  if (team.onlyOnce && team.dedupeKey && !saved?.isNew) {
+    return { sent: 0, failed: 0, recorded: false };
   }
 
   const pushing = (async (): Promise<number | undefined> => {
