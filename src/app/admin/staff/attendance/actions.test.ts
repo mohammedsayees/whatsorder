@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { closeChecklistRuns } from "@/lib/staff-checklist-data";
+import { sendStaffAlert } from "@/lib/staff-alerts";
+import { getLateRules } from "@/lib/staff-attendance-data";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -10,6 +12,11 @@ vi.mock("next/server", () => ({ after: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ getSupabaseAdmin: vi.fn() }));
 vi.mock("@/lib/super-admin-auth", () => ({ requireRestaurantRole: vi.fn() }));
 vi.mock("@/lib/staff-checklist-data", () => ({ closeChecklistRuns: vi.fn() }));
+vi.mock("@/lib/staff-alerts", () => ({ sendStaffAlert: vi.fn() }));
+vi.mock("@/lib/staff-attendance-data", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/staff-attendance-data")>()),
+  getLateRules: vi.fn()
+}));
 
 import {
   addAttendanceSessionAction,
@@ -154,7 +161,8 @@ describe("editAttendanceSessionAction", () => {
       form({ session_id: sessionId, clock_in: "2026-12-01T07:00", clock_out: "2026-12-01T15:00", reason: "Forgot" })
     );
 
-    expect(result.success).toBe("Saved.");
+    expect(result.success).toBe("Clocked out.");
+    expect(sendStaffAlert).not.toHaveBeenCalled();
     const update = calls.find((c) => c.table === "staff_attendance_sessions" && c.op === "update");
     expect(update?.args[0]).toMatchObject({ clock_out_at: "2026-12-01T11:00:00.000Z", out_source: "manager" });
     expect(update?.filters).toEqual(expect.arrayContaining([["restaurant_id", restaurantId]]));
@@ -174,6 +182,53 @@ describe("editAttendanceSessionAction", () => {
       skipReason: null,
       closedBy: "manager"
     });
+  });
+
+  it("can remind the alert group after clocking someone out", async () => {
+    const { admin } = fakeAdmin({
+      "staff_attendance_sessions.select": { data: existing },
+      "staff_attendance_sessions.list": { data: [existing] },
+      "staff_members.select": {
+        data: { id: staffId, full_name: "Shahul", phone: "", status: "active", joining_date: "2025-01-01", leaving_date: null }
+      }
+    });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(getLateRules).mockResolvedValue({ alertPhones: [], alertGroupJid: "120363000000000000@g.us" } as never);
+    vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 1, failed: 0, recorded: true });
+
+    const result = await editAttendanceSessionAction(
+      {},
+      form({
+        session_id: sessionId,
+        clock_in: "2026-12-01T07:00",
+        clock_out: "2026-12-01T15:00",
+        reason: "Forgot to clock out",
+        notify_group: "on"
+      })
+    );
+
+    expect(result.success).toBe("Clocked out. Reminder sent to the staff group.");
+    const sent = vi.mocked(sendStaffAlert).mock.calls[0][0];
+    expect(sent.restaurantId).toBe(restaurantId);
+    expect(sent.message).toContain("Shahul forgot to clock out (1 Dec");
+    expect(sent.message).toContain("A manager clocked them out");
+    expect(sent.team).toMatchObject({ kind: "punch", subjectStaffId: staffId, title: "⏰ Shahul forgot to clock out" });
+  });
+
+  it("says so when no alert group is set up", async () => {
+    const { admin } = fakeAdmin({
+      "staff_attendance_sessions.select": { data: existing },
+      "staff_attendance_sessions.list": { data: [existing] }
+    });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(getLateRules).mockResolvedValue({ alertPhones: [], alertGroupJid: null } as never);
+    vi.mocked(sendStaffAlert).mockResolvedValue({ sent: 0, failed: 0, recorded: true });
+
+    const result = await editAttendanceSessionAction(
+      {},
+      form({ session_id: sessionId, clock_in: "2026-12-01T07:00", clock_out: "2026-12-01T15:00", reason: "x", notify_group: "on" })
+    );
+    expect(result.success).toContain("No WhatsApp alert group is set up");
   });
 
   it("won't reopen a finished session", async () => {

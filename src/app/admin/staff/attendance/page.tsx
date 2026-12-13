@@ -7,7 +7,9 @@ import {
   BreakSettingsForm,
   CafeLocationForm,
   ClockRequestDecisionForm,
-  LateRulesForm
+  LateRulesForm,
+  ManagerClockOutForm,
+  type OpenSessionOption
 } from "@/components/admin/AttendanceForms";
 import { formatRestaurantShortDateTime, formatRestaurantTime } from "@/lib/date-time";
 import { getRestaurantLocalization } from "@/lib/localization";
@@ -49,7 +51,7 @@ import {
 import { getRosterEntries, getRosterStaff } from "@/lib/staff-roster-data";
 import { approvedLeaveByDate } from "@/lib/staff-leave";
 import { getApprovedLeave } from "@/lib/staff-leave-data";
-import { describeDeductionRule } from "@/lib/staff-late";
+import { describeDeductionRule, firstShiftWindow } from "@/lib/staff-late";
 import { BREAK_ALERT_MODE_LABELS, breakMinutesBySession, overrunMinutes, type StaffBreak } from "@/lib/staff-breaks";
 import { getBreakSettings, getBreaksForSessions } from "@/lib/staff-breaks-data";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
@@ -60,6 +62,11 @@ export const metadata: Metadata = { title: "Attendance" };
 
 const navButton =
   "focus-ring inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm font-bold";
+// Day/Week toggle: the selected one must not also carry bg-white, or the CSS order hides its label.
+const toggleButton = (selected: boolean) =>
+  `focus-ring inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm font-bold ${
+    selected ? "border-stone-900 bg-stone-900 text-white" : "border-stone-200 bg-white"
+  }`;
 const cardClass = "mt-6 rounded-lg border border-stone-200 bg-white p-5 shadow-sm";
 
 const STATUS_BADGE: Record<DayAttendance["status"], { label: string; tone: string } | null> = {
@@ -172,6 +179,29 @@ export default async function StaffAttendancePage({
     `/admin/staff/attendance?date=${target}${view ? "&view=week" : ""}`;
   const workingNow = openSessions.filter((s) => !isStaleOpenSession(s, nowIso));
   const forgotten = openSessions.filter((s) => isStaleOpenSession(s, nowIso));
+  // Roster for the days people forgot to clock out, to suggest their shift end as the clock-out time.
+  const forgottenDates = forgotten.map((s) => s.work_date).sort();
+  const forgottenEntries = forgottenDates.length
+    ? await getRosterEntries(session.restaurantId, forgottenDates[0], forgottenDates[forgottenDates.length - 1]).catch(() => [])
+    : [];
+  const suggestedClockOutFor = (s: AttendanceSession) => {
+    const window = firstShiftWindow(
+      s.work_date,
+      forgottenEntries.filter((entry) => entry.staff_id === s.staff_id && entry.work_date === s.work_date),
+      utcOffset
+    );
+    const shiftEnd = window ? Date.parse(window.endIso) : NaN;
+    const now = Date.parse(nowIso);
+    // Shift end when it is after the clock-in; otherwise 8 hours after clock-in (never in the future).
+    const guess = shiftEnd > Date.parse(s.clock_in_at) ? shiftEnd : Date.parse(s.clock_in_at) + 8 * 3_600_000;
+    return toLocalInputValue(new Date(Math.min(guess, now)).toISOString(), utcOffset);
+  };
+  const clockOutOption = (s: AttendanceSession, stale: boolean): OpenSessionOption => ({
+    sessionId: s.id,
+    label: `${names.get(s.staff_id) ?? "Staff"} (${shortDate(s.work_date)}, in ${time(s.clock_in_at)})`,
+    clockIn: toLocalInputValue(s.clock_in_at, utcOffset),
+    suggestedClockOut: stale ? suggestedClockOutFor(s) : toLocalInputValue(nowIso, utcOffset)
+  });
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 pb-28 sm:px-6 lg:px-8">
@@ -263,6 +293,25 @@ export default async function StaffAttendancePage({
             ))}
           </p>
         ) : null}
+        {forgotten.length > 0 ? (
+          <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-4">
+            <h3 className="text-sm font-black text-rose-800">Clock them out</h3>
+            <p className="mb-3 mt-1 text-xs font-semibold text-stone-700">
+              Set when they actually left. The suggested time is their rostered shift end.
+            </p>
+            <ManagerClockOutForm sessions={forgotten.map((s) => clockOutOption(s, true))} />
+          </div>
+        ) : null}
+        {workingNow.length > 0 ? (
+          <details className="mt-3">
+            <summary className="focus-ring cursor-pointer rounded text-sm font-bold text-leaf underline">
+              Someone left without clocking out?
+            </summary>
+            <div className="mt-3 rounded-lg border border-stone-200 bg-stone-50 p-4">
+              <ManagerClockOutForm sessions={workingNow.map((s) => clockOutOption(s, false))} />
+            </div>
+          </details>
+        ) : null}
       </section>
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
@@ -277,10 +326,10 @@ export default async function StaffAttendancePage({
           Next <ChevronRight size={16} />
         </Link>
         <span className="mx-2 h-6 w-px bg-stone-200" />
-        <Link className={`${navButton} ${!weekView ? "bg-stone-900 text-white" : ""}`} href={link(date, false)}>
+        <Link className={toggleButton(!weekView)} href={link(date, false)}>
           Day
         </Link>
-        <Link className={`${navButton} ${weekView ? "bg-stone-900 text-white" : ""}`} href={link(date, true)}>
+        <Link className={toggleButton(weekView)} href={link(date, true)}>
           Week
         </Link>
         {date !== today ? (

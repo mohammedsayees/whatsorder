@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
+import { formatRestaurantTime } from "@/lib/date-time";
 import { getRestaurantLocalization } from "@/lib/localization";
 import { STAFF_MANAGEMENT_ROLES, STAFF_SALARY_ROLES } from "@/lib/staff";
 import { parseLateRules } from "@/lib/staff-late";
@@ -12,11 +13,14 @@ import {
   LOCATION_STATUS_LABELS,
   fromLocalInputValue,
   isoToLocal,
+  missedClockOutMessage,
   parseReportedPosition,
   rangesOverlap,
   type AttendanceSession
 } from "@/lib/staff-attendance";
-import { CLOCK_REQUEST_COLUMNS, SESSION_COLUMNS, type ClockRequest } from "@/lib/staff-attendance-data";
+import { CLOCK_REQUEST_COLUMNS, SESSION_COLUMNS, getLateRules, type ClockRequest } from "@/lib/staff-attendance-data";
+import { sendStaffAlert } from "@/lib/staff-alerts";
+import { whatsappStatusFor } from "@/lib/staff-team-alerts";
 import {
   announceStaffDecision,
   closeChecklistsForManagerClockOut,
@@ -25,7 +29,7 @@ import {
   staffSessionsAround,
   type Decider
 } from "@/lib/staff-decisions";
-import { worksOn } from "@/lib/staff-roster";
+import { shortDate, worksOn } from "@/lib/staff-roster";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
@@ -374,7 +378,68 @@ export async function editAttendanceSessionAction(
   }
 
   revalidateAttendance();
-  return { success: "Saved." };
+  if (clockingOut && times.clockOut && formData.get("notify_group") === "on") {
+    const note = await remindMissedClockOut({
+      session,
+      staffId: before.staff_id,
+      workDate: isoToLocal(times.clockIn, utcOffset).date,
+      clockIn: times.clockIn,
+      clockOut: times.clockOut
+    });
+    return { success: `Clocked out. ${note}` };
+  }
+  return { success: clockingOut ? "Clocked out." : "Saved." };
+}
+
+/**
+ * After a manager clocks out someone who forgot: tell the alert group (and
+ * the owners' and managers' staff pages) so the person remembers next time.
+ * Returns a short note on what happened; never throws.
+ */
+async function remindMissedClockOut(input: {
+  session: Awaited<ReturnType<typeof managers>>;
+  staffId: string;
+  workDate: string;
+  clockIn: string;
+  clockOut: string;
+}): Promise<string> {
+  const { session } = input;
+  const restaurant = session.restaurant;
+  try {
+    const [rules, member] = await Promise.all([
+      getLateRules(session.restaurantId),
+      loadDecisionMember(session.restaurantId, input.staffId)
+    ]);
+    const staffName = member?.full_name ?? "A staff member";
+    const message = missedClockOutMessage({
+      staffName,
+      restaurantName: restaurant.name,
+      day: shortDate(input.workDate),
+      clockIn: formatRestaurantTime(input.clockIn, restaurant),
+      clockOut: formatRestaurantTime(input.clockOut, restaurant),
+      by: session.role === "manager" ? "A manager" : "The owner"
+    });
+    const result = await sendStaffAlert({
+      restaurantId: session.restaurantId,
+      rules,
+      phoneCountryCode: restaurant.phone_country_code,
+      message,
+      team: {
+        kind: "punch",
+        title: `⏰ ${staffName} forgot to clock out`,
+        subjectStaffId: input.staffId,
+        restaurantName: restaurant.name,
+        dedupeKey: `missed_clock_out:${input.staffId}:${input.clockIn}`
+      }
+    });
+    const status = whatsappStatusFor(result);
+    if (status === "sent") return rules.alertGroupJid ? "Reminder sent to the staff group." : "Reminder sent on WhatsApp.";
+    if (status === "partial") return "The WhatsApp reminder reached only some numbers.";
+    if (status === "failed") return "The WhatsApp reminder didn't send. Check WhatsApp is connected.";
+    return "No WhatsApp alert group is set up, so no reminder went out. The owner can choose one under Late & no-show rules.";
+  } catch {
+    return "The reminder couldn't be sent.";
+  }
 }
 
 export async function removeAttendanceSessionAction(
