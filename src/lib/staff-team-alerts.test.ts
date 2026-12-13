@@ -89,14 +89,14 @@ describe("staff team alerts migration", () => {
       const list = sql.slice(start, sql.indexOf("))", start));
       return [...list.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);
     };
-    const phase2 = readFileSync(
-      join(process.cwd(), "supabase/migrations/20270115090000_staff_decisions_from_staff_page.sql"),
-      "utf8"
-    ).toLowerCase();
-    expect(phase2).toContain("drop constraint if exists staff_alerts_kind_check");
-    const latest = kindsIn(phase2, "add constraint staff_alerts_kind_check check (kind in (");
+    const read = (file: string) => readFileSync(join(process.cwd(), "supabase/migrations", file), "utf8").toLowerCase();
+    const marker = "add constraint staff_alerts_kind_check check (kind in (";
+    const phase2 = kindsIn(read("20270115090000_staff_decisions_from_staff_page.sql"), marker);
+    const phase3Sql = read("20270116090000_staff_page_pin_and_advances.sql");
+    expect(phase3Sql).toContain("drop constraint if exists staff_alerts_kind_check");
+    const latest = kindsIn(phase3Sql, marker);
     expect([...latest].sort()).toEqual([...STAFF_ALERT_KINDS].sort());
-    for (const kind of kindsIn(migration, "kind text not null check (kind in (")) expect(latest).toContain(kind);
+    for (const kind of [...kindsIn(migration, "kind text not null check (kind in ("), ...phase2]) expect(latest).toContain(kind);
   });
 
   it("keeps both tables tenant-scoped and service-role only", () => {
@@ -120,5 +120,31 @@ describe("staff team alerts migration", () => {
 
   it("dedupes retried alerts per restaurant", () => {
     expect(migration).toContain("on public.staff_alerts (restaurant_id, dedupe_key)");
+  });
+});
+
+describe("staff page PIN migration", () => {
+  const sql = readFileSync(
+    join(process.cwd(), "supabase/migrations/20270116090000_staff_page_pin_and_advances.sql"),
+    "utf8"
+  ).toLowerCase();
+
+  it("keeps PIN hashes tenant-scoped and service-role only", () => {
+    const start = sql.indexOf("create table if not exists public.staff_page_pins");
+    const body = sql.slice(start, sql.indexOf(");\n", start));
+    expect(body).toContain("restaurant_id uuid not null references public.restaurants(id)");
+    expect(body).toContain("references public.staff_members(id, restaurant_id)");
+    expect(body).toContain("pin_hash text not null");
+    expect(sql).toContain("alter table public.staff_page_pins enable row level security;");
+    expect(sql).toContain("revoke all on table public.staff_page_pins from public, anon, authenticated;");
+    expect(sql).not.toMatch(/create policy/);
+    expect(sql).not.toMatch(/grant [^;]* to (anon|authenticated)/);
+  });
+
+  it("records where advances were decided and feedback was replied to", () => {
+    expect(sql).toContain("alter table public.staff_salary_advances");
+    expect(sql).toContain("decided_via");
+    expect(sql).toContain("alter table public.staff_feedback");
+    expect(sql).toContain("replied_via");
   });
 });

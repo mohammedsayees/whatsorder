@@ -24,7 +24,8 @@ export const STAFF_ALERT_KINDS = [
   "checklist_uncovered",
   "checklist_covered",
   "leave_decided",
-  "clock_request_decided"
+  "clock_request_decided",
+  "advance_decided"
 ] as const;
 export type StaffAlertKind = (typeof STAFF_ALERT_KINDS)[number];
 
@@ -75,7 +76,8 @@ export const STAFF_ALERT_KIND_LABELS: Record<StaffAlertKind, string> = {
   checklist_uncovered: "Checklist",
   checklist_covered: "Checklist",
   leave_decided: "Leave decided",
-  clock_request_decided: "Clock request decided"
+  clock_request_decided: "Clock request decided",
+  advance_decided: "Advance decided"
 };
 
 /** Dashboard page where the alert can be acted on. */
@@ -96,11 +98,16 @@ export const STAFF_ALERT_ADMIN_PATHS: Record<StaffAlertKind, string> = {
   checklist_uncovered: "/admin/staff/checklists",
   checklist_covered: "/admin/staff/checklists",
   leave_decided: "/admin/staff/leave",
-  clock_request_decided: "/admin/staff/attendance"
+  clock_request_decided: "/admin/staff/attendance",
+  advance_decided: "/admin/staff/advances"
 };
 
 /** Kinds that record a decision made in the app: no WhatsApp went out for them. */
-const DECISION_KINDS: ReadonlySet<StaffAlertKind> = new Set<StaffAlertKind>(["leave_decided", "clock_request_decided"]);
+const DECISION_KINDS: ReadonlySet<StaffAlertKind> = new Set<StaffAlertKind>([
+  "leave_decided",
+  "clock_request_decided",
+  "advance_decided"
+]);
 
 export function isDecisionAlert(kind: StaffAlertKind): boolean {
   return DECISION_KINDS.has(kind);

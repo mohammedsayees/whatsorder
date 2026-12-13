@@ -3,22 +3,27 @@
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { canManageStaff } from "@/lib/staff";
+import { canManageStaff, canViewStaffSalaries } from "@/lib/staff";
 import {
   announceStaffDecision,
+  decideAdvanceRequest,
   decideClockRequest,
   decideLeaveRequest,
   loadDecisionMember,
   notifyStaffMember,
   type Decider
 } from "@/lib/staff-decisions";
+import { FEEDBACK_REPLY_MAX, isFeedbackStatus } from "@/lib/staff-feedback";
+import { saveFeedbackUpdate } from "@/lib/staff-feedback-reply";
 import { formatDays } from "@/lib/staff-leave";
+import { checkStaffPagePin } from "@/lib/staff-page-pin";
 import { STAFF_DEVICE_COOKIE, STAFF_TOKEN_PATTERN, resolveStaffForDevice } from "@/lib/staff-portal-data";
 import { getTeamIdentityForStaff } from "@/lib/staff-team-alerts-data";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import type { RestaurantLocalization } from "@/lib/types";
 
-// Leave and clock requests decided from the staff page of a linked owner or
+// Leave, clock and (owners only, with a PIN) advance requests, plus staff
+// feedback replies, decided from the staff page of a linked owner or
 // manager. Each call re-checks the link, the phone it is locked to and the
 // linked login's live dashboard role, then runs the same decision code as the
 // dashboard. Nobody decides their own request.
@@ -82,6 +87,8 @@ function revalidate(token: string) {
   revalidatePath("/admin/staff/leave");
   revalidatePath("/admin/staff/roster");
   revalidatePath("/admin/staff/attendance");
+  revalidatePath("/admin/staff/advances");
+  revalidatePath("/admin/staff/feedback");
 }
 
 /** Approve or reject a leave request, then tell the person on WhatsApp and on their staff page. */
@@ -165,4 +172,99 @@ export async function decideClockRequestFromStaffPageAction(
     });
   });
   return { success: result.success };
+}
+
+/**
+ * Owners only, with their PIN: approve (optionally a different amount) or
+ * reject a salary advance request. Paying it out stays in the dashboard.
+ */
+export async function decideAdvanceFromStaffPageAction(
+  _previous: TeamDecisionState,
+  formData: FormData
+): Promise<TeamDecisionState> {
+  const advanceId = field(formData, "advance_id", 80);
+  const choice = decision(formData);
+  if (!UUID_PATTERN.test(advanceId) || !choice) return { error: "Refresh the page and try again." };
+  const pin = field(formData, "pin", 6);
+  if (!/^\d{4,6}$/.test(pin)) return { error: "Enter your PIN." };
+  const resolved = await resolveDecider(formData);
+  if ("error" in resolved) return { error: resolved.error };
+  const { decider, role, token } = resolved;
+  if (!canViewStaffSalaries(role)) return { error: "Only owners can decide salary advances." };
+
+  let result: Awaited<ReturnType<typeof decideAdvanceRequest>>;
+  try {
+    const pinCheck = await checkStaffPagePin(decider.restaurantId, decider.staffId as string, pin);
+    if (!pinCheck.ok) return { error: pinCheck.error };
+    result = await decideAdvanceRequest(decider, {
+      advanceId,
+      decision: choice,
+      note: field(formData, "note", 300) || null,
+      amountRaw: field(formData, "amount", 14),
+      overLimit: formData.get("over_limit") === "on"
+    });
+  } catch {
+    return { error: "The decision could not be saved. Please try again." };
+  }
+  if ("error" in result) return { error: result.error };
+  revalidate(token);
+  revalidatePath("/admin/staff/payroll", "layout");
+  after(() =>
+    announceStaffDecision({
+      decider,
+      deciderFallbackName: fallbackName(role),
+      kind: "advance_decided",
+      audience: "owners",
+      approved: result.approved,
+      subjectStaffId: result.member.id,
+      subjectName: result.member.full_name,
+      what: "salary advance request"
+    })
+  );
+  return {
+    success: result.success,
+    ...(await notifyStaffMember({
+      restaurantId: decider.restaurantId,
+      phoneCountryCode: decider.restaurant.phone_country_code,
+      phone: result.member.phone,
+      message: result.message
+    }))
+  };
+}
+
+/** Reply to a staff message and/or change its status, like the dashboard's Feedback page. */
+export async function replyFeedbackFromStaffPageAction(
+  _previous: TeamDecisionState,
+  formData: FormData
+): Promise<TeamDecisionState> {
+  const feedbackId = field(formData, "feedback_id", 80);
+  if (!UUID_PATTERN.test(feedbackId)) return { error: "Message not found." };
+  const chosenStatus = field(formData, "status", 20);
+  if (!isFeedbackStatus(chosenStatus)) return { error: "Choose a status." };
+  const reply = String(formData.get("reply") ?? "").replace(/\r\n/g, "\n").trim();
+  if (reply.length > FEEDBACK_REPLY_MAX) return { error: `Keep the reply under ${FEEDBACK_REPLY_MAX} characters.` };
+  const resolved = await resolveDecider(formData);
+  if ("error" in resolved) return { error: resolved.error };
+  const { decider, role, token } = resolved;
+
+  let result: TeamDecisionState;
+  try {
+    result = await saveFeedbackUpdate(
+      {
+        restaurantId: decider.restaurantId,
+        userId: decider.userId,
+        via: "staff_page",
+        restaurant: decider.restaurant,
+        includeOwnerOnly: canViewStaffSalaries(role)
+      },
+      { feedbackId, chosenStatus, reply }
+    );
+  } catch {
+    return { error: "Could not save. Please try again." };
+  }
+  if (!result.error) {
+    revalidate(token);
+    revalidatePath("/admin");
+  }
+  return result;
 }

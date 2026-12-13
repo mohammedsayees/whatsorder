@@ -1,6 +1,10 @@
 import "server-only";
 
+import { formatCurrency } from "@/lib/currency";
 import { sendRiderWhatsApp } from "@/lib/rider-whatsapp";
+import { advanceDecisionMessage, parseAdvanceAmount, type SalaryAdvance } from "@/lib/staff-advances";
+import { getAdvance, getAdvanceRoom } from "@/lib/staff-advances-data";
+import { fromFils } from "@/lib/staff-payroll";
 import { getRestaurantLocalization } from "@/lib/localization";
 import { LOCATION_STATUS_LABELS, isoToLocal, rangesOverlap, type AttendanceSession } from "@/lib/staff-attendance";
 import { CLOCK_REQUEST_COLUMNS, SESSION_COLUMNS, type ClockRequest } from "@/lib/staff-attendance-data";
@@ -368,6 +372,87 @@ export async function decideClockRequest(
   return { success: request.intent === "in" ? "Approved: clocked in." : "Approved: clocked out.", approved: true, request };
 }
 
+export type AdvanceDecision =
+  | { error: string }
+  | {
+      success: string;
+      approved: boolean;
+      advance: SalaryAdvance;
+      member: DecisionMember;
+      /** Formatted amount approved, empty when rejected. */
+      amount: string;
+      message: string;
+    };
+
+/**
+ * Approve (optionally a different amount) or reject a salary advance request.
+ * Owners only: the caller checks the role (and, on the staff page, the PIN).
+ * Over the owner's limit needs `overLimit`.
+ */
+export async function decideAdvanceRequest(
+  decider: Decider,
+  input: { advanceId: string; decision: "approve" | "reject"; note: string | null; amountRaw: string; overLimit: boolean }
+): Promise<AdvanceDecision> {
+  const money = (fils: number) => formatCurrency(fromFils(fils), decider.restaurant);
+  const advance = await getAdvance(decider.restaurantId, input.advanceId);
+  if (!advance) return { error: "Advance request not found." };
+  if (decider.staffId && advance.staff_id === decider.staffId) return { error: OWN_REQUEST_ERROR };
+  if (advance.status !== "requested") return { error: "This request has already been decided." };
+  const member = await loadDecisionMember(decider.restaurantId, advance.staff_id);
+  if (!member) return { error: "Staff member not found." };
+
+  const approved = input.decision === "approve";
+  let amountFils: number | null = null;
+  if (approved) {
+    amountFils = input.amountRaw ? parseAdvanceAmount(input.amountRaw) : advance.requested_fils;
+    if (!amountFils) return { error: "Enter the amount to approve." };
+    if (!input.overLimit) {
+      const room = await getAdvanceRoom(decider.restaurantId, advance.staff_id);
+      if (room && amountFils > room.availableFils) {
+        const why = room.salaryKnown
+          ? `The limit allows ${money(room.availableFils)} more (${room.limitPercent}% of monthly salary, less what's owed).`
+          : "No salary is set for this person, so the limit can't be worked out.";
+        return { error: `${why} Tick “Above the limit” to go ahead anyway.` };
+      }
+    }
+  }
+
+  const { data, error } = await requireAdmin()
+    .from("staff_salary_advances")
+    .update({
+      status: approved ? "approved" : "rejected",
+      amount_fils: amountFils,
+      decided_by_user_id: decider.userId,
+      decided_via: decider.via,
+      decided_at: new Date().toISOString(),
+      decision_note: input.note
+    })
+    .eq("id", input.advanceId)
+    .eq("restaurant_id", decider.restaurantId)
+    .eq("status", "requested")
+    .select("id");
+  if (error) return { error: "The decision could not be saved. Please try again." };
+  if (!data || data.length === 0) return { error: "This request has already been decided." };
+
+  const amount = amountFils ? money(amountFils) : "";
+  return {
+    success: approved
+      ? `Approved ${amount} for ${member.full_name}. Mark it as given when you hand it over.`
+      : `Request from ${member.full_name} not approved.`,
+    approved,
+    advance,
+    member,
+    amount,
+    message: advanceDecisionMessage({
+      staffName: member.full_name,
+      restaurantName: decider.restaurant.name,
+      approved,
+      amount,
+      note: input.note
+    })
+  };
+}
+
 /** Who decided, for the other managers: their staff profile name, else their role. */
 async function deciderLabel(restaurantId: string, userId: string, fallback: string): Promise<string> {
   try {
@@ -391,7 +476,9 @@ async function deciderLabel(restaurantId: string, userId: string, fallback: stri
 export async function announceStaffDecision(input: {
   decider: Decider;
   deciderFallbackName: string;
-  kind: "leave_decided" | "clock_request_decided";
+  kind: "leave_decided" | "clock_request_decided" | "advance_decided";
+  /** Who else hears about it. Default managers; salary decisions: owners. */
+  audience?: "managers" | "owners";
   approved: boolean;
   subjectStaffId: string;
   subjectName: string;
@@ -424,7 +511,7 @@ export async function announceStaffDecision(input: {
     await recordStaffAlert(admin, {
       restaurantId: decider.restaurantId,
       kind: input.kind,
-      audience: "managers",
+      audience: input.audience ?? "managers",
       subjectStaffId: input.subjectStaffId,
       title,
       body: `${title}${decider.via === "staff_page" ? " (from their staff page)" : ""}.`,

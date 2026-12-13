@@ -6,6 +6,7 @@ vi.mock("@/lib/rider-whatsapp", () => ({ sendRiderWhatsApp: vi.fn() }));
 vi.mock("@/lib/staff-push", () => ({ sendStaffPush: vi.fn() }));
 vi.mock("@/lib/staff-team-alerts-data", () => ({ recordStaffAlert: vi.fn() }));
 vi.mock("@/lib/staff-checklist-data", () => ({ closeChecklistRuns: vi.fn() }));
+vi.mock("@/lib/staff-advances-data", () => ({ getAdvance: vi.fn(), getAdvanceRoom: vi.fn() }));
 vi.mock("@/lib/staff-leave-data", () => ({
   LEAVE_COLUMNS: "id,staff_id,leave_type,start_date,end_date,days,reason,status,requested_via,decided_at,decision_note,created_at",
   hasOverlappingLeave: vi.fn()
@@ -15,10 +16,12 @@ import { sendStaffPush } from "@/lib/staff-push";
 import {
   OWN_REQUEST_ERROR,
   announceStaffDecision,
+  decideAdvanceRequest,
   decideClockRequest,
   decideLeaveRequest,
   type Decider
 } from "@/lib/staff-decisions";
+import { getAdvance, getAdvanceRoom } from "@/lib/staff-advances-data";
 import { hasOverlappingLeave } from "@/lib/staff-leave-data";
 import { recordStaffAlert } from "@/lib/staff-team-alerts-data";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -219,5 +222,63 @@ describe("announceStaffDecision", () => {
         what: "clock-in request"
       })
     ).resolves.toBeUndefined();
+  });
+});
+
+describe("decideAdvanceRequest", () => {
+  const advance = { id: requestId, staff_id: requesterId, status: "requested", requested_fils: 50000 };
+  const room = { salaryKnown: true, availableFils: 30000, limitPercent: 50 };
+
+  beforeEach(() => {
+    vi.mocked(getAdvance).mockResolvedValue(advance as never);
+    vi.mocked(getAdvanceRoom).mockResolvedValue(room as never);
+  });
+
+  it("approves within the limit and records who decided and where", async () => {
+    const { admin, calls } = fakeAdmin({
+      "staff_salary_advances.update": { data: [{ id: requestId }] },
+      "staff_members.select": { data: member }
+    });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    const result = await decideAdvanceRequest(fromStaffPage, {
+      advanceId: requestId,
+      decision: "approve",
+      note: null,
+      amountRaw: "300",
+      overLimit: false
+    });
+    expect(result).toMatchObject({ approved: true, member: { id: requesterId } });
+    const update = calls.find((call) => call.table === "staff_salary_advances" && call.op === "update") as Call;
+    expect(update.args[0]).toMatchObject({
+      status: "approved",
+      amount_fils: 30000,
+      decided_by_user_id: "user-partner",
+      decided_via: "staff_page"
+    });
+    expect(update.filters).toEqual(expect.arrayContaining([["eq:restaurant_id", restaurantId], ["eq:status", "requested"]]));
+  });
+
+  it("stops above the limit unless the owner ticks it", async () => {
+    const { admin, calls } = fakeAdmin({ "staff_members.select": { data: member } });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    const input = { advanceId: requestId, decision: "approve" as const, note: null, amountRaw: "", overLimit: false };
+    const result = await decideAdvanceRequest(fromStaffPage, input);
+    expect("error" in result && result.error).toMatch(/limit allows/);
+    expect(calls.some((call) => call.op === "update")).toBe(false);
+  });
+
+  it("never lets an owner decide their own advance from their staff page", async () => {
+    vi.mocked(getAdvance).mockResolvedValue({ ...advance, staff_id: partnerStaffId } as never);
+    const { admin, calls } = fakeAdmin();
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    const result = await decideAdvanceRequest(fromStaffPage, {
+      advanceId: requestId,
+      decision: "approve",
+      note: null,
+      amountRaw: "",
+      overLimit: true
+    });
+    expect(result).toEqual({ error: OWN_REQUEST_ERROR });
+    expect(calls.some((call) => call.op === "update")).toBe(false);
   });
 });

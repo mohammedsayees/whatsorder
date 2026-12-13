@@ -6,6 +6,7 @@ import {
   addStaffDocumentAction,
   createStaffMemberAction,
   linkStaffDashboardLoginAction,
+  saveStaffPagePinAction,
   saveStaffCompensationAction,
   sendStaffLinkAction,
   updateStaffMemberAction,
@@ -402,6 +403,50 @@ export function StaffTeamLoginForm({
           {pending ? <Loader2 className="animate-spin" size={16} /> : <Check size={16} />}
           Save
         </button>
+      </div>
+      <Feedback state={state} />
+    </form>
+  );
+}
+
+/** The signed-in owner's own PIN for deciding salary advances on their staff page. */
+export function StaffPagePinForm({ hasPin }: { hasPin: boolean }) {
+  const [state, formAction, pending] = useActionState(saveStaffPagePinAction, initialState);
+  const pinInput = {
+    autoComplete: "new-password",
+    className: staffInputClass,
+    inputMode: "numeric" as const,
+    maxLength: 6,
+    pattern: "[0-9]{4,6}",
+    type: "password"
+  };
+  return (
+    <form action={formAction} className="grid gap-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field hint="4 to 6 digits. Not 1111 or 1234." label={hasPin ? "New PIN" : "PIN"}>
+          <input {...pinInput} name="pin" />
+        </Field>
+        <Field label="Type it again">
+          <input {...pinInput} name="pin_confirm" />
+        </Field>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button className={`${buttonClass} bg-leaf text-white`} disabled={pending} type="submit">
+          {pending ? <Loader2 className="animate-spin" size={16} /> : <Check size={16} />}
+          {hasPin ? "Change PIN" : "Set PIN"}
+        </button>
+        {hasPin ? (
+          <button
+            className={`${buttonClass} border border-stone-200 bg-white text-stone-700`}
+            disabled={pending}
+            formNoValidate
+            name="remove"
+            type="submit"
+            value="1"
+          >
+            Remove PIN
+          </button>
+        ) : null}
       </div>
       <Feedback state={state} />
     </form>

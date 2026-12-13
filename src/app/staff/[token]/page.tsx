@@ -14,9 +14,22 @@ import { LeaveRequestForm } from "@/components/staff/LeaveRequestForm";
 import { InstallStaffAppCard } from "@/components/staff/InstallStaffAppCard";
 import { ShiftAlertsCard } from "@/components/staff/ShiftAlertsCard";
 import { TeamAlertsCard, type TeamAlertItem } from "@/components/staff/TeamAlertsCard";
-import { TeamRequestsCard, type TeamClockItem, type TeamLeaveItem } from "@/components/staff/TeamRequestsCard";
+import { TeamFeedbackCard, type TeamFeedbackCardItem } from "@/components/staff/TeamFeedbackCard";
+import {
+  TeamRequestsCard,
+  type TeamAdvanceItem,
+  type TeamClockItem,
+  type TeamLeaveItem
+} from "@/components/staff/TeamRequestsCard";
 import { LOCATION_STATUS_LABELS, type LocationStatus } from "@/lib/staff-attendance";
-import { getPendingTeamRequests, getTeamAlertsView, type TeamAlertsView } from "@/lib/staff-team-alerts-data";
+import { hasStaffPagePin } from "@/lib/staff-page-pin";
+import {
+  getOpenTeamFeedback,
+  getPendingAdvancesForOwner,
+  getPendingTeamRequests,
+  getTeamAlertsView,
+  type TeamAlertsView
+} from "@/lib/staff-team-alerts-data";
 import { staffPushPublicKey } from "@/lib/staff-push";
 import {
   getCafeLocation,
@@ -33,6 +46,7 @@ import {
 } from "@/lib/date-time";
 import {
   EMPLOYMENT_TYPE_LABELS,
+  canViewStaffSalaries,
   documentDisplayName,
   documentExpiryState,
   expiryPhrase,
@@ -63,7 +77,13 @@ import { getPublishedRosterForStaff } from "@/lib/staff-roster-data";
 import { ADVANCE_STATUS_LABELS, advanceBalances, type AdvanceRepayment, type SalaryAdvance } from "@/lib/staff-advances";
 import { getAdvanceRoom, getAdvances, getRepayments } from "@/lib/staff-advances-data";
 import { getRestaurantLocalization } from "@/lib/localization";
-import { FEEDBACK_CATEGORY_LABELS, FEEDBACK_STATUS_LABELS, type StaffFeedback } from "@/lib/staff-feedback";
+import {
+  FEEDBACK_CATEGORY_LABELS,
+  FEEDBACK_STATUSES,
+  FEEDBACK_STATUS_LABELS,
+  type FeedbackCategory,
+  type StaffFeedback
+} from "@/lib/staff-feedback";
 import { getMyFeedback } from "@/lib/staff-feedback-data";
 import { NO_SESSION_CHECKLISTS, type SessionChecklists } from "@/lib/staff-checklist";
 import { getChecklistViewsForSession } from "@/lib/staff-checklist-data";
@@ -229,6 +249,53 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
       teamClock = [];
     }
   }
+  // Owners also decide salary advances here (with their PIN); owners and managers reply to staff messages.
+  const teamIsOwner = Boolean(team && canViewStaffSalaries(team.role));
+  let teamAdvances: TeamAdvanceItem[] = [];
+  let teamHasPin = false;
+  let teamFeedback: TeamFeedbackCardItem[] = [];
+  if (team) {
+    const [advanceResult, pinResult, feedbackResult] = await Promise.allSettled([
+      teamIsOwner ? getPendingAdvancesForOwner(restaurant.id, staff.id) : Promise.resolve([]),
+      teamIsOwner ? hasStaffPagePin(restaurant.id, staff.id) : Promise.resolve(false),
+      getOpenTeamFeedback(restaurant.id, staff.id, teamIsOwner)
+    ]);
+    if (advanceResult.status === "fulfilled") {
+      teamAdvances = advanceResult.value.map((item) => {
+        const overLimit = item.availableFils !== null && item.requestedFils > item.availableFils;
+        const room = item.availableFils === null ? "" : formatCurrency(fromFils(item.availableFils), restaurant);
+        return {
+          id: item.id,
+          staffName: item.staffName,
+          amountLabel: formatCurrency(fromFils(item.requestedFils), restaurant),
+          amount: fromFils(item.requestedFils),
+          roomLabel: !item.salaryKnown
+            ? "No salary on file, so there's no limit to check."
+            : item.availableFils === null
+              ? null
+              : overLimit
+                ? `Over your limit: it allows ${room} more.`
+                : `Your limit allows ${room} more.`,
+          overLimit,
+          reason: item.reason
+        };
+      });
+    }
+    teamHasPin = pinResult.status === "fulfilled" && pinResult.value;
+    if (feedbackResult.status === "fulfilled") {
+      teamFeedback = feedbackResult.value.map((item) => ({
+        id: item.id,
+        categoryLabel: FEEDBACK_CATEGORY_LABELS[item.category as FeedbackCategory] ?? "Message",
+        message: item.message,
+        sender: item.senderName ?? "Anonymous",
+        ownerOnly: item.ownerOnly,
+        status: item.status,
+        reply: item.reply,
+        time: formatRestaurantShortDateTime(item.createdAt, restaurant)
+      }));
+    }
+  }
+  const feedbackStatuses = FEEDBACK_STATUSES.map((value) => ({ value, label: FEEDBACK_STATUS_LABELS[value] }));
   let reminders: ShiftReminderSettings = DEFAULT_SHIFT_REMINDER_SETTINGS;
   try {
     reminders = await getShiftReminderSettings(restaurant.id);
@@ -334,7 +401,10 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
         />
       ) : null}
 
-      {team ? <TeamRequestsCard clock={teamClock} leave={teamLeave} token={token} /> : null}
+      {team ? (
+        <TeamRequestsCard advances={teamAdvances} clock={teamClock} hasPin={teamHasPin} leave={teamLeave} token={token} />
+      ) : null}
+      {team ? <TeamFeedbackCard items={teamFeedback} statuses={feedbackStatuses} token={token} /> : null}
 
       {team ? <TeamAlertsCard alerts={teamItems} token={token} unread={team.unread} /> : null}
 

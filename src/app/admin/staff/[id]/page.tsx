@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, BellRing, Lock } from "lucide-react";
+import { ArrowLeft, BellRing, KeyRound, Lock } from "lucide-react";
 import {
   deleteStaffDocumentAction,
   resetStaffLinkDeviceAction,
@@ -12,6 +12,7 @@ import {
   SendStaffLinkForm,
   StaffCompensationForm,
   StaffProfileForm,
+  StaffPagePinForm,
   StaffTeamLoginForm
 } from "@/components/admin/StaffForms";
 import { formatCurrency } from "@/lib/currency";
@@ -33,6 +34,7 @@ import { LEAVE_TYPE_LABELS, annualBalance, formatDays, sickDaysInYear } from "@/
 import { getLeaveAdjustments, getLeaveRequests } from "@/lib/staff-leave-data";
 import { shortDate } from "@/lib/staff-roster";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
+import { hasStaffPagePin } from "@/lib/staff-page-pin";
 import { getTeamLoginOptions, type TeamLoginOption } from "@/lib/staff-team-alerts-data";
 
 export const dynamic = "force-dynamic";
@@ -78,6 +80,16 @@ export default async function AdminStaffMemberPage({
   }
 
   const { member, documents, link, compensation } = detail;
+  // An owner viewing their own profile can set the PIN for deciding advances on their staff page.
+  const ownPinProfile = salaryVisible && member.user_id === session.userId && member.status !== "left";
+  let hasPin = false;
+  if (ownPinProfile) {
+    try {
+      hasPin = await hasStaffPagePin(session.restaurantId, member.id);
+    } catch {
+      hasPin = false;
+    }
+  }
   const today = staffToday(restaurant);
   const dateLabel = (value: string) => formatRestaurantDate(`${value}T12:00:00Z`, restaurant);
   const money = (value: number) => formatCurrency(value, restaurant);
@@ -175,6 +187,20 @@ export default async function AdminStaffMemberPage({
           <div className="mt-3">
             <StaffTeamLoginForm currentUserId={member.user_id} options={loginOptions} staffId={member.id} />
           </div>
+          {ownPinProfile ? (
+            <div className="mt-4 border-t border-stone-100 pt-4">
+              <h3 className="flex items-center gap-2 text-sm font-black">
+                <KeyRound size={14} /> Your staff page PIN {hasPin ? <span className="text-leaf">· set</span> : null}
+              </h3>
+              <p className="mt-1 text-sm text-stone-600">
+                You enter this PIN to approve or reject salary advances from your staff page. After 5 wrong tries it
+                locks for 15 minutes.
+              </p>
+              <div className="mt-3">
+                <StaffPagePinForm hasPin={hasPin} />
+              </div>
+            </div>
+          ) : null}
         </section>
       ) : null}
 

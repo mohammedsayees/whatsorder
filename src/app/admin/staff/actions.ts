@@ -16,6 +16,7 @@ import {
   type PayBasis,
   type StaffDocumentType
 } from "@/lib/staff";
+import { clearStaffPagePin, newPinError, setStaffPagePin } from "@/lib/staff-page-pin";
 import { newStaffPortalToken } from "@/lib/staff-portal-data";
 import { isTeamLogin } from "@/lib/staff-team-alerts-data";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
@@ -431,4 +432,42 @@ export async function linkStaffDashboardLoginAction(
       ? "Linked. They'll see team alerts on their staff page."
       : "Unlinked. They no longer get team alerts on their staff page."
   };
+}
+
+/**
+ * Set, change or remove the signed-in owner's own staff-page PIN, which they
+ * enter to decide salary advances from their staff page. Only their own
+ * staff profile (the one linked to this login) is ever touched.
+ */
+export async function saveStaffPagePinAction(_previous: StaffFormState, formData: FormData): Promise<StaffFormState> {
+  const session = await requireRestaurantRole([...STAFF_SALARY_ROLES]);
+  const admin = getSupabaseAdmin();
+  if (!admin) return { error: "Staff records are unavailable." };
+  const remove = formData.get("remove") === "1";
+  const pin = field(formData, "pin", 12);
+  const confirm = field(formData, "pin_confirm", 12);
+  if (!remove) {
+    const pinError = newPinError(pin);
+    if (pinError) return { error: pinError };
+    if (pin !== confirm) return { error: "The two PINs don't match." };
+  }
+
+  const { data: self, error: selfError } = await admin
+    .from("staff_members")
+    .select("id")
+    .eq("restaurant_id", session.restaurantId)
+    .eq("user_id", session.userId)
+    .neq("status", "left")
+    .maybeSingle();
+  if (selfError) return { error: "The PIN could not be saved. Please try again." };
+  if (!self) return { error: "Link your own dashboard login to your staff profile first." };
+
+  try {
+    if (remove) await clearStaffPagePin(session.restaurantId, self.id);
+    else await setStaffPagePin(session.restaurantId, self.id, pin);
+  } catch {
+    return { error: "The PIN could not be saved. Please try again." };
+  }
+  revalidateStaff(self.id);
+  return { success: remove ? "PIN removed. Advances can only be decided in the dashboard now." : "PIN saved." };
 }

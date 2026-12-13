@@ -13,19 +13,35 @@ vi.mock("@/lib/staff-portal-data", () => ({
   resolveStaffForDevice: vi.fn()
 }));
 vi.mock("@/lib/staff-team-alerts-data", () => ({ getTeamIdentityForStaff: vi.fn() }));
+vi.mock("@/lib/staff-page-pin", () => ({ checkStaffPagePin: vi.fn() }));
+vi.mock("@/lib/staff-feedback-reply", () => ({ saveFeedbackUpdate: vi.fn() }));
 vi.mock("@/lib/staff-decisions", () => ({
   announceStaffDecision: vi.fn(),
+  decideAdvanceRequest: vi.fn(),
   decideClockRequest: vi.fn(),
   decideLeaveRequest: vi.fn(),
   loadDecisionMember: vi.fn(),
   notifyStaffMember: vi.fn()
 }));
 
-import { announceStaffDecision, decideClockRequest, decideLeaveRequest, notifyStaffMember } from "@/lib/staff-decisions";
+import {
+  announceStaffDecision,
+  decideAdvanceRequest,
+  decideClockRequest,
+  decideLeaveRequest,
+  notifyStaffMember
+} from "@/lib/staff-decisions";
+import { saveFeedbackUpdate } from "@/lib/staff-feedback-reply";
+import { checkStaffPagePin } from "@/lib/staff-page-pin";
 import { resolveStaffForDevice } from "@/lib/staff-portal-data";
 import { getTeamIdentityForStaff } from "@/lib/staff-team-alerts-data";
 import { getSupabaseAdmin } from "@/lib/supabase";
-import { decideClockRequestFromStaffPageAction, decideLeaveFromStaffPageAction } from "./team-decision-actions";
+import {
+  decideAdvanceFromStaffPageAction,
+  decideClockRequestFromStaffPageAction,
+  decideLeaveFromStaffPageAction,
+  replyFeedbackFromStaffPageAction
+} from "./team-decision-actions";
 
 const token = "t".repeat(40);
 const restaurantId = "23000000-0000-0000-0000-000000000001";
@@ -122,5 +138,92 @@ describe("decideClockRequestFromStaffPageAction", () => {
     const result = await decideClockRequestFromStaffPageAction({}, form({ token, request_id: requestId, decision: "approve" }));
     expect(result).toEqual({ success: "Approved: clocked in." });
     expect(vi.mocked(decideClockRequest).mock.calls[0][0]).toMatchObject({ userId: "user-manager", via: "staff_page" });
+  });
+});
+
+describe("decideAdvanceFromStaffPageAction", () => {
+  const advanceForm = (extra: Record<string, string> = {}) =>
+    form({ token, advance_id: requestId, decision: "approve", amount: "300", pin: "2580", ...extra });
+
+  it("decides with the owner's PIN, as the linked login, and announces to owners", async () => {
+    vi.mocked(checkStaffPagePin).mockResolvedValue({ ok: true });
+    vi.mocked(decideAdvanceRequest).mockResolvedValue({
+      success: "Approved AED 300.00 for Ali Khan.",
+      approved: true,
+      message: "Hi Ali, your salary advance … was approved ✅",
+      member: { id: "staff-ali", full_name: "Ali Khan", phone: "971500000001" }
+    } as never);
+    const result = await decideAdvanceFromStaffPageAction({}, advanceForm({ over_limit: "on", note: "Ok" }));
+    expect(result).toEqual({ success: "Approved AED 300.00 for Ali Khan." });
+    expect(checkStaffPagePin).toHaveBeenCalledWith(restaurantId, partnerStaffId, "2580");
+    expect(vi.mocked(decideAdvanceRequest).mock.calls[0][0]).toMatchObject({ via: "staff_page", staffId: partnerStaffId });
+    expect(vi.mocked(decideAdvanceRequest).mock.calls[0][1]).toEqual({
+      advanceId: requestId,
+      decision: "approve",
+      note: "Ok",
+      amountRaw: "300",
+      overLimit: true
+    });
+    await afterTasks[0]();
+    expect(vi.mocked(announceStaffDecision).mock.calls[0][0]).toMatchObject({ kind: "advance_decided", audience: "owners" });
+  });
+
+  it("needs a PIN", async () => {
+    const result = await decideAdvanceFromStaffPageAction({}, advanceForm({ pin: "" }));
+    expect(result.error).toBe("Enter your PIN.");
+    expect(resolveStaffForDevice).not.toHaveBeenCalled();
+  });
+
+  it("stops on a wrong PIN", async () => {
+    vi.mocked(checkStaffPagePin).mockResolvedValue({ ok: false, error: "Wrong PIN. 4 tries left." });
+    const result = await decideAdvanceFromStaffPageAction({}, advanceForm());
+    expect(result).toEqual({ error: "Wrong PIN. 4 tries left." });
+    expect(decideAdvanceRequest).not.toHaveBeenCalled();
+  });
+
+  it("refuses managers", async () => {
+    vi.mocked(getTeamIdentityForStaff).mockResolvedValue({ userId: "user-manager", role: "manager" });
+    const result = await decideAdvanceFromStaffPageAction({}, advanceForm());
+    expect(result.error).toBe("Only owners can decide salary advances.");
+    expect(checkStaffPagePin).not.toHaveBeenCalled();
+    expect(decideAdvanceRequest).not.toHaveBeenCalled();
+  });
+
+  it("passes the own-request refusal through", async () => {
+    vi.mocked(checkStaffPagePin).mockResolvedValue({ ok: true });
+    vi.mocked(decideAdvanceRequest).mockResolvedValue({ error: "You can't decide your own request." });
+    const result = await decideAdvanceFromStaffPageAction({}, advanceForm());
+    expect(result).toEqual({ error: "You can't decide your own request." });
+    expect(afterTasks).toHaveLength(0);
+  });
+});
+
+describe("replyFeedbackFromStaffPageAction", () => {
+  it("saves a manager's reply from the staff page without owner-only messages", async () => {
+    vi.mocked(getTeamIdentityForStaff).mockResolvedValue({ userId: "user-manager", role: "manager" });
+    vi.mocked(saveFeedbackUpdate).mockResolvedValue({ success: "Saved." });
+    const result = await replyFeedbackFromStaffPageAction(
+      {},
+      form({ token, feedback_id: requestId, status: "looking", reply: "  On it  " })
+    );
+    expect(result).toEqual({ success: "Saved." });
+    expect(vi.mocked(saveFeedbackUpdate).mock.calls[0][0]).toMatchObject({
+      userId: "user-manager",
+      via: "staff_page",
+      includeOwnerOnly: false
+    });
+    expect(vi.mocked(saveFeedbackUpdate).mock.calls[0][1]).toEqual({ feedbackId: requestId, chosenStatus: "looking", reply: "On it" });
+  });
+
+  it("lets owners see owner-only messages", async () => {
+    vi.mocked(saveFeedbackUpdate).mockResolvedValue({ success: "Saved." });
+    await replyFeedbackFromStaffPageAction({}, form({ token, feedback_id: requestId, status: "done", reply: "" }));
+    expect(vi.mocked(saveFeedbackUpdate).mock.calls[0][0]).toMatchObject({ includeOwnerOnly: true });
+  });
+
+  it("refuses an unknown status", async () => {
+    const result = await replyFeedbackFromStaffPageAction({}, form({ token, feedback_id: requestId, status: "deleted" }));
+    expect(result.error).toBe("Choose a status.");
+    expect(saveFeedbackUpdate).not.toHaveBeenCalled();
   });
 });

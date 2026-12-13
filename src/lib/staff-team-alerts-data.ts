@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { getAdvanceRoom } from "@/lib/staff-advances-data";
 import { sendStaffPush } from "@/lib/staff-push";
 import { STAFF_MANAGEMENT_ROLES } from "@/lib/staff";
 import {
@@ -396,4 +397,118 @@ export async function getPendingTeamRequests(
       note: row.note
     }))
   };
+}
+
+export type PendingAdvance = {
+  id: string;
+  staffId: string;
+  staffName: string;
+  requestedFils: number;
+  reason: string | null;
+  createdAt: string;
+  /** What the owner's limit still allows for this person (null: unknown). */
+  availableFils: number | null;
+  salaryKnown: boolean;
+};
+
+/** Salary advance requests waiting for an owner (never the viewer's own). Owners only: the caller checks. */
+export async function getPendingAdvancesForOwner(restaurantId: string, viewerStaffId: string): Promise<PendingAdvance[]> {
+  const admin = getSupabaseAdmin();
+  if (!admin) return [];
+  const { data, error } = await admin
+    .from("staff_salary_advances")
+    .select("id,staff_id,requested_fils,reason,created_at")
+    .eq("restaurant_id", restaurantId)
+    .eq("status", "requested")
+    .neq("staff_id", viewerStaffId)
+    .order("created_at", { ascending: true })
+    .limit(20);
+  if (error) throw new Error("Advance requests could not be loaded.");
+  const rows = (data ?? []) as Array<{ id: string; staff_id: string; requested_fils: number; reason: string | null; created_at: string }>;
+  if (rows.length === 0) return [];
+  const staffIds = [...new Set(rows.map((row) => row.staff_id))];
+  const [{ data: members, error: memberError }, rooms] = await Promise.all([
+    admin.from("staff_members").select("id,full_name").eq("restaurant_id", restaurantId).in("id", staffIds),
+    Promise.all(staffIds.map(async (id) => [id, await getAdvanceRoom(restaurantId, id).catch(() => null)] as const))
+  ]);
+  if (memberError) throw new Error("Advance requests could not be loaded.");
+  const names = new Map(((members ?? []) as Array<{ id: string; full_name: string }>).map((row) => [row.id, row.full_name]));
+  const roomBy = new Map(rooms);
+  return rows.map((row) => {
+    const room = roomBy.get(row.staff_id) ?? null;
+    return {
+      id: row.id,
+      staffId: row.staff_id,
+      staffName: names.get(row.staff_id) ?? "A staff member",
+      requestedFils: Number(row.requested_fils),
+      reason: row.reason,
+      createdAt: row.created_at,
+      availableFils: room && room.salaryKnown ? room.availableFils : null,
+      salaryKnown: Boolean(room?.salaryKnown)
+    };
+  });
+}
+
+export type TeamFeedbackItem = {
+  id: string;
+  category: string;
+  message: string;
+  anonymous: boolean;
+  ownerOnly: boolean;
+  status: string;
+  reply: string | null;
+  createdAt: string;
+  /** Named sender's name; null when anonymous. */
+  senderName: string | null;
+};
+
+/**
+ * Open staff messages (received / looking into it) for a linked owner or
+ * manager's staff page, the same ones the dashboard shows them: owner-only
+ * messages for owners only. Never the viewer's own named messages.
+ */
+export async function getOpenTeamFeedback(
+  restaurantId: string,
+  viewerStaffId: string,
+  includeOwnerOnly: boolean
+): Promise<TeamFeedbackItem[]> {
+  const admin = getSupabaseAdmin();
+  if (!admin) return [];
+  let query = admin
+    .from("staff_feedback")
+    .select("id,staff_id,anonymous,category,message,owner_only,status,reply,created_at")
+    .eq("restaurant_id", restaurantId)
+    .in("status", ["new", "looking"]);
+  if (!includeOwnerOnly) query = query.eq("owner_only", false);
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(15);
+  if (error) throw new Error("Staff messages could not be loaded.");
+  type Row = {
+    id: string;
+    staff_id: string | null;
+    anonymous: boolean;
+    category: string;
+    message: string;
+    owner_only: boolean;
+    status: string;
+    reply: string | null;
+    created_at: string;
+  };
+  const rows = ((data ?? []) as Row[]).filter((row) => row.anonymous || row.staff_id !== viewerStaffId);
+  const named = [...new Set(rows.filter((row) => !row.anonymous && row.staff_id).map((row) => row.staff_id as string))];
+  const names = new Map<string, string>();
+  if (named.length > 0) {
+    const { data: members } = await admin.from("staff_members").select("id,full_name").eq("restaurant_id", restaurantId).in("id", named);
+    for (const row of (members ?? []) as Array<{ id: string; full_name: string }>) names.set(row.id, row.full_name);
+  }
+  return rows.slice(0, 10).map((row) => ({
+    id: row.id,
+    category: row.category,
+    message: row.message,
+    anonymous: row.anonymous,
+    ownerOnly: row.owner_only,
+    status: row.status,
+    reply: row.reply,
+    createdAt: row.created_at,
+    senderName: row.anonymous || !row.staff_id ? null : (names.get(row.staff_id) ?? "A staff member")
+  }));
 }
