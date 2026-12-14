@@ -92,6 +92,7 @@ export default async function BillingDetailPage({
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-black">{restaurant.name}</h1>
+          {restaurant.billing_test ? <p className="mt-2 font-bold text-amber-800">Test account · Excluded from billing totals</p> : null}
           <p className="mt-1 text-stone-600">Billing &amp; subscription</p>
         </div>
         {subscription ? <SubscriptionStatusBadge status={subscription.status} /> : null}
@@ -495,7 +496,7 @@ export default async function BillingDetailPage({
                   {payments.map((payment) => (
                     <li key={payment.id} className="flex justify-between">
                       <span>
-                        {formatUaeDate(payment.received_at)} · {PAYMENT_METHOD_LABELS[payment.method]}
+                        {payment.billing_sample ? "Sample · Excluded from revenue · " : ""}{formatUaeDate(payment.received_at)} · {PAYMENT_METHOD_LABELS[payment.method]}
                         {payment.reference ? ` · ${payment.reference}` : ""}
                       </span>
                       <span className="font-bold">{formatAED(Number(payment.amount))}</span>
