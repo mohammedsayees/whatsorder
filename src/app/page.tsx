@@ -2,9 +2,9 @@ import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 
 export const metadata: Metadata = {
-  title: "WhatsOrder — Commission-free WhatsApp ordering for cafes and restaurants",
+  title: "WhatsOrder — Restaurant billing, staff and WhatsApp orders",
   description:
-    "Take orders on WhatsApp with your own menu link, a live order board, customer loyalty and shift cash-up. No commission. Founding offer: AED 99 a month for your first year. Free for 14 days.",
+    "Manage orders, staff, expenses and shift cash-up. Get daily reports on WhatsApp. No commission. Founding offer: AED 99 a month for your first year. Free for 14 days.",
   applicationName: "WhatsOrder",
 };
 
@@ -578,6 +578,117 @@ body.lang-ml .nav-cta .btn { font-size: var(--text-sm); }
   .sw-btn { width: 44px; height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
+
+/* Operations homepage */
+:root { --color-paper:#fff; --color-pine:#005943; --color-pine-2:#004333; --section-gap-s:clamp(4rem,6vw,6rem); --section-gap:clamp(5rem,8vw,7rem); }
+.site-head { box-shadow:0 1px 0 #0a473314; background:#ffffffed; }
+.btn { border-radius:14px; font-weight:600; }
+.btn--primary { box-shadow:0 3px 8px #004a3514; }
+.hero { text-align:start; padding:clamp(3rem,6vw,6rem) 0; background:radial-gradient(ellipse 50% 70% at 81% 55%,#cef5e4,transparent),linear-gradient(150deg,#fff 40%,#f1faf6); }
+.hero>.container { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.06fr); gap:4%; align-items:center; }
+.hero .hero-copy { justify-items:start; gap:1.35rem; }
+.hero h1 { font-size:clamp(3rem,5.15vw,4.85rem); font-weight:650; line-height:1.04; letter-spacing:-.063em; max-width:none; }
+.hero h1 span:last-child { color:#007453; }
+.hero .lead { max-width:39ch; font-size:clamp(1.1rem,1.55vw,1.35rem); line-height:1.5; }
+.hero .hero-cta { justify-content:flex-start; }
+.hero-cta .btn { padding: .75rem 1.2rem; }
+.hero-cta .btn:last-child { background:#fff; border:1px solid #cdded7; }
+.hero-cta .btn:last-child:hover { background:#eff8f4; }
+.wo-scene { position:relative; isolation:isolate; padding:6% 9% 4% 0; font-size:clamp(.9rem,1.22vw,1.1rem); color:#10372c; }
+.wo-scene::before { content:""; position:absolute; inset:0 0 2% 7%; z-index:-1; background:linear-gradient(120deg,#e3f7e9,#91dfbe); border-radius:48% 13% 42% 22%/47% 20% 49% 28%; transform:rotate(-5deg); }
+.wo-board,.wo-report,.wo-ledger { background:white; border:1px solid #d6e4dc; border-radius:1.35em; box-shadow:0 25px 55px -20px #103e3038,0 2px 6px #103e3009; }
+.wo-board { padding:1.25em 1.55em 3.5em; }
+.wo-top,.wo-day,.wo-row,.wo-report>div,.wo-report p,.wo-ledger div { display:flex; align-items:center; gap:.7em; }
+.wo-top { font-weight:700; letter-spacing:-.03em; }
+.wo-top small { margin-inline-start:auto; font-size:.73em; letter-spacing:0; font-weight:500; }
+.wo-day { margin-block:1.5em .6em; }
+.wo-day b { font-size:1.45em; letter-spacing:-.04em; }
+.wo-day span { font-size:.8em; background:#def6e9; border-radius:1em; padding:.1em .7em; }
+.wo-row { border-top:1px solid #edf2ef; padding-block:.94em; }
+.wo-row small,.wo-top small,.wo-ledger small { color:#51665f; }
+.wo-row small { display:block; direction:ltr; text-align:match-parent; font-size:.73em; }
+.wo-row i { border-radius:.9em; background:#fff2db; color:#a05620; padding:.6em; }
+.wo-row:nth-child(4) i { background:#f5eade; color:#83491b; }
+.wo-row:last-child i { background:#e8f5dc; color:#497321; }
+.wo-row svg { width:1.75em; height:1.75em; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; display:block; }
+.wo-row em { font-size:.76em; margin-inline-start:auto; border-radius:2em; padding:.33em .8em; background:#e9f1ff; color:#275694; font-style:normal; font-weight:600; }
+.wo-row:nth-child(4) em { background:#fff3d8; color:#86500d; }
+.wo-row:last-child em { background:#dbf7e8; color:#00673f; }
+.wo-report { position:relative; margin:-6.5em -9% 0 auto; width:57%; padding:1.05em 1.3em; background:#063f32; color:#fff; border:4px solid white; font-size:.86em; }
+.wo-report>div { font-size:.85em; color:#a5f5cb; margin-bottom:.55em; }
+.wo-report>div span { width:.7em; height:.7em; background:#69e7a7; border-radius:50%; }
+.wo-report p,.wo-ledger div { justify-content:space-between; font-variant-numeric:tabular-nums; }
+.wo-report p { margin:.25em 0 0; }
+.wo-report p span { color:#d9f5e9; }
+.wo-proof { background:#064938; color:white; }
+.wo-proof .container { display:grid; grid-template-columns:1.4fr 1fr 1fr 1fr; padding-block:2rem; align-items:center; }
+.wo-proof .container>div { display:grid; gap:.2rem; }
+.wo-proof .container>div+div { border-inline-start:1px solid #ffffff3d; padding-inline-start:clamp(1rem,4vw,4rem); }
+.wo-proof b { font-size:clamp(1.5rem,2.4vw,2.25rem); line-height:1.15; letter-spacing:-.035em; }
+.wo-proof div:first-child>b { font-size:1.22rem; }
+.wo-proof span,.wo-proof small { color:#cef3e1; font-size:.94rem; }
+.wo-proof small { font-size:.8rem; }
+#features { margin:0; border-radius:0; background:linear-gradient(#fffaf3,#f7f3ed); }
+#features .seg { flex-wrap:wrap; justify-content:center; gap:.45rem; border:0; }
+#features .seg button { font-size:1rem; background:#fff; border:1px solid #dfe7de; border-radius:2rem; padding:.5rem 1rem; white-space:normal; }
+#features .seg button[aria-selected=true] { background:#005943; color:white; }
+.wo-ledger { padding:clamp(1.2rem,4vw,3.5rem); }
+.wo-ledger h3 { margin: .5rem 0 1.5rem; }
+.wo-ledger div { padding:1.2rem 0; border-top:1px solid #dceae2; }
+.wo-ledger bdi { font-weight:650; color:#005943; }
+#coach { background:radial-gradient(ellipse at 15% 40%,#10694e,transparent 55%),#062e26; }
+#coach .coach-copy, #coach .coach-copy h2, #coach .coach-copy h3 { color:white; }
+#coach .coach-copy p { color:#d0e7df; }
+#coach .coach-copy .coach-note { color:#92f8bf; }
+#pricing { background:#f5f9f6; }
+#pricing .tier { border:1px solid #d5e7dd; box-shadow:0 15px 35px -25px #16413155; }
+.site-foot { background:#062e26; --color-ink:#fff; --color-muted:#c3e1d7; --color-rule:#ffffff33; color:#c3e1d7; }
+.site-foot a:focus-visible { outline-color:#97f6c9; }
+body:is(.lang-ml,.lang-ar) .hero h1 { letter-spacing:normal; line-height:1.25; font-size:clamp(2rem,3.8vw,3.8rem); }
+[dir=rtl] .wo-report { margin-inline:-0.1rem auto; }
+[dir=rtl] .wo-scene { padding-inline:0 9%; }
+@media(min-width:60.01rem) {
+  .wo-row { padding-inline-end:2%; }
+  .wo-board { padding-bottom:6.9em; }
+}
+@media(max-width:60rem) {
+  .hero>.container { grid-template-columns:100%; justify-items:center; gap:2rem; }
+  .hero .hero-copy { justify-items:center; text-align:center; gap:1rem; }
+  .hero .hero-cta { justify-content:center; }
+  .wo-scene { width:min(100%,37rem); padding-block:1rem 2rem; }
+  .wo-board { padding-bottom:8em; }
+  .wo-proof .container { grid-template-columns:1fr 1fr; gap:1.6rem 1rem; }
+  .wo-proof .container>div+div { padding:0; border:0; }
+}
+@media(max-width:40rem) {
+  .hero { padding:2rem 0; }
+  .hero h1 { font-size:clamp(2.15rem,9.8vw,3.3rem); }
+  .hero .lead { font-size:1rem; }
+  .wo-scene { font-size:.84rem; padding-inline:0; }
+  .wo-board { padding:1em 1em 8em; }
+  .wo-row { gap:.5em; }
+  .wo-row em { padding:.28em .5em; }
+  .wo-report { margin-inline:auto 0; width:74%; font-size:.92em; }
+  .wo-proof span { font-size:.85rem; }
+  #features .seg button { font-size:.9rem; padding:.45rem; }
+  body:is(.lang-ar,.lang-ml) .wo-report { position:relative; margin:-6.5em auto 0; width:94%; }
+}
+
+.wo-place { padding-block:0 var(--section-gap-s); }
+.wo-scene, .wo-row, .wo-ledger, .hero-copy { min-width:0; overflow-wrap:anywhere; }
+.wo-row b { font-weight:600; }
+.wo-row i { flex-shrink:0; }
+.wo-row em { max-width:36%; }
+.wo-report p { flex-wrap:wrap; }
+.wo-ledger p { margin:0; }
+.wo-board .wo-row:last-child { margin-bottom:1rem; }
+@media(max-width:60rem) { .wo-scene { padding-inline:4%; } .wo-report { margin-inline:auto -3%; } }
+@media(max-width:40rem) { .hero .wo-scene { padding-inline:0; } .wo-report { margin-inline:auto 0; } }
+@media(prefers-reduced-motion:no-preference) {
+  .wo-report { animation:wo-arrive .65s ease-out both; }
+  @keyframes wo-arrive { from { transform:translateY(14px); opacity:0; } to { transform:none; opacity:1; } }
+}
+
 `;
 
 const landingMarkup = String.raw`<header class="site-head">
@@ -664,179 +775,67 @@ const landingMarkup = String.raw`<header class="site-head">
   <div class="container">
     <div class="hero-copy">
       <a class="hero-chip" href="/r/chaixpress"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Try a live cafe menu</a>
-      <h1><span>Take orders on WhatsApp.</span> <span>Keep every dirham.</span></h1>
-      <p class="lead">WhatsOrder gives your cafe its own menu link, turns each chat into a clean order ticket, and remembers every customer. No commission, ever.</p>
+<h1><span>Run your restaurant.</span> <span>From one place.</span></h1>
+<p class="lead">Manage orders, staff and expenses. Get your daily report on WhatsApp.</p>
       <div class="hero-cta">
         <a class="btn btn--primary btn--lg" href="/try?src=home">Start 14-day free trial</a>
-        <a class="btn btn--lg" href="/r/chaixpress">Order from the live demo</a>
+<a class="btn btn--lg" href="#features">Explore features</a>
       </div>
       <div class="hero-terms">
         <p>Build your menu from a photo in about 2 minutes. No card needed.</p>
-        <p>For cafes and small restaurants in the UAE</p>
-      </div>
+</div></div>
+<div class="wo-scene">
+  <div class="wo-board">
+    <div class="wo-top"><img width="26" height="26" src="/icons/whatsorder-mark.png" alt="">WhatsOrder <small>Sample shift</small></div>
+    <div class="wo-day"><b>Live orders</b><span>3</span></div>
+    <div class="wo-row">
+      <i><svg viewBox="0 0 32 32"><path d="M5 13a11 9 0 0 1 22 0H5Zm0 8h22q0 6-6 6H11q-6 0-6-6ZM4 17h6l3 2 5-2h10M13 9h.3M18 8h.3"/></svg></i>
+      <div><small>#1045 · 12:32</small><b>Zinger Burger</b></div><em>New</em>
     </div>
-
-    <figure class="stagepanel">
-      <svg class="drift" aria-hidden="true" viewBox="0 0 1200 600" preserveAspectRatio="none" fill="none"><path d="M-50 520C200 430 330 560 560 470S960 300 1250 380"/><path d="M-50 450C220 360 360 500 600 400S980 240 1250 300"/><path d="M-50 380C240 290 390 440 640 330S1000 180 1250 220"/><path d="M-50 310C260 220 420 380 680 260S1020 120 1250 140"/><path d="M-50 240C280 150 450 320 720 190S1040 60 1250 60"/></svg>
-      <button type="button" class="motion-toggle" aria-pressed="false" hidden><span class="m-pause">Pause animation</span><span class="m-play" hidden>Play animation</span></button>
-      <div class="chat" data-no-i18n>
-        <div class="chat-head"><span class="ava" aria-hidden="true">A</span><span>Customer on WhatsApp</span></div>
-        <div class="chat-body">
-          <p class="bubble" data-s="1">2 karak chai &amp; one zinger burger pls</p>
-          <p class="bubble out" data-s="2">Anything else?</p>
-          <p class="bubble" data-s="3">ya add a lime juice. deliver to rawdha 3 near the masjid</p>
-          <p class="bubble" data-s="4">cash on delivery<time>8:41 PM</time></p>
-          <p class="bubble typing" aria-hidden="true"><i></i><i></i><i></i></p>
-        </div>
-      </div>
-      <div class="route" aria-hidden="true" data-s="5">
-        <svg viewBox="0 0 24 24" fill="none"><path d="M4 12h15m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </div>
-      <div class="ticket" data-no-i18n>
-        <div class="ticket-head"><span>New order</span><span class="num">8:41 PM</span></div>
-        <div class="ticket-no">#1043</div>
-        <div class="ticket-rows">
-          <div data-s="6"><span>Karak Tea <span class="qty">×2</span></span><span class="num">AED&nbsp;4</span></div>
-          <div data-s="7"><span>Zinger Burger <span class="qty">×1</span></span><span class="num">AED&nbsp;15</span></div>
-          <div data-s="8"><span>Fresh Lime Juice <span class="qty">×1</span></span><span class="num">AED&nbsp;8</span></div>
-        </div>
-        <div class="ticket-meta" data-s="9">
-          <div><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21s7-6.4 7-11a7 7 0 1 0-14 0c0 4.6 7 11 7 11Z" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2.4" stroke="currentColor" stroke-width="2"/></svg>Rawdha 3, near the masjid</div>
-          <div><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" stroke="currentColor" stroke-width="2"/><path d="M3 10h18" stroke="currentColor" stroke-width="2"/></svg>Cash on delivery</div>
-        </div>
-        <div class="ticket-total" data-s="10"><span>Total</span><span class="num" data-count="27">AED&nbsp;27</span></div>
-        <div class="ticket-foot" data-s="11"><span class="chip chip--ok"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Ready to make</span></div>
-      </div>
-      <figcaption>The same order, before and after WhatsOrder.</figcaption>
-    </figure>
-  </div>
-</section>
-
-<section class="figures-sec" aria-label="WhatsOrder in numbers">
-  <div class="container">
-    <dl class="facts">
-      <div><dt>0%</dt><dd>commission on every order</dd></div>
-      <div><dt>AED 99</dt><dd>a month in your first year (founding offer)</dd></div>
-      <div><dt>14 days</dt><dd>free to try with your real menu</dd></div>
-      <div><dt>2 min</dt><dd>to build a menu from a photo</dd></div>
-    </dl>
-  </div>
-</section>
-
-<section class="proof-sec">
-  <div class="container">
-    <div class="split">
-    <figure class="photo screen">
-        <img src="/landing/shot-pwa-home.jpg" alt="The Chai Xpress ordering page on a phone: delivery, pickup, to car and dine-in, a stamp card two orders from a free burger, and an evening combo offer" width="720" height="1251" loading="lazy">
-      </figure>
-    <div class="place-copy">
-      <h2>See it working in a real cafe.</h2>
-      <p>WhatsOrder is built inside a working cafe, not a lab. Open the real menu, add a karak to your cart and see exactly what your customers would see.</p>
-      <div class="live-row">
-        <a class="btn btn--primary" href="/r/chaixpress">Order from the live menu</a>
-        <span class="live" role="status">Live now</span>
-      </div>
+    <div class="wo-row">
+      <i><svg viewBox="0 0 32 32"><path d="M5 12h17v7a8 8 0 0 1-8 8h-1a8 8 0 0 1-8-8Zm17 2h2a4 4 0 1 1-2 8M10 8q2-1 0-4m6 4q2-1 0-4"/></svg></i>
+      <div><small>#1044 · 12:29</small><b>2 × Karak</b></div><em>Preparing</em>
     </div>
-    </div>
-    <div class="samples">
-      <figure class="sample">
-        <img src="/landing/card-karak.jpg" alt="" width="515" height="434" loading="lazy">
-        <div>
-          <p class="benefit">Every WhatsApp chat becomes a ticket your kitchen can read.</p>
-          <figcaption>Take orders</figcaption>
-        </div>
-      </figure>
-      <figure class="sample ui">
-        <img src="/landing/card-orders.jpg" alt="" width="900" height="540" loading="lazy">
-        <div>
-          <p class="benefit">No more copying orders from chats onto paper.</p>
-          <figcaption>Kitchen ticket printing</figcaption>
-        </div>
-      </figure>
-      <figure class="sample ui">
-        <img src="/landing/card-shift.jpg" alt="" width="900" height="413" loading="lazy">
-        <div>
-          <p class="benefit">Close the day in minutes, with a drawer that matches.</p>
-          <figcaption>Close the day</figcaption>
-        </div>
-      </figure>
+    <div class="wo-row">
+      <i><svg viewBox="0 0 32 32"><path d="M6 10h19l-3 18H9Zm-2 0h23M15 10l2-6h6M8 17q4-3 8 0t7 0"/></svg></i>
+      <div><small>#1043 · 12:26</small><b>Fresh Lime Juice</b></div><em>Ready</em>
     </div>
   </div>
-</section>
-
-<section class="money" id="math">
-  <svg class="drift" aria-hidden="true" viewBox="0 0 1200 600" preserveAspectRatio="none" fill="none"><path d="M-50 520C200 430 330 560 560 470S960 300 1250 380"/><path d="M-50 450C220 360 360 500 600 400S980 240 1250 300"/><path d="M-50 380C240 290 390 440 640 330S1000 180 1250 220"/><path d="M-50 310C260 220 420 380 680 260S1020 120 1250 140"/><path d="M-50 240C280 150 450 320 720 190S1040 60 1250 60"/></svg>
-  <div class="container money-grid">
-    <div class="money-head">
-      <h2>Delivery apps take a cut of every order. Direct orders don't.</h2>
-      <p class="lead">Move some of your regulars to your own WhatsApp link and that commission stays with you. Drag the slider to match your numbers.</p>
-      <div class="calc-control">
-        <label for="vol">Monthly sales you move to direct</label>
-        <div class="bignum" id="volOut">AED 20,000 <small>/ month</small></div>
-        <input type="range" id="vol" min="5000" max="100000" step="5000" value="20000" aria-describedby="volOut">
-        <div class="rng-scale" data-no-i18n><span>AED 5k</span><span>AED 50k</span><span>AED 100k</span></div>
-        <div class="calc-notes">
-          <p>Assumes about 27% delivery-app commission. Real rates vary by platform and plan.</p>
-          <p>After the founding year, Starter is AED 149 a month.</p>
-        </div>
-      </div>
-    </div>
-    <div class="sheet" aria-live="polite">
-      <div class="brk bad">
-        <span class="k">Delivery-app commission on those orders (27%)</span>
-        <span class="v" id="commOut">−AED 5,400</span>
-      </div>
-      <div class="brk">
-        <span class="k">WhatsOrder Starter, founding offer (AED 99 a month)</span>
-        <span class="v" id="flatOut">AED 99</span>
-      </div>
-      <div class="keep">
-        <div class="k">You keep, every month</div>
-        <div class="v" id="keepOut">AED 5,301</div>
-        <div class="yr" id="yrOut">≈ AED 63,612 a year back in your pocket</div>
-      </div>
-    </div>
+  <div class="wo-report"><div><span></span>WhatsApp</div><b>Daily report</b>
+    <p><span>Sales</span><bdi>AED 1,200</bdi></p><p><span>Orders</span>80</p><p><span>Average order</span><bdi>AED 15</bdi></p>
+  </div>
+</div>
   </div>
 </section>
-
-<section class="sheet-sec" id="how">
-  <div class="container">
-    <div class="sec-head center">
-      <h2>Three steps from paper menu to first order.</h2>
-      <p class="lead">Your customers keep ordering on WhatsApp, exactly as they do now. You get the order in a form your kitchen can use.</p>
-    </div>
-    <ol class="steps">
-      <li>
-        <h3>Snap your menu</h3>
-        <p>Photograph your paper menu. AI turns it into categories, items and prices. You check it, fix anything, and add photos.</p>
-      </li>
-      <li>
-        <h3>Share your link</h3>
-        <p>You get one link and a QR code for your WhatsApp status, Instagram bio, tables and flyers. Customers order in their browser with nothing to install.</p>
-      </li>
-      <li>
-        <h3>Orders arrive ready to make</h3>
-        <p>Each order lands as a clean WhatsApp message and on your order board, with items, address and payment method. Print a kitchen ticket if you want one.</p>
-      </li>
-    </ol>
-  </div>
-</section>
-
+<section class="wo-proof"><div class="container">
+  <div><b>Chai Xpress · Ajman</b><span>Founder-operated pilot</span><small>20 Jun – 13 Dec 2026</small></div>
+  <div><b>10,684</b><span>Completed orders</span></div>
+  <div><b>270</b><span>Shifts closed</span></div>
+  <div><b>168</b><span>Active ordering days</span></div>
+</div></section>
 <section class="sheet-sec sand" id="features">
   <div class="container">
     <div class="sec-head center">
-      <h2>With WhatsOrder you get more direct orders, more regulars and an easier close.</h2>
-      <p class="lead">Ordering is the front door. Behind it is what you need to bring customers back and close the day without a notebook.</p>
+<h2>From the first order to cash-up.</h2>
     </div>
 
     <div class="switch" id="featSwitch">
       <div class="seg" role="tablist" aria-label="Features">
         <button type="button" role="tab" id="tab-orders" aria-controls="panel-orders" aria-selected="true">More direct orders</button>
+<button type="button" role="tab" id="tab-team" aria-controls="panel-team" aria-selected="false" tabindex="-1">Team</button>
+<button type="button" role="tab" id="tab-finance" aria-controls="panel-finance" aria-selected="false" tabindex="-1">Finance</button>
         <button type="button" role="tab" id="tab-upsize" aria-controls="panel-upsize" aria-selected="false" tabindex="-1">Bigger orders</button>
         <button type="button" role="tab" id="tab-back" aria-controls="panel-back" aria-selected="false" tabindex="-1">More regulars</button>
         <button type="button" role="tab" id="tab-close" aria-controls="panel-close" aria-selected="false" tabindex="-1">An easier close</button>
-      </div>
-
+</div>
+<div class="panel" id="panel-team" role="tabpanel" aria-labelledby="tab-team">
+  <div class="panel-list"><h3 class="panel-title">Team</h3><p class="card-title">See who’s on shift.</p><p>Staff clock in and out from their phones. Check attendance before the next handover.</p></div>
+  <div class="wo-ledger"><small>Illustrative example</small><h3>Morning team</h3><div data-q="1"><span>Counter</span><bdi>06:00</bdi></div><div data-q="2"><span>Kitchen</span><bdi>06:05</bdi></div><div data-q="3"><span>Delivery</span><bdi>07:00</bdi></div></div>
+</div>
+<div class="panel" id="panel-finance" role="tabpanel" aria-labelledby="tab-finance">
+  <div class="panel-list"><h3 class="panel-title">Finance</h3><p class="card-title">See what every recipe costs.</p><p>With Growth, scan supplier bills and cost recipes. Compare ingredient costs with the selling price before you change the menu.</p></div>
+  <div class="wo-ledger"><small>Illustrative example</small><h3>Recipe costing</h3><div data-q="1"><span>Selling price</span><bdi>AED 15</bdi></div><div data-q="2"><span>Ingredients</span><bdi>AED 6</bdi></div><div data-q="3"><span>Food cost</span><bdi>40%</bdi></div></div>
+</div>
       <div class="panel on" id="panel-orders" role="tabpanel" aria-labelledby="tab-orders">
         <div class="panel-list">
           <h3 class="panel-title">More direct orders</h3>
@@ -964,7 +963,109 @@ const landingMarkup = String.raw`<header class="site-head">
     </div>
   </div>
 </section>
-
+<section class="sheet-sec sand" id="coach">
+  <div class="container coach-grid">
+    <figure class="coach-phone" aria-label="Example Daily Coach message on WhatsApp">
+      <div class="coach-head"><span class="ava" aria-hidden="true"><img src="/icons/whatsorder-mark.png" alt="" width="26" height="26"></span><span><b>WhatsOrder</b><small>Daily Coach</small></span></div>
+      <div class="coach-chat" data-no-i18n>
+        <div class="coach-msg" data-q="1">
+          <p class="cm-title">Daily Coach, Tuesday</p>
+          <p data-q="2"><b>AED 1,200</b> sales from <b>80 orders</b>, AED 15 average.<br>6 more orders than last Tuesday.</p>
+          <p data-q="3">Top sellers: Karak Tea, Zinger Burger.<br>Busiest: evening.</p>
+          <p class="cm-sub" data-q="4">Today's priorities</p>
+          <ol data-q="5">
+            <li>Lunch: 4 orders against a usual 9. Put Samosa first at lunch and pair it with Karak Tea.</li>
+            <li>Evening: your busiest time. Keep Zinger Burger in stock from 6 PM.</li>
+          </ol>
+          <time>7:00 AM</time>
+        </div>
+      </div>
+      <figcaption>Example report with sample figures</figcaption>
+    </figure>
+    <div class="coach-copy">
+<b class="coach-note">WhatsOrder AI</b><h2>Yesterday’s sales. Today’s priorities.</h2>
+      <p class="lead">Before you open, WhatsOrder sends you yesterday in one message and what to do about it today.</p>
+      <ul class="why why--stack">
+        <li><span class="why-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 19V5m0 14h16M8 15l4-4 3 3 5-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><h3>Yesterday in one message</h3><p>Sales, orders, payments, top sellers and your busiest hours, against the same day last week.</p></div></li>
+        <li><span class="why-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M9 11.5 11.5 14 16 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/></svg></span><div><h3>Today's priorities</h3><p>One clear move for each quiet part of the day, so you know what to push and when.</p></div></li>
+        <li><span class="why-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5 5 6.5v5c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9v-5l-7-3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span><div><h3>Numbers you can trust</h3><p>Every figure comes straight from your own orders. The AI only writes the words.</p></div></li>
+      </ul>
+      <p class="coach-note">Included in every plan, on from day one.</p>
+    </div>
+  </div>
+</section>
+<section class="sheet-sec" id="how">
+  <div class="container">
+    <div class="sec-head center">
+      <h2>Three steps from paper menu to first order.</h2>
+      <p class="lead">Your customers keep ordering on WhatsApp, exactly as they do now. You get the order in a form your kitchen can use.</p>
+    </div>
+    <ol class="steps">
+      <li>
+        <h3>Snap your menu</h3>
+        <p>Photograph your paper menu. AI turns it into categories, items and prices. You check it, fix anything, and add photos.</p>
+      </li>
+      <li>
+        <h3>Share your link</h3>
+        <p>You get one link and a QR code for your WhatsApp status, Instagram bio, tables and flyers. Customers order in their browser with nothing to install.</p>
+      </li>
+      <li>
+        <h3>Orders arrive ready to make</h3>
+        <p>Each order lands as a clean WhatsApp message and on your order board, with items, address and payment method. Print a kitchen ticket if you want one.</p>
+      </li>
+    </ol>
+    <figure class="stagepanel">
+      <svg class="drift" aria-hidden="true" viewBox="0 0 1200 600" preserveAspectRatio="none" fill="none"><path d="M-50 520C200 430 330 560 560 470S960 300 1250 380"/><path d="M-50 450C220 360 360 500 600 400S980 240 1250 300"/><path d="M-50 380C240 290 390 440 640 330S1000 180 1250 220"/><path d="M-50 310C260 220 420 380 680 260S1020 120 1250 140"/><path d="M-50 240C280 150 450 320 720 190S1040 60 1250 60"/></svg>
+      <button type="button" class="motion-toggle" aria-pressed="false" hidden><span class="m-pause">Pause animation</span><span class="m-play" hidden>Play animation</span></button>
+      <div class="chat" data-no-i18n>
+        <div class="chat-head"><span class="ava" aria-hidden="true">A</span><span>Customer on WhatsApp</span></div>
+        <div class="chat-body">
+          <p class="bubble" data-s="1">2 karak chai &amp; one zinger burger pls</p>
+          <p class="bubble out" data-s="2">Anything else?</p>
+          <p class="bubble" data-s="3">ya add a lime juice. deliver to rawdha 3 near the masjid</p>
+          <p class="bubble" data-s="4">cash on delivery<time>8:41 PM</time></p>
+          <p class="bubble typing" aria-hidden="true"><i></i><i></i><i></i></p>
+        </div>
+      </div>
+      <div class="route" aria-hidden="true" data-s="5">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M4 12h15m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="ticket" data-no-i18n>
+        <div class="ticket-head"><span>New order</span><span class="num">8:41 PM</span></div>
+        <div class="ticket-no">#1043</div>
+        <div class="ticket-rows">
+          <div data-s="6"><span>Karak Tea <span class="qty">×2</span></span><span class="num">AED&nbsp;4</span></div>
+          <div data-s="7"><span>Zinger Burger <span class="qty">×1</span></span><span class="num">AED&nbsp;15</span></div>
+          <div data-s="8"><span>Fresh Lime Juice <span class="qty">×1</span></span><span class="num">AED&nbsp;8</span></div>
+        </div>
+        <div class="ticket-meta" data-s="9">
+          <div><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21s7-6.4 7-11a7 7 0 1 0-14 0c0 4.6 7 11 7 11Z" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2.4" stroke="currentColor" stroke-width="2"/></svg>Rawdha 3, near the masjid</div>
+          <div><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" stroke="currentColor" stroke-width="2"/><path d="M3 10h18" stroke="currentColor" stroke-width="2"/></svg>Cash on delivery</div>
+        </div>
+        <div class="ticket-total" data-s="10"><span>Total</span><span class="num" data-count="27">AED&nbsp;27</span></div>
+        <div class="ticket-foot" data-s="11"><span class="chip chip--ok"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Ready to make</span></div>
+      </div>
+      <figcaption>The same order, before and after WhatsOrder.</figcaption>
+    </figure>
+  </div>
+</section>
+<section class="proof-sec wo-place">
+  <div class="container">
+    <div class="split">
+    <figure class="photo screen">
+        <img src="/landing/shot-pwa-home.jpg" alt="The Chai Xpress ordering page on a phone: delivery, pickup, to car and dine-in, a stamp card two orders from a free burger, and an evening combo offer" width="720" height="1251" loading="lazy">
+      </figure>
+    <div class="place-copy">
+      <h2>See it working in a real cafe.</h2>
+      <p>WhatsOrder is built inside a working cafe, not a lab. Open the real menu, add a karak to your cart and see exactly what your customers would see.</p>
+      <div class="live-row">
+        <a class="btn btn--primary" href="/r/chaixpress">Order from the live menu</a>
+        <span class="live" role="status">Live now</span>
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
 <section class="sheet-sec" id="upsell">
   <div class="container">
     <div class="sec-head center">
@@ -987,34 +1088,37 @@ const landingMarkup = String.raw`<header class="site-head">
   </div>
 </section>
 
-<section class="sheet-sec sand" id="coach">
-  <div class="container coach-grid">
-    <figure class="coach-phone" aria-label="Example Daily Coach message on WhatsApp">
-      <div class="coach-head"><span class="ava" aria-hidden="true"><img src="/icons/whatsorder-mark.png" alt="" width="26" height="26"></span><span><b>WhatsOrder</b><small>Daily Coach</small></span></div>
-      <div class="coach-chat" data-no-i18n>
-        <div class="coach-msg" data-q="1">
-          <p class="cm-title">Daily Coach, Tuesday</p>
-          <p data-q="2"><b>AED 1,200</b> sales from <b>80 orders</b>, AED 15 average.<br>6 more orders than last Tuesday.</p>
-          <p data-q="3">Top sellers: Karak Tea, Zinger Burger.<br>Busiest: evening.</p>
-          <p class="cm-sub" data-q="4">Today's priorities</p>
-          <ol data-q="5">
-            <li>Lunch: 4 orders against a usual 9. Put Samosa first at lunch and pair it with Karak Tea.</li>
-            <li>Evening: your busiest time. Keep Zinger Burger in stock from 6 PM.</li>
-          </ol>
-          <time>7:00 AM</time>
+<section class="money" id="math">
+  <svg class="drift" aria-hidden="true" viewBox="0 0 1200 600" preserveAspectRatio="none" fill="none"><path d="M-50 520C200 430 330 560 560 470S960 300 1250 380"/><path d="M-50 450C220 360 360 500 600 400S980 240 1250 300"/><path d="M-50 380C240 290 390 440 640 330S1000 180 1250 220"/><path d="M-50 310C260 220 420 380 680 260S1020 120 1250 140"/><path d="M-50 240C280 150 450 320 720 190S1040 60 1250 60"/></svg>
+  <div class="container money-grid">
+    <div class="money-head">
+      <h2>Delivery apps take a cut of every order. Direct orders don't.</h2>
+      <p class="lead">Move some of your regulars to your own WhatsApp link and that commission stays with you. Drag the slider to match your numbers.</p>
+      <div class="calc-control">
+        <label for="vol">Monthly sales you move to direct</label>
+        <div class="bignum" id="volOut">AED 20,000 <small>/ month</small></div>
+        <input type="range" id="vol" min="5000" max="100000" step="5000" value="20000" aria-describedby="volOut">
+        <div class="rng-scale" data-no-i18n><span>AED 5k</span><span>AED 50k</span><span>AED 100k</span></div>
+        <div class="calc-notes">
+          <p>Assumes about 27% delivery-app commission. Real rates vary by platform and plan.</p>
+          <p>After the founding year, Starter is AED 149 a month.</p>
         </div>
       </div>
-      <figcaption>Example report with sample figures</figcaption>
-    </figure>
-    <div class="coach-copy">
-      <h2>A business coach in your WhatsApp every morning.</h2>
-      <p class="lead">Before you open, WhatsOrder sends you yesterday in one message and what to do about it today.</p>
-      <ul class="why why--stack">
-        <li><span class="why-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 19V5m0 14h16M8 15l4-4 3 3 5-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><h3>Yesterday in one message</h3><p>Sales, orders, payments, top sellers and your busiest hours, against the same day last week.</p></div></li>
-        <li><span class="why-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M9 11.5 11.5 14 16 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/></svg></span><div><h3>Today's priorities</h3><p>One clear move for each quiet part of the day, so you know what to push and when.</p></div></li>
-        <li><span class="why-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5 5 6.5v5c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9v-5l-7-3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span><div><h3>Numbers you can trust</h3><p>Every figure comes straight from your own orders. The AI only writes the words.</p></div></li>
-      </ul>
-      <p class="coach-note">Included in every plan, on from day one.</p>
+    </div>
+    <div class="sheet" aria-live="polite">
+      <div class="brk bad">
+        <span class="k">Delivery-app commission on those orders (27%)</span>
+        <span class="v" id="commOut">−AED 5,400</span>
+      </div>
+      <div class="brk">
+        <span class="k">WhatsOrder Starter, founding offer (AED 99 a month)</span>
+        <span class="v" id="flatOut">AED 99</span>
+      </div>
+      <div class="keep">
+        <div class="k">You keep, every month</div>
+        <div class="v" id="keepOut">AED 5,301</div>
+        <div class="yr" id="yrOut">≈ AED 63,612 a year back in your pocket</div>
+      </div>
     </div>
   </div>
 </section>
@@ -1194,7 +1298,7 @@ const landingMarkup = String.raw`<header class="site-head">
   <svg class="drift" aria-hidden="true" viewBox="0 0 1200 600" preserveAspectRatio="none" fill="none"><path d="M-50 520C200 430 330 560 560 470S960 300 1250 380"/><path d="M-50 450C220 360 360 500 600 400S980 240 1250 300"/><path d="M-50 380C240 290 390 440 640 330S1000 180 1250 220"/><path d="M-50 310C260 220 420 380 680 260S1020 120 1250 140"/><path d="M-50 240C280 150 450 320 720 190S1040 60 1250 60"/></svg>
   <div class="container close-grid">
     <div class="close-copy">
-      <h2>Put your menu on WhatsApp today.</h2>
+<h2>Try it with your own menu.</h2>
       <p>Start your 14-day free trial, or message us and we'll set it up with you.</p>
       <div class="cta-row">
         <a class="btn btn--light btn--lg" href="/try?src=home">Start 14-day free trial</a>
@@ -1311,6 +1415,47 @@ const landingScript = String.raw`// year
   // ===== i18n (EN / AR / ML) =====
   (function(){
     var AR = {
+      "Run your restaurant.": "أدِر مطعمك",
+      "From one place.": "من مكان واحد.",
+      "Manage orders, staff and expenses. Get your daily report on WhatsApp.": "أدِر الطلبات والموظفين والمصروفات، واستلم تقريرك اليومي عبر واتساب.",
+      "Explore features": "استكشف المزايا",
+      "Sample shift": "وردية تجريبية",
+      "Live orders": "الطلبات المباشرة",
+      "Zinger Burger": "برجر زنجر",
+      "2 × Karak": "٢ × كرك",
+      "Fresh Lime Juice": "عصير ليمون طازج",
+      "New": "جديد",
+      "Preparing": "قيد التحضير",
+      "Ready": "جاهز",
+      "Daily report": "التقرير اليومي",
+      "Sales": "المبيعات",
+      "Orders": "الطلبات",
+      "Average order": "متوسط الطلب",
+      "Chai Xpress · Ajman": "تشاي إكسبرس · عجمان",
+      "Founder-operated pilot": "تجربة في مقهى يديره المؤسس",
+      "20 Jun – 13 Dec 2026": "٢٠ يونيو – ١٣ ديسمبر ٢٠٢٦",
+      "Completed orders": "طلبات مكتملة",
+      "Shifts closed": "ورديات مغلقة",
+      "Active ordering days": "أيام شهدت طلبات",
+      "From the first order to cash-up.": "من أول طلب إلى تسوية الصندوق.",
+      "Team": "الفريق",
+      "See who’s on shift.": "اعرف من يعمل الآن.",
+      "Staff clock in and out from their phones. Check attendance before the next handover.": "يسجّل الموظفون الحضور والانصراف من هواتفهم. راجع الحضور قبل تسليم الوردية.",
+      "Morning team": "فريق الصباح",
+      "Counter": "الكاشير",
+      "Kitchen": "المطبخ",
+      "Delivery": "التوصيل",
+      "Finance": "المالية",
+      "See what every recipe costs.": "اعرف تكلفة كل وصفة.",
+      "With Growth, scan supplier bills and cost recipes. Compare ingredient costs with the selling price before you change the menu.": "مع باقة النمو، امسح فواتير الموردين واحسب تكلفة الوصفات. قارن تكلفة المكونات بسعر البيع قبل تعديل القائمة.",
+      "Recipe costing": "تكلفة الوصفة",
+      "Selling price": "سعر البيع",
+      "Ingredients": "المكونات",
+      "Food cost": "نسبة تكلفة الطعام",
+      "Illustrative example": "مثال توضيحي",
+      "WhatsOrder AI": "ذكاء واتس أوردر الاصطناعي",
+      "Yesterday’s sales. Today’s priorities.": "مبيعات الأمس وأولويات اليوم.",
+      "Try it with your own menu.": "جرّبه مع قائمة مطعمك.",
       "With WhatsOrder you get more direct orders, more regulars and an easier close.": "مع واتس أوردر تحصل على طلبات مباشرة أكثر، وزبائن دائمين أكثر، وإقفال أسهل لليوم.",
       "More direct orders": "طلبات مباشرة أكثر",
       "Bigger orders": "طلبات أكبر",
@@ -1558,6 +1703,47 @@ const landingScript = String.raw`// year
       "WhatsApp": "واتساب"
     };
     var ML = {
+      "Run your restaurant.": "റെസ്റ്റോറന്റ് നടത്താം.",
+      "From one place.": "ഒരിടത്തുനിന്ന്.",
+      "Manage orders, staff and expenses. Get your daily report on WhatsApp.": "ഓർഡറുകളും ജീവനക്കാരും ചെലവുകളും നിയന്ത്രിക്കൂ. ദിവസത്തെ റിപ്പോർട്ട് വാട്സ്ആപ്പിൽ ലഭിക്കും.",
+      "Explore features": "സവിശേഷതകൾ കാണുക",
+      "Sample shift": "മാതൃകാ ഷിഫ്റ്റ്",
+      "Live orders": "തത്സമയ ഓർഡറുകൾ",
+      "Zinger Burger": "സിംഗർ ബർഗർ",
+      "2 × Karak": "2 × കരക്ക്",
+      "Fresh Lime Juice": "ഫ്രഷ് ലൈം",
+      "New": "പുതിയത്",
+      "Preparing": "തയ്യാറാക്കുന്നു",
+      "Ready": "തയ്യാർ",
+      "Daily report": "ദിവസ റിപ്പോർട്ട്",
+      "Sales": "വിൽപ്പന",
+      "Orders": "ഓർഡറുകൾ",
+      "Average order": "ശരാശരി ഓർഡർ",
+      "Chai Xpress · Ajman": "ചായ് എക്സ്പ്രസ് · അജ്മാൻ",
+      "Founder-operated pilot": "സ്ഥാപകൻ നടത്തുന്ന കഫേയിലെ പരീക്ഷണം",
+      "20 Jun – 13 Dec 2026": "20 ജൂൺ – 13 ഡിസംബർ 2026",
+      "Completed orders": "പൂർത്തിയായ ഓർഡറുകൾ",
+      "Shifts closed": "അവസാനിച്ച ഷിഫ്റ്റുകൾ",
+      "Active ordering days": "ഓർഡറുകൾ ലഭിച്ച ദിവസങ്ങൾ",
+      "From the first order to cash-up.": "ആദ്യ ഓർഡർ മുതൽ കണക്കു തീർക്കുന്നതുവരെ.",
+      "Team": "ടീം",
+      "See who’s on shift.": "ഷിഫ്റ്റിൽ ആരൊക്കെയുണ്ടെന്ന് കാണൂ.",
+      "Staff clock in and out from their phones. Check attendance before the next handover.": "ജീവനക്കാർ ഫോണിൽ ഹാജർ രേഖപ്പെടുത്തുന്നു. ഷിഫ്റ്റ് കൈമാറും മുമ്പ് ഹാജർ പരിശോധിക്കൂ.",
+      "Morning team": "രാവിലെ ജോലിക്കെത്തിയവർ",
+      "Counter": "കൗണ്ടർ",
+      "Kitchen": "അടുക്കള",
+      "Delivery": "ഡെലിവറി",
+      "Finance": "ധനകാര്യം",
+      "See what every recipe costs.": "ഓരോ വിഭവത്തിന്റെയും ചെലവ് അറിയൂ.",
+      "With Growth, scan supplier bills and cost recipes. Compare ingredient costs with the selling price before you change the menu.": "ഗ്രോത്ത് പ്ലാനിൽ വിതരണക്കാരുടെ ബില്ലുകൾ സ്കാൻ ചെയ്യാം. മെനു മാറ്റും മുമ്പ് ചേരുവകളുടെ ചെലവും വിൽപ്പനവിലയും താരതമ്യം ചെയ്യൂ.",
+      "Recipe costing": "വിഭവത്തിന്റെ ചെലവ്",
+      "Selling price": "വിൽപ്പനവില",
+      "Ingredients": "ചേരുവകൾ",
+      "Food cost": "ഭക്ഷണച്ചെലവ്",
+      "Illustrative example": "ഉദാഹരണം",
+      "WhatsOrder AI": "WhatsOrder AI",
+      "Yesterday’s sales. Today’s priorities.": "ഇന്നലത്തെ വിൽപ്പന. ഇന്നത്തെ മുൻഗണനകൾ.",
+      "Try it with your own menu.": "നിങ്ങളുടെ മെനു ഉപയോഗിച്ച് പരീക്ഷിക്കൂ.",
       "With WhatsOrder you get more direct orders, more regulars and an easier close.": "WhatsOrder-ൽ കൂടുതൽ നേരിട്ടുള്ള ഓർഡറുകൾ, കൂടുതൽ സ്ഥിരം കസ്റ്റമർമാർ, എളുപ്പമുള്ള ക്ലോസിംഗ്.",
       "More direct orders": "കൂടുതൽ നേരിട്ടുള്ള ഓർഡറുകൾ",
       "Bigger orders": "വലിയ ഓർഡറുകൾ",
