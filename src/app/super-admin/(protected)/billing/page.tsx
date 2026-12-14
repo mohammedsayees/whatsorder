@@ -129,7 +129,7 @@ export default async function SuperAdminBillingPage({
                     (!subscription.price_override_ends_at || subscription.price_override_ends_at >= today);
                   return (
                     <tr key={subscription.id} className="hover:bg-stone-50">
-                    <td className="px-5 py-3 font-bold">{restaurant.name}</td>
+                    <td className="px-5 py-3 font-bold">{restaurant.name}{restaurant.billing_test ? " · Test account" : ""}</td>
                     <td className="px-5 py-3">
                       <span className="block">{plan?.name ?? "—"}</span>
                       <span className="text-xs capitalize text-stone-500">
