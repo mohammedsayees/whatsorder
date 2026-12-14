@@ -281,8 +281,8 @@ export async function getSuperAdminDashboardData() {
         .select("id", { count: "exact", head: true })
         .gte("created_at", monthStartIso),
       supabase.from("customers").select("id", { count: "exact", head: true }),
-      supabase.from("subscriptions").select("status"),
-      supabase.from("invoices").select("id,total").eq("status", "issued"),
+      supabase.from("billing_report_subscriptions").select("status"),
+      supabase.from("billing_report_invoices").select("id,total").eq("status", "issued"),
       supabase.from("onboarding_funnel_events").select("event_name")
     ]);
     const dashboardError =
@@ -309,7 +309,7 @@ export async function getSuperAdminDashboardData() {
     if (invoiceRows.length > 0) {
       const invoiceIds = invoiceRows.map((invoice) => invoice.id);
       const { data: paymentRows, error: paymentsError } = await supabase
-        .from("payments")
+        .from("billing_report_payments")
         .select("invoice_id,amount")
         .in("invoice_id", invoiceIds);
       if (paymentsError) {
