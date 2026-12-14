@@ -8,7 +8,7 @@
 // ---------------------------------------------------------------------------
 // Resolved Phase 1 config (Feature Brief §13). Baked in, not yet tenant-tunable.
 // ---------------------------------------------------------------------------
-export const TRIAL_DAYS = 30; // signup-anchored free trial
+export const TRIAL_DAYS = 14; // signup-anchored free trial
 export const NET_TERMS_DAYS = 7; // invoice issued → due_at
 export const GRACE_DAYS = 14; // due_at → suspend (~21 days issue→suspend)
 export const DEFAULT_VAT_RATE = 0; // WhatsOrder not VAT-registered yet
@@ -288,6 +288,21 @@ export function tenantHasFeature(
   flag: PlanFeatureFlag
 ): boolean {
   return !access.plan_code || access.plan_features[flag] === true;
+}
+
+// The billing job retains trialing status during grace. Only the original
+// trial window grants promotional features. Keep unlimited plans unlimited.
+export function trialAccess(
+  subscription: Pick<Subscription, "status" | "trial_ends_at">,
+  staffLimit: number | null,
+  now = Date.now()
+) {
+  const inTrial = subscription.status === "trialing" &&
+    !!subscription.trial_ends_at && Date.parse(subscription.trial_ends_at) > now;
+  return {
+    inTrial,
+    maxStaff: inTrial && staffLimit !== null ? Math.max(10, staffLimit) : staffLimit
+  };
 }
 
 // Effective features: plan flags, then trial upgrades, then per-contract
