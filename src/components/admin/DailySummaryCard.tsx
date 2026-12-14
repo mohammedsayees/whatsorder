@@ -44,6 +44,7 @@ export function DailySummaryCard({
   restaurant: Restaurant;
   summary: DailySummaryCardData;
 }) {
+  const skipped = summary.delivery_results?.map((entry) => entry.reason) ?? [];
   const periods = summary.numbers?.coach?.periods ?? [];
 
   return (
@@ -61,8 +62,12 @@ export function DailySummaryCard({
           <p className="mt-2 text-xs text-stone-500">
             {summary.status === "failed" && !summary.message_text ? "The daily recap could not be generated."
               : summary.delivery_status === "accepted" ? "WhatsApp message accepted by provider."
-              : summary.delivery_status === "partial" ? "WhatsApp report reached some, but not all, configured recipients."
+              : summary.delivery_status === "partial" ? "WhatsApp accepted the report for some recipients only."
               : summary.delivery_status === "failed" || summary.status === "failed" ? "WhatsApp delivery failed. Your recap is available here."
+              : summary.delivery_status === "skipped" && skipped.includes("no_phone") ? "Add a daily report recipient in restaurant settings."
+              : summary.delivery_status === "skipped" && skipped.includes("web_disconnected") ? "Reconnect WhatsApp Web to resume daily reports."
+              : summary.delivery_status === "skipped" && skipped.includes("integration_unavailable") ? "Check your restaurant’s WhatsApp connection to receive daily reports."
+              : summary.delivery_status === "skipped" && skipped.includes("no_open_service_window") ? "The WhatsApp conversation window is closed. Message the restaurant from the report recipient’s number to reopen it."
               : "Recap available here. WhatsApp delivery is not confirmed."}
           </p>
           {periods.length > 0 ? (
