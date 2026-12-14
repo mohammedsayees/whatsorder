@@ -2,12 +2,16 @@
 
 | Plan (code) | Monthly | Yearly (2 months free) | Staff | AI images / month | Gated features |
 |---|---|---|---|---|---|
-| Starter (`starter`) | AED 149 | AED 1,490 | 3 | 10 | none of: campaigns, chat inbox, finance |
+| Starter (`starter`) | AED 149 | AED 1,490 | 4 | 10 | none of: campaigns, chat inbox, finance |
 | Growth (`pro`) | AED 299 | AED 2,990 | 10 | 100 | campaigns, chat inbox + AI, finance, advanced analytics, scheduled orders |
 | Personalised (`multi_branch`) | from AED 599 | from AED 5,990 | 50 | 300 | everything, plus multi-branch, group reporting, shared menu |
 
 Plan codes are unchanged so existing references keep working. Extra branches
 and custom deals are set per restaurant with the existing price override.
+
+## Starter staff access
+
+After the base pricing migration, apply `supabase/migrations/20261214101904_starter_four_staff_accounts.sql`. Starter includes four staff accounts and basic attendance through the existing POS staff section. Test adding a fourth account and rejecting a fifth in a test tenant. Check clock-in and clock-out with a test staff member. No attendance settings or existing subscriptions are changed.
 
 ## Apply
 
