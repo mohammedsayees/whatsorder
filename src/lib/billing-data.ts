@@ -1252,7 +1252,7 @@ export async function runDailyBilling(now: Date = new Date()): Promise<BillingCr
     failed: 0
   };
 
-  // 1. Trial conversion: trial elapsed → active, enrolled into a cycle.
+  // 1. Trial conversion (except monthly Starter): trial elapsed → active, enrolled into a cycle.
   //    Monthly: stub days until the next 1st are free; the first invoice
   //    issues on the next renewal pass. Yearly: the new cycle runs a full year,
   //    so its invoice must issue now — otherwise the first year is never
@@ -1266,16 +1266,37 @@ export async function runDailyBilling(now: Date = new Date()): Promise<BillingCr
     .lte("trial_ends_at", nowIso);
   for (const subscription of (trialing as Subscription[] | null) ?? []) {
     try {
+      const plan = await fetchPlan(admin, subscription.plan_id);
+      if (!plan) throw new Error("Plan not found");
+      if (plan.code === "starter" && subscription.billing_interval === "monthly") {
+        const end = subscription.trial_ends_at;
+        if (!end || !Number.isFinite(Date.parse(end))) throw new Error("Invalid trial end");
+        if (now.getTime() < Date.parse(end) + 72 * 3600000) continue;
+
+        // Skip if support activated, extended or changed the plan during this run.
+        const { data, error } = await admin.from("subscriptions")
+          .update({ status: "suspended" })
+          .eq("id", subscription.id)
+          .eq("restaurant_id", subscription.restaurant_id)
+          .eq("status", "trialing")
+          .eq("trial_ends_at", end)
+          .eq("plan_id", subscription.plan_id)
+          .eq("billing_interval", "monthly")
+          .select("id")
+          .maybeSingle();
+        if (error) throw new Error(error.message);
+        if (data) {
+          summary.suspended += 1;
+          await logStatusEvent(admin, subscription, "suspended", "Trial grace ended without activation", CRON_ACTOR);
+        }
+        continue;
+      }
       const anchor =
         subscription.billing_interval === "yearly" && subscription.trial_ends_at
           ? subscription.trial_ends_at.slice(0, 10)
           : todayStr;
       const cycle = billingCycleFor(subscription.billing_interval, anchor);
       if (subscription.billing_interval === "yearly") {
-        const plan = await fetchPlan(admin, subscription.plan_id);
-        if (!plan) {
-          throw new Error("Plan not found");
-        }
         if (
           await issueCycleInvoice(admin, subscription, plan, cycle.start, cycle.end, todayStr)
         ) {
