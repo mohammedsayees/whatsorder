@@ -9,6 +9,7 @@ import {
   NET_TERMS_DAYS,
   NO_SUBSCRIPTION_ACCESS,
   TRIAL_DAYS,
+  trialAccess,
   addDays,
   billingCycleFor,
   billingDateString,
@@ -130,11 +131,12 @@ export const getTenantAccess = cache(async function getTenantAccess(
   }
   const plan = snapshot.plan ?? null;
 
+  const trial = trialAccess(subscription, plan?.max_staff ?? null);
   const entitlements = resolveEntitlements({
     planFeatures: plan?.features ?? null,
     planMonthlyAiImageLimit: plan?.monthly_ai_image_limit ?? null,
     overrides: subscription.feature_overrides ?? null,
-    status: subscription.status
+    status: trial.inTrial ? "trialing" : null
   });
 
   return {
@@ -145,7 +147,7 @@ export const getTenantAccess = cache(async function getTenantAccess(
     plan_features: entitlements.features,
     limits: {
       max_branches: plan?.max_branches ?? null,
-      max_staff: plan?.max_staff ?? null,
+      max_staff: trial.maxStaff,
       monthly_ai_images: entitlements.monthlyAiImages
     }
   };
@@ -879,7 +881,7 @@ export async function assignPlan(
         billing_cycle_start: cycleStart,
         billing_cycle_end: cycleEnd,
         trial_ends_at: startTrial
-          ? new Date(`${addDays(todayStr, TRIAL_DAYS)}T00:00:00.000Z`).toISOString()
+          ? new Date(Date.now() + TRIAL_DAYS * 86400000).toISOString()
           : null
       })
       .select("*")
