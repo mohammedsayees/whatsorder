@@ -20,10 +20,11 @@ function query(table: keyof typeof db | "subscription_status_events") {
   const rows = () =>
     table === "subscription_status_events" ? [] : db[table].filter((r) => filters.every((f) => f(r)));
   const run = () => {
+    const matches = rows();
     if (patch) {
-      for (const row of rows()) Object.assign(row, patch);
+      for (const row of matches) Object.assign(row, patch);
     }
-    return rows();
+    return matches;
   };
   const builder: Record<string, unknown> = {
     select: () => builder,
@@ -120,6 +121,24 @@ describe("runDailyBilling renewal", () => {
     expect(retry.invoicesIssued).toBe(1);
     expect(db.subscriptions[0].billing_cycle_end).toBe("2026-11-30");
     expect(issued.map((i) => i.p_subscription_id)).toEqual(["b", "a"]);
+  });
+});
+
+describe("monthly Starter trial", () => {
+  it("allows 72 hours then suspends once without billing across month end", async () => {
+    db.plans[0].code = "starter";
+    db.subscriptions = [subscription({
+      id: "trial", status: "trialing", trial_ends_at: "2026-11-30T10:00:00.000Z"
+    })];
+    await runDailyBilling(new Date("2026-12-03T09:59:59Z"));
+    expect(db.subscriptions[0].status).toBe("trialing");
+    const result = await runDailyBilling(new Date("2026-12-03T10:00:00Z"));
+    expect(result.suspended).toBe(1);
+    expect(result.failed).toBe(0);
+    expect(db.subscriptions[0].status).toBe("suspended");
+    const retry = await runDailyBilling(new Date("2026-12-04T10:00:00Z"));
+    expect(retry.suspended).toBe(0);
+    expect(issued).toHaveLength(0);
   });
 });
 
