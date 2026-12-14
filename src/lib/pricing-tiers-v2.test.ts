@@ -11,6 +11,8 @@ import {
   aiImageAllowanceRemaining,
   isPlanFeatureFlag,
   resolveEntitlements,
+  trialAccess,
+  TRIAL_DAYS,
   tenantHasFeature
 } from "@/lib/billing";
 import { uaeMonthStartIso } from "@/lib/ai/image-allowance";
@@ -204,5 +206,22 @@ describe("feature override panel helpers", () => {
     expect(sameFeatureOverrides({ a: true, b: false }, { b: false, a: true })).toBe(true);
     expect(sameFeatureOverrides({ a: true }, { a: false })).toBe(false);
     expect(sameFeatureOverrides(null, {})).toBe(true);
+  });
+});
+
+describe("Growth trial window", () => {
+  const trial = { status: "trialing", trial_ends_at: "2026-12-19T02:00:00+04:00" } as const;
+  const end = Date.parse(trial.trial_ends_at);
+  it("raises Starter seats during the 14-day trial only", () => {
+    expect(TRIAL_DAYS).toBe(14);
+    expect(trialAccess(trial, 4, end - 1)).toEqual({ inTrial: true, maxStaff: 10 });
+    expect(trialAccess(trial, 4, end)).toEqual({ inTrial: false, maxStaff: 4 });
+    expect(trialAccess(trial, 4, end + 86400000).inTrial).toBe(false);
+  });
+  it("preserves higher limits and rejects missing expiry or early termination", () => {
+    expect(trialAccess(trial, 20, end - 1).maxStaff).toBe(20);
+    expect(trialAccess(trial, null, end - 1).maxStaff).toBeNull();
+    expect(trialAccess({ ...trial, trial_ends_at: null }, 4).inTrial).toBe(false);
+    expect(trialAccess({ ...trial, status: "active" }, 4, end - 1).inTrial).toBe(false);
   });
 });
