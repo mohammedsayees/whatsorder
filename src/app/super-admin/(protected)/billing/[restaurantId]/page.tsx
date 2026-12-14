@@ -23,6 +23,7 @@ import {
 import { getBillingDetail, listActivePlans, type FeatureEvent } from "@/lib/billing-data";
 import type { Plan, SubscriptionStatus } from "@/lib/billing";
 import {
+  activateFoundingAction,
   assignPlanAction,
   changeStatusAction,
   issueInvoiceAction,
@@ -106,6 +107,20 @@ export default async function BillingDetailPage({
           <CheckCircle2 size={16} /> Saved.
         </p>
       ) : null}
+
+      {plan?.code === "starter" && subscription?.billing_interval === "monthly" &&
+        subscription.trial_ends_at && ["trialing", "suspended"].includes(subscription.status) &&
+        subscription.price_override == null && (
+        <form action={activateFoundingAction} className="mt-6 rounded-lg border border-emerald-200 bg-emerald-50 p-5">
+          <input type="hidden" name="restaurant_id" value={restaurant.id} />
+          <h2 className="text-lg font-black">Founding Starter · 50 places</h2>
+          <p className="my-2 text-sm">Ends the trial now. AED 99 monthly for one year, then the standard rate (currently AED 149). No payment is collected here.</p>
+          <label className="block text-sm font-bold">
+            <input type="checkbox" name="confirmed" required /> I verified eligibility and the owner agreed to activate today at these rates.
+          </label>
+          <button className="mt-4 rounded-lg bg-emerald-800 px-4 py-2 font-bold text-white" type="submit">Activate founding plan</button>
+        </form>
+      )}
 
       {!subscription ? (
         <section className="mt-6 rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
