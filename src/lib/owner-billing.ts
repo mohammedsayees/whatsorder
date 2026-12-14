@@ -111,6 +111,7 @@ export function daysBetween(from: string, to: string): number {
 // does), so a discount that ends before then is not shown.
 // ---------------------------------------------------------------------------
 export type TrialConversionPreview = {
+  requiresConfirmation?: boolean;
   trialEndDate: string;
   conversionDate: string;
   daysLeft: number;
@@ -146,7 +147,7 @@ export function buildTrialConversionPreview(input: {
     | "price_override"
     | "price_override_ends_at"
   >;
-  plan: Pick<Plan, "name" | "monthly_price" | "annual_price" | "currency">;
+  plan: Pick<Plan, "name" | "monthly_price" | "annual_price" | "currency"> & { code?: string };
   today: string;
 }): TrialConversionPreview | null {
   const { subscription, plan, today } = input;
@@ -184,6 +185,7 @@ export function buildTrialConversionPreview(input: {
   }
 
   return {
+    ...(plan.code === "starter" && interval === "monthly" ? { requiresConfirmation: true } : {}),
     trialEndDate,
     conversionDate,
     daysLeft: daysBetween(today, trialEndDate),
@@ -209,6 +211,7 @@ export function trialEndHeadline(preview: TrialConversionPreview): string {
 }
 
 export function trialPlanSentence(preview: TrialConversionPreview): string {
+  if (preview.requiresConfirmation) return "Contact support to confirm your plan and price before activation.";
   return `You will move to the ${preview.planName} plan at ${formatBillingAmount(
     preview.price,
     preview.currency
@@ -216,6 +219,7 @@ export function trialPlanSentence(preview: TrialConversionPreview): string {
 }
 
 export function firstInvoiceSentence(preview: TrialConversionPreview): string {
+  if (preview.requiresConfirmation) return "You have three days after the trial ends to contact support and confirm your plan before management access is restricted. No automatic activation or invoice.";
   const amount = formatBillingAmount(preview.price, preview.currency);
   const { issueDate, dueDate, periodStart, periodEnd } = preview.firstInvoice;
   if (preview.interval === "yearly") {
