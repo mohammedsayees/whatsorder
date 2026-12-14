@@ -156,7 +156,7 @@ export const getTenantAccess = cache(async function getTenantAccess(
 export type SubscriptionSummary = {
   subscription: Subscription;
   plan: Plan | null;
-  restaurant: { id: string; name: string; slug: string };
+  restaurant: { id: string; name: string; slug: string; billing_test?: boolean };
   outstanding: number;
 };
 
@@ -179,10 +179,10 @@ export async function listSubscriptionsForBilling(): Promise<SubscriptionSummary
   const planIds = Array.from(new Set(subs.map((sub) => sub.plan_id)));
 
   const [restaurantResult, planResult, invoiceResult] = await Promise.all([
-    admin.from("restaurants").select("id,name,slug").in("id", restaurantIds),
+    admin.from("billing_restaurant_labels").select("id,name,slug,billing_test").in("id", restaurantIds),
     admin.from("plans").select("*").in("id", planIds),
     admin
-      .from("invoices")
+      .from("billing_report_invoices")
       .select("id,restaurant_id,total")
       .in("restaurant_id", restaurantIds)
       .in("status", ["issued"])
@@ -197,7 +197,7 @@ export async function listSubscriptionsForBilling(): Promise<SubscriptionSummary
   const openInvoices = invoiceResult.data;
 
   const restaurantsById = new Map(
-    ((restaurants as Array<{ id: string; name: string; slug: string }> | null) ?? []).map((r) => [
+    ((restaurants as Array<{ id: string; name: string; slug: string; billing_test?: boolean }> | null) ?? []).map((r) => [
       r.id,
       r
     ])
@@ -208,7 +208,7 @@ export async function listSubscriptionsForBilling(): Promise<SubscriptionSummary
   const paidByInvoice = new Map<string, number>();
   if (openInvoiceRows.length > 0) {
     const { data: paymentRows, error: paymentsError } = await admin
-      .from("payments")
+      .from("billing_report_payments")
       .select("invoice_id,amount")
       .in("invoice_id", openInvoiceRows.map((invoice) => invoice.id));
     if (paymentsError) {
@@ -251,11 +251,11 @@ export type StatusEvent = {
 };
 
 export type BillingDetail = {
-  restaurant: { id: string; name: string; slug: string };
+  restaurant: { id: string; name: string; slug: string; billing_test?: boolean };
   subscription: Subscription | null;
   plan: Plan | null;
   invoices: Array<Invoice & { line_items: InvoiceLineItem[]; paid_to_date: number }>;
-  payments: Payment[];
+  payments: (Payment & { billing_sample?: boolean })[];
   statusEvents: StatusEvent[];
   priceEvents: PriceEvent[];
   featureEvents: FeatureEvent[];
@@ -283,8 +283,8 @@ export type PriceEvent = {
 export async function getBillingDetail(restaurantId: string): Promise<BillingDetail | null> {
   const admin = getAdmin();
   const { data: restaurant, error: restaurantError } = await admin
-    .from("restaurants")
-    .select("id,name,slug")
+    .from("billing_restaurant_labels")
+    .select("id,name,slug,billing_test")
     .eq("id", restaurantId)
     .maybeSingle();
   if (restaurantError) {
@@ -306,7 +306,7 @@ export async function getBillingDetail(restaurantId: string): Promise<BillingDet
         .order("created_at", { ascending: false }),
       admin.from("invoice_line_items").select("*").eq("restaurant_id", restaurantId),
       admin
-        .from("payments")
+        .from("billing_payment_labels")
         .select("*")
         .eq("restaurant_id", restaurantId)
         .order("received_at", { ascending: false }),
@@ -362,7 +362,7 @@ export async function getBillingDetail(restaurantId: string): Promise<BillingDet
   }
 
   return {
-    restaurant: restaurant as { id: string; name: string; slug: string },
+    restaurant: restaurant as { id: string; name: string; slug: string; billing_test?: boolean },
     subscription,
     plan,
     invoices: ((invoices as Invoice[] | null) ?? []).map((invoice) => ({
