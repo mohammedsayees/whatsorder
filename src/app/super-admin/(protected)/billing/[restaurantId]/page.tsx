@@ -572,6 +572,13 @@ function ContractPriceFields({
   return (
     <details className={`rounded-lg border border-stone-200 bg-stone-50 p-3 ${className}`} open={price !== null && price !== undefined}>
       <summary className="cursor-pointer text-sm font-black text-stone-700">Custom contract price / discount</summary>
+      <p className="mt-2 text-sm text-stone-600">
+        For an eligible new UAE Starter customer on monthly billing, confirm availability
+        within the first 50 restaurants before offering AED 99 per month. Apply the
+        override before the first paid invoice and enter the last day of the first
+        12 paid months as the end date. Check that renewal shows AED 149 per month.
+        Preserve existing agreements. This offer does not apply to annual billing.
+      </p>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
         <label className="text-sm font-bold text-stone-700">
           Contract price (AED)
