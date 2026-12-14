@@ -1,6 +1,7 @@
 import "server-only";
 
 import { paidOutAmountToFils, rankLinkCandidates } from "@/lib/finance-paid-outs";
+import { financeProvisioned } from "@/lib/finance-data";
 import { planAllowsOrFalse } from "@/lib/plan-gates";
 import type { RestaurantAdminSession } from "@/lib/super-admin-auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -50,7 +51,7 @@ export type PaidOutBillStatus = "linked" | "dismissed" | "receipt" | "none";
 
 /** Whether the shift ↔ finance link applies to this restaurant at all. */
 export async function paidOutLinkingAvailable(session: RestaurantAdminSession) {
-  return session.restaurant.finance_enabled === true &&
+  return await financeProvisioned(session) &&
     session.restaurant.currency_code === "AED" &&
     await planAllowsOrFalse(session.restaurantId, "finance");
 }
