@@ -232,7 +232,7 @@ export default async function SuperAdminBillingPage({
             </label>
             <label className="flex items-center gap-2 self-end text-sm font-bold text-stone-700">
               <input className="h-4 w-4" name="start_trial" type="checkbox" />
-              Start as 30-day trial
+              Start as 14-day trial
             </label>
             <button
               className="focus-ring self-end rounded-lg bg-leaf px-4 py-2.5 text-sm font-black text-white"

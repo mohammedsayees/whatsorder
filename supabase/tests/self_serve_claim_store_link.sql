@@ -76,6 +76,17 @@ begin
     raise exception 'Claim did not complete the restaurant_live onboarding task';
   end if;
 
+  if not public.growth_trial_finance(claimed) or
+     has_function_privilege('authenticated','public.growth_trial_finance(uuid)','execute') then
+    raise exception 'Unexpected trial grant or RPC permissions';
+  end if;
+  update public.subscriptions set feature_overrides='{"finance":false}' where restaurant_id=claimed;
+  if public.growth_trial_finance(claimed) then raise exception 'Finance opt-out ignored'; end if;
+  update public.subscriptions set feature_overrides='{}', trial_ends_at=now() where restaurant_id=claimed;
+  if public.growth_trial_finance(claimed) then raise exception 'Grant survived trial expiry'; end if;
+  update public.subscriptions set status='active', trial_ends_at=now()+interval '1 day' where restaurant_id=claimed;
+  if public.growth_trial_finance(claimed) then raise exception 'Grant survived activation'; end if;
+
   -- The proof is one-time: a second claim with it must fail.
   rejected := false;
   begin

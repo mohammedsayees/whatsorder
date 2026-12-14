@@ -50,14 +50,13 @@ export default async function AdminFinancePage({
   const [session, query] = await Promise.all([requireRestaurantAdmin(), searchParams]);
   const access = await getFinanceAccess(session);
 
-  if (session.restaurant.finance_enabled !== true) {
-    if (session.role !== "owner" && session.role !== "restaurant_admin") redirect("/admin");
+  if (!access.view && !access.create && (session.role === "owner" || session.role === "restaurant_admin")) {
     return (
       <main className="mx-auto max-w-5xl px-4 py-8 lg:px-8">
         <p className="text-sm font-black text-leaf">Finance</p>
         <h1 className="mt-1 text-3xl font-black text-ink">Smart Finance is not enabled</h1>
         <p className="mt-3 max-w-2xl text-stone-600">
-          The foundation is installed behind a tenant feature flag. Enable it only after applying the migration and confirming role access for this restaurant.
+          Contact support to check Smart Finance availability for your plan.
         </p>
       </main>
     );

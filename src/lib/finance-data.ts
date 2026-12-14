@@ -17,8 +17,16 @@ import {
   type RestaurantAdminSession
 } from "@/lib/super-admin-auth";
 
+export async function financeProvisioned(session: RestaurantAdminSession): Promise<boolean> {
+  if (session.restaurant.finance_enabled === true) return true;
+  const admin = getSupabaseAdmin();
+  if (!admin) return false;
+  const { data, error } = await admin.rpc("growth_trial_finance", { target_id: session.restaurantId });
+  return !error && data === true;
+}
+
 export async function getFinanceAccess(session: RestaurantAdminSession): Promise<FinanceAccess> {
-  const featureEnabled = session.restaurant.finance_enabled === true;
+  const featureEnabled = await financeProvisioned(session);
   if (!featureEnabled || session.role === "owner" || session.role === "restaurant_admin") {
     return resolveFinanceAccess(featureEnabled, session.role);
   }
