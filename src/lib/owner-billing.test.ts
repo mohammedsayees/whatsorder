@@ -16,6 +16,7 @@ import {
   readBankTransferDetails,
   shouldShowTrialNotice,
   sortInvoicesNewestFirst,
+  starterTimeline,
   trialConversionDate,
   trialEndHeadline,
   trialPlanSentence
@@ -297,5 +298,22 @@ describe("access", () => {
     expect(autopayFailureReason("authentication_required")).toContain("confirm the payment");
     expect(autopayFailureReason("weird_code")).toBe("the card couldn't be charged");
     expect(autopayFailureReason(null)).toBe("the card couldn't be charged");
+  });
+});
+
+describe("Starter timeline", () => {
+  const sub = trialing({ trial_ends_at: "2026-12-18T22:37:00Z" });
+  const end = Date.parse(sub.trial_ends_at!);
+  it("uses UAE time and the exact 72-hour cutoff even before the next billing job", () => {
+    expect(starterTimeline(sub, "starter", end - 1)?.title).toContain("19 Dec 2026");
+    expect(starterTimeline(sub, "starter", end)?.label).toBe("Grace period");
+    expect(starterTimeline(sub, "starter", end)?.title).toContain("02:37 UAE time");
+    expect(starterTimeline(sub, "starter", end + 72 * 3600000)?.label).toBe("Grace period ended");
+  });
+  it("excludes active, annual, undated and other plans", () => {
+    expect(starterTimeline(trialing({ status: "active" }), "starter")).toBeNull();
+    expect(starterTimeline(trialing({ billing_interval: "yearly" }), "starter")).toBeNull();
+    expect(starterTimeline(trialing({ trial_ends_at: null }), "starter")).toBeNull();
+    expect(starterTimeline(sub, "pro")).toBeNull();
   });
 });

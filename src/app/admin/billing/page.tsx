@@ -34,6 +34,7 @@ import {
   isInvoiceOverdue,
   isInvoiceUnpaid,
   sortInvoicesNewestFirst,
+  starterTimeline,
   trialEndHeadline
 } from "@/lib/owner-billing";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
@@ -71,6 +72,12 @@ export default async function AdminBillingPage({
   const today = billingDateString();
   const sortedInvoices = sortInvoicesNewestFirst(invoices);
   const unpaidInvoices = sortedInvoices.filter(isInvoiceUnpaid);
+  const timeline = starterTimeline(subscription, plan?.code);
+  const needsPlan = Boolean(timeline || (subscription?.status === "suspended" && !unpaidInvoices.length));
+  const planUrl = buildWhatsAppUrl(
+    FOUNDER_WHATSAPP_NUMBER,
+    `Hi WhatsOrder, please help me choose a plan for ${session.restaurant.name} and confirm the price before activation.`
+  );
   const supportUrl = buildWhatsAppUrl(
     FOUNDER_WHATSAPP_NUMBER,
     `Hi WhatsOrder, I have a billing question for ${session.restaurant.name}.`
@@ -128,7 +135,7 @@ export default async function AdminBillingPage({
                 <dd className="mt-1 font-black">{intervalLabel(subscription.billing_interval)}</dd>
               </div>
               <div>
-                <dt className="text-stone-500">Price</dt>
+                <dt className="text-stone-500">{timeline ? "Plan rate after activation" : "Price"}</dt>
                 <dd className="mt-1 font-black">
                   {chargedPrice !== null && plan
                     ? `${formatBillingAmount(chargedPrice, plan.currency)} / ${intervalUnit(
@@ -138,11 +145,10 @@ export default async function AdminBillingPage({
                 </dd>
                 {discounted && plan && listPrice !== null ? (
                   <dd className="mt-1 text-xs text-stone-500">
-                    Your contract price (list price{" "}
-                    {formatBillingAmount(listPrice, plan.currency)})
                     {subscription.price_override_ends_at
-                      ? ` until ${formatBillingDate(subscription.price_override_ends_at)}`
-                      : ""}
+                      ? `Contract rate through ${formatBillingDate(subscription.price_override_ends_at)}. `
+                      : "Contract rate. "}
+                    Standard rate {formatBillingAmount(listPrice, plan.currency)} / {intervalUnit(subscription.billing_interval)}
                   </dd>
                 ) : null}
               </div>
@@ -152,14 +158,24 @@ export default async function AdminBillingPage({
                   <span
                     className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-black ${statusTone[subscription.status]}`}
                   >
-                    {SUBSCRIPTION_STATUS_LABELS[subscription.status]}
+                    {timeline?.label ?? SUBSCRIPTION_STATUS_LABELS[subscription.status]}
                   </span>
                 </dd>
               </div>
             </dl>
 
             <div className="mt-4 rounded-lg bg-stone-50 px-4 py-3 text-sm text-stone-700">
-              {subscription.status === "trialing" && preview ? (
+              {timeline ? (
+                <>
+                  <p className="font-black text-stone-900">{timeline.title}</p>
+                  <p className="mt-1">{timeline.detail} No automatic activation or invoice.</p>
+                </>
+              ) : subscription.status === "suspended" ? (
+                <p className="font-bold text-red-700">
+                  Management access is paused. Your customer ordering page stays live.
+                  {unpaidInvoices.length > 0 ? " Review your unpaid invoices below." : " Contact support to review your plan."}
+                </p>
+              ) : subscription.status === "trialing" && preview ? (
                 <>
                   <p className="font-bold text-stone-900">{trialEndHeadline(preview)}.</p>
                   <p className="mt-1">{firstInvoiceSentence(preview)}</p>
@@ -186,11 +202,11 @@ export default async function AdminBillingPage({
                     : " Please pay it to avoid management features being paused."}
                 </p>
               ) : null}
-              {subscription.status === "suspended" ? (
-                <p className="mt-1 font-bold text-red-700">
-                  Management features are paused until the outstanding invoice is paid. Your
-                  customer ordering page stays live.
-                </p>
+              {needsPlan ? (
+                <a href={planUrl} rel="noopener noreferrer" target="_blank"
+                  className="mt-3 inline-flex items-center gap-2 rounded-lg bg-leaf px-4 py-3 font-bold text-white">
+                  <MessageCircle size={16} /> Discuss plans on WhatsApp
+                </a>
               ) : null}
             </div>
           </>

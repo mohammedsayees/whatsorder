@@ -338,3 +338,35 @@ export function autopayFailureReason(code: string | null | undefined): string {
   if (!code) return "the card couldn't be charged";
   return AUTOPAY_REASONS[code] ?? "the card couldn't be charged";
 }
+
+// Monthly Starter keeps trialing status through grace until the billing job runs.
+export function starterTimeline(
+  subscription: Pick<Subscription, "status" | "billing_interval" | "trial_ends_at"> | null,
+  code: string | undefined,
+  now = Date.now()
+) {
+  if (code !== "starter" || subscription?.billing_interval !== "monthly" ||
+      subscription.status !== "trialing" || !subscription.trial_ends_at) return null;
+  const end = Date.parse(subscription.trial_ends_at);
+  if (!Number.isFinite(end)) return null;
+  const cutoff = end + 72 * 3600000;
+  const format = (ms: number) => new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Dubai", day: "numeric", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).format(ms) + " UAE time";
+  if (now < end) return {
+    label: "Free trial",
+    title: "Your trial ends " + format(end),
+    detail: "You then have three days to choose a plan. Contact support to confirm pricing and activation."
+  };
+  if (now < cutoff) return {
+    label: "Grace period",
+    title: "Your grace period ends " + format(cutoff),
+    detail: "Your trial has ended. Confirm a plan with support to keep management access."
+  };
+  return {
+    label: "Grace period ended",
+    title: "Your grace period ended " + format(cutoff),
+    detail: "Management access is due to pause at the next billing check. Contact support to activate a plan."
+  };
+}

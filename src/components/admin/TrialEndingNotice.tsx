@@ -7,6 +7,7 @@ import {
   buildTrialConversionPreview,
   firstInvoiceSentence,
   shouldShowTrialNotice,
+  starterTimeline,
   trialEndHeadline,
   trialPlanSentence
 } from "@/lib/owner-billing";
@@ -16,8 +17,10 @@ import {
 // the notice rather than breaking the dashboard.
 export async function TrialEndingNotice({ restaurantId }: { restaurantId: string }) {
   let preview = null;
+  let timeline = null;
   try {
     const { subscription, plan } = await getOwnerSubscription(restaurantId);
+    timeline = starterTimeline(subscription, plan?.code);
     preview =
       subscription && plan
         ? buildTrialConversionPreview({ subscription, plan, today: billingDateString() })
@@ -37,10 +40,10 @@ export async function TrialEndingNotice({ restaurantId }: { restaurantId: string
     <section className="mt-5 rounded-lg border border-sky-200 bg-sky-50 px-5 py-4 text-sky-950">
       <h2 className="flex items-center gap-2 font-black">
         <CalendarClock size={18} />
-        {trialEndHeadline(preview)}
+        {timeline?.title ?? trialEndHeadline(preview)}
       </h2>
       <p className="mt-1 text-sm">
-        {trialPlanSentence(preview)} {firstInvoiceSentence(preview)}
+        {timeline ? timeline.detail + " No automatic activation or invoice." : <>{trialPlanSentence(preview)} {firstInvoiceSentence(preview)}</>}
       </p>
       <Link className="mt-2 inline-block text-sm font-bold underline" href={BILLING_PAGE_HREF}>
         View plan and billing
