@@ -1087,7 +1087,8 @@ const landingMarkup = String.raw`<header class="site-head">
         <p class="tier-sub offer-line">Founding offer: AED 99 a month in your first year</p>
         <ul class="ticks">
           <li>Everything listed above</li>
-          <li>3 staff accounts</li>
+          <li>4 staff accounts</li>
+          <li>Basic attendance (clock in and out)</li>
           <li>10 AI images a month</li>
         </ul>
         <a class="btn" href="/try?src=home">Start 14-day free trial</a>
@@ -1392,7 +1393,8 @@ const landingScript = String.raw`// year
       "or AED 1,490 a year": "أو 1,490 درهماً سنوياً",
       "Founding offer: AED 99 a month in your first year": "عرض المؤسسين: 99 درهماً شهرياً في سنتك الأولى",
       "Everything listed above": "كل ما سبق ذكره",
-      "3 staff accounts": "3 حسابات للموظفين",
+      "4 staff accounts": "4 حسابات للموظفين",
+      "Basic attendance (clock in and out)": "تسجيل الحضور والانصراف",
       "10 AI images a month": "10 صور بالذكاء الاصطناعي شهرياً",
       "Most popular": "الأكثر طلباً",
       "Growth": "النمو",
@@ -1637,7 +1639,8 @@ const landingScript = String.raw`// year
       "or AED 1,490 a year": "അല്ലെങ്കിൽ വർഷം AED 1,490",
       "Founding offer: AED 99 a month in your first year": "ഫൗണ്ടിംഗ് ഓഫർ: ആദ്യ വർഷം മാസം AED 99",
       "Everything listed above": "മുകളിൽ പറഞ്ഞതെല്ലാം",
-      "3 staff accounts": "3 സ്റ്റാഫ് അക്കൗണ്ടുകൾ",
+      "4 staff accounts": "4 സ്റ്റാഫ് അക്കൗണ്ടുകൾ",
+      "Basic attendance (clock in and out)": "അടിസ്ഥാന ഹാജർ (ക്ലോക്ക് ഇൻ, ക്ലോക്ക് ഔട്ട്)",
       "10 AI images a month": "മാസം 10 AI ചിത്രങ്ങൾ",
       "Most popular": "ഏറ്റവും ജനപ്രിയം",
       "Growth": "ഗ്രോത്ത്",
