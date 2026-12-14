@@ -73,4 +73,24 @@ begin
   end if;
 end
 $billing_card_test$;
+do $labels$
+declare
+  rid uuid := '2f100000-0000-0000-0000-000000000001';
+begin
+  if not exists(select 1 from public.billing_report_payments where restaurant_id=rid) then
+    raise exception 'Missing real receipt';
+  end if;
+  insert into public.billing_sample_payments(payment_id,reason)
+    select id,'fixture' from public.payments where restaurant_id=rid;
+  if exists(select 1 from public.billing_report_payments where restaurant_id=rid)
+    or not exists(select 1 from public.billing_payment_labels where restaurant_id=rid and billing_sample)
+    or not exists(select 1 from public.billing_report_subscriptions where restaurant_id=rid)
+  then raise exception 'Sample should be labelled without losing the restaurant'; end if;
+  insert into public.billing_test_restaurants(restaurant_id,reason) values(rid,'fixture');
+  if exists(select 1 from public.billing_report_invoices where restaurant_id=rid)
+    or exists(select 1 from public.billing_report_subscriptions where restaurant_id=rid)
+    or not exists(select 1 from public.invoices where restaurant_id=rid)
+    or has_table_privilege('authenticated','public.billing_payment_labels','select')
+  then raise exception 'Test tenant isolation failed'; end if;
+end $labels$;
 rollback;
