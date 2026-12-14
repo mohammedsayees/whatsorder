@@ -4,7 +4,7 @@ import Script from "next/script";
 export const metadata: Metadata = {
   title: "WhatsOrder — Commission-free WhatsApp ordering for cafes and restaurants",
   description:
-    "Take orders on WhatsApp with your own menu link, a live order board, customer loyalty and shift cash-up. No commission. Founding offer: AED 2 a day for your first year. Free for 14 days.",
+    "Take orders on WhatsApp with your own menu link, a live order board, customer loyalty and shift cash-up. No commission. Founding offer: AED 99 a month for your first year. Free for 14 days.",
   applicationName: "WhatsOrder",
 };
 
@@ -716,7 +716,7 @@ const landingMarkup = String.raw`<header class="site-head">
   <div class="container">
     <dl class="facts">
       <div><dt>0%</dt><dd>commission on every order</dd></div>
-      <div><dt>AED 2</dt><dd>a day in your first year (founding offer)</dd></div>
+      <div><dt>AED 99</dt><dd>a month in your first year (founding offer)</dd></div>
       <div><dt>14 days</dt><dd>free to try with your real menu</dd></div>
       <div><dt>2 min</dt><dd>to build a menu from a photo</dd></div>
     </dl>
@@ -787,13 +787,13 @@ const landingMarkup = String.raw`<header class="site-head">
         <span class="v" id="commOut">−AED 5,400</span>
       </div>
       <div class="brk">
-        <span class="k">WhatsOrder Starter, founding offer (AED 2 a day)</span>
-        <span class="v" id="flatOut">AED 60</span>
+        <span class="k">WhatsOrder Starter, founding offer (AED 99 a month)</span>
+        <span class="v" id="flatOut">AED 99</span>
       </div>
       <div class="keep">
         <div class="k">You keep, every month</div>
-        <div class="v" id="keepOut">AED 5,340</div>
-        <div class="yr" id="yrOut">≈ AED 64,080 a year back in your pocket</div>
+        <div class="v" id="keepOut">AED 5,301</div>
+        <div class="yr" id="yrOut">≈ AED 63,612 a year back in your pocket</div>
       </div>
     </div>
   </div>
@@ -1035,7 +1035,7 @@ const landingMarkup = String.raw`<header class="site-head">
         <tr><th scope="row">Customer history &amp; insights</th><td class="mkt"><small class="col-lbl">Marketplace app</small><span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Hidden from you</span></td><td class="wo"><small class="col-lbl">WhatsOrder</small><span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Built in</span></td></tr>
         <tr><th scope="row">Feedback tied to each order</th><td class="mkt"><small class="col-lbl">Marketplace app</small><span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>No</span></td><td class="wo"><small class="col-lbl">WhatsOrder</small><span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Yes</span></td></tr>
         <tr><th scope="row">Shifts, cash &amp; vendor payouts</th><td class="mkt"><small class="col-lbl">Marketplace app</small><span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Not included</span></td><td class="wo"><small class="col-lbl">WhatsOrder</small><span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Built in</span></td></tr>
-        <tr><th scope="row">What it costs you</th><td class="mkt"><small class="col-lbl">Marketplace app</small><span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>A cut of all sales</span></td><td class="wo"><small class="col-lbl">WhatsOrder</small><span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>From AED 60 flat / month</span></td></tr>
+        <tr><th scope="row">What it costs you</th><td class="mkt"><small class="col-lbl">Marketplace app</small><span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>A cut of all sales</span></td><td class="wo"><small class="col-lbl">WhatsOrder</small><span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>From AED 99 flat / month</span></td></tr>
       </tbody>
     </table>
   </div>
@@ -1045,16 +1045,15 @@ const landingMarkup = String.raw`<header class="site-head">
   <div class="container">
     <div class="sec-head center">
       <h2>Simple flat plans. Free for the first 14 days.</h2>
-      <p class="lead">One flat monthly price, never a percentage of your sales. Founding restaurants pay about the cost of a karak a day for their first year.</p>
+      <p class="lead">One flat monthly price, never a percentage of your sales. Founding restaurants pay AED 99 a month for their first year.</p>
     </div>
     <div class="offer">
       <div class="receipt" aria-label="Starter plan price summary">
         <div class="rc-head">
           <b>WhatsOrder Starter</b>
-          <span>Founding offer: AED 2 a day for your first year. First 50 restaurants.</span>
+          <span>Founding offer: AED 99 a month for your first year. First 50 restaurants.</span>
         </div>
-        <div class="rc-row"><span>Per day, first year</span><span data-no-i18n>AED 2</span></div>
-        <div class="rc-row"><span>Per month, first year</span><span data-no-i18n>AED 60</span></div>
+        <div class="rc-row"><span>Per month, first year</span><span data-no-i18n>AED 99</span></div>
         <div class="rc-row"><span>Per month, from year two</span><span data-no-i18n>AED 149</span></div>
         <div class="rc-row"><span>Commission on orders</span><span data-no-i18n>AED 0</span></div>
         <div class="rc-row"><span>Setup help</span><span>Free</span></div>
@@ -1085,7 +1084,7 @@ const landingMarkup = String.raw`<header class="site-head">
         <p class="tier-for">For a single cafe starting direct orders</p>
         <p class="tier-price"><span data-no-i18n>AED 149</span> <small>/ month</small></p>
         <p class="tier-sub">or AED 1,490 a year</p>
-        <p class="tier-sub offer-line">Founding offer: AED 60 a month in your first year</p>
+        <p class="tier-sub offer-line">Founding offer: AED 99 a month in your first year</p>
         <ul class="ticks">
           <li>Everything listed above</li>
           <li>3 staff accounts</li>
@@ -1140,7 +1139,7 @@ const landingMarkup = String.raw`<header class="site-head">
     <div class="faq-list">
       <details open>
         <summary>How does the 14-day free trial work? <span class="chev"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span></summary>
-        <p>Build your menu, share your link and take real orders for 14 days at no cost, with every Growth feature switched on. If you carry on, pick a plan. Founding restaurants on Starter pay AED 2 a day, about AED 60 a month, for their first year, then AED 149 a month. If not, you stop. There is no commission either way.</p>
+        <p>Build your menu, share your link and take real orders for 14 days at no cost, with every Growth feature switched on. If you carry on, pick a plan. Ask us to confirm eligibility before your first payment. Founding restaurants on Starter pay AED 99 a month, for their first year, then AED 149 a month. If not, you stop. There is no commission either way.</p>
       </details>
       <details>
         <summary>What do I need to get started? <span class="chev"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span></summary>
@@ -1278,7 +1277,7 @@ const landingScript = String.raw`// year
     var vol = document.getElementById('vol');
     if(!vol) return;
     var fmt = new Intl.NumberFormat('en-AE');
-    var RATE = 0.27, FLAT = 60;
+    var RATE = 0.27, FLAT = 99;
     var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     function totals(m){ var comm = Math.round(m * RATE); return { m: m, comm: comm, keep: comm - FLAT }; }
     var shown = totals(+vol.value), raf = 0;
@@ -1375,16 +1374,15 @@ const landingScript = String.raw`// year
       "For cafes and small restaurants in the UAE": "للمقاهي والمطاعم الصغيرة في الإمارات",
       "From": "ابتداءً من",
       "WhatsOrder gives your cafe its own menu link, turns each chat into a clean order ticket, and remembers every customer. No commission, ever.": "واتس أوردر يمنح مقهاك رابط قائمة خاصاً به، ويحوّل كل محادثة إلى تذكرة طلب واضحة، ويتذكّر كل عميل. من دون أي عمولة، أبداً.",
-      "Founding offer: AED 2 a day for your first year. First 50 restaurants.": "عرض المؤسسين: درهمان في اليوم خلال سنتك الأولى. لأول 50 مطعماً.",
-      "a day in your first year (founding offer)": "في اليوم خلال سنتك الأولى (عرض المؤسسين)",
-      "WhatsOrder Starter, founding offer (AED 2 a day)": "باقة ستارتر من واتس أوردر، عرض المؤسسين (درهمان في اليوم)",
+      "Founding offer: AED 99 a month for your first year. First 50 restaurants.": "عرض المؤسسين: 99 درهماً شهرياً خلال سنتك الأولى. لأول 50 مطعماً.",
+      "a month in your first year (founding offer)": "شهرياً خلال سنتك الأولى (عرض المؤسسين)",
+      "WhatsOrder Starter, founding offer (AED 99 a month)": "باقة ستارتر من واتس أوردر، عرض المؤسسين (99 درهماً شهرياً)",
       "After the founding year, Starter is AED 149 a month.": "بعد سنة المؤسسين، باقة ستارتر بسعر 149 درهماً شهرياً.",
       "Marketing posters made from your menu (Growth)": "ملصقات تسويقية من قائمتك (باقة النمو)",
-      "From AED 60 flat / month": "من 60 درهماً ثابتة شهرياً",
+      "From AED 99 flat / month": "من 99 درهماً ثابتة شهرياً",
       "Simple flat plans. Free for the first 14 days.": "باقات بسيطة بسعر ثابت. مجاناً أول 14 يوماً.",
-      "One flat monthly price, never a percentage of your sales. Founding restaurants pay about the cost of a karak a day for their first year.": "سعر شهري ثابت واحد، ولا نسبة من مبيعاتك أبداً. المطاعم المؤسِّسة تدفع ما يعادل كوب كرك في اليوم خلال سنتها الأولى.",
+      "One flat monthly price, never a percentage of your sales. Founding restaurants pay AED 99 a month for their first year.": "سعر شهري ثابت واحد، ولا نسبة من مبيعاتك أبداً. المطاعم المؤسِّسة تدفع 99 درهماً شهرياً خلال سنتها الأولى.",
       "Founding offer · first 50 restaurants": "عرض المؤسسين · لأول 50 مطعماً",
-      "Per day, first year": "في اليوم، السنة الأولى",
       "Per month, first year": "في الشهر، السنة الأولى",
       "Per month, from year two": "في الشهر، من السنة الثانية",
       "Starter includes": "تشمل باقة ستارتر",
@@ -1392,7 +1390,7 @@ const landingScript = String.raw`// year
       "For a single cafe starting direct orders": "لمقهى واحد يبدأ بالطلبات المباشرة",
       "/ month": "/ شهرياً",
       "or AED 1,490 a year": "أو 1,490 درهماً سنوياً",
-      "Founding offer: AED 60 a month in your first year": "عرض المؤسسين: 60 درهماً شهرياً في سنتك الأولى",
+      "Founding offer: AED 99 a month in your first year": "عرض المؤسسين: 99 درهماً شهرياً في سنتك الأولى",
       "Everything listed above": "كل ما سبق ذكره",
       "3 staff accounts": "3 حسابات للموظفين",
       "10 AI images a month": "10 صور بالذكاء الاصطناعي شهرياً",
@@ -1419,7 +1417,7 @@ const landingScript = String.raw`// year
       "Priority support on WhatsApp": "دعم ذو أولوية على واتساب",
       "Talk to us on WhatsApp": "تحدّث معنا على واتساب",
       "Your 14-day free trial includes every Growth feature. No card needed.": "تجربتك المجانية لمدة 14 يوماً تشمل كل مزايا باقة النمو. لا حاجة إلى بطاقة.",
-      "Build your menu, share your link and take real orders for 14 days at no cost, with every Growth feature switched on. If you carry on, pick a plan. Founding restaurants on Starter pay AED 2 a day, about AED 60 a month, for their first year, then AED 149 a month. If not, you stop. There is no commission either way.": "أنشئ قائمتك، شارك رابطك واستقبل طلبات حقيقية لمدة 14 يوماً من دون أي تكلفة، مع تفعيل كل مزايا باقة النمو. إن أردت الاستمرار، اختر باقة. المطاعم المؤسِّسة على باقة ستارتر تدفع درهمين في اليوم، أي نحو 60 درهماً شهرياً، خلال سنتها الأولى، ثم 149 درهماً شهرياً. وإن لم ترد، تتوقف. لا عمولة في الحالتين.",
+      "Build your menu, share your link and take real orders for 14 days at no cost, with every Growth feature switched on. If you carry on, pick a plan. Ask us to confirm eligibility before your first payment. Founding restaurants on Starter pay AED 99 a month, for their first year, then AED 149 a month. If not, you stop. There is no commission either way.": "أنشئ قائمتك، شارك رابطك واستقبل طلبات حقيقية لمدة 14 يوماً من دون أي تكلفة، مع تفعيل كل مزايا باقة النمو. إن أردت الاستمرار، اختر باقة. اطلب منا تأكيد أهليتك قبل أول دفعة. المطاعم المؤسِّسة على باقة ستارتر تدفع 99 درهماً شهرياً، خلال سنتها الأولى، ثم 149 درهماً شهرياً. وإن لم ترد، تتوقف. لا عمولة في الحالتين.",
       "How it works": "كيف يعمل",
       "Features": "المزايا",
       "Pricing": "الأسعار",
@@ -1621,16 +1619,15 @@ const landingScript = String.raw`// year
       "Live at Chai Xpress, Ajman": "ചായ് എക്സ്പ്രസ്, അജ്മാനിൽ ലൈവ്",
       "From": "മുതൽ",
       "WhatsOrder gives your cafe its own menu link, turns each chat into a clean order ticket, and remembers every customer. No commission, ever.": "WhatsOrder നിങ്ങളുടെ കഫേക്ക് സ്വന്തം മെനു ലിങ്ക് നൽകുന്നു, ഓരോ ചാറ്റും വ്യക്തമായ ഓർഡർ ടിക്കറ്റാക്കുന്നു, ഓരോ ഉപഭോക്താവിനെയും ഓർക്കുന്നു. ഒരിക്കലും കമ്മീഷൻ ഇല്ല.",
-      "Founding offer: AED 2 a day for your first year. First 50 restaurants.": "ഫൗണ്ടിംഗ് ഓഫർ: ആദ്യ വർഷം ദിവസം AED 2. ആദ്യ 50 റെസ്റ്ററന്റുകൾക്ക് മാത്രം.",
-      "a day in your first year (founding offer)": "ആദ്യ വർഷം ദിവസം (ഫൗണ്ടിംഗ് ഓഫർ)",
-      "WhatsOrder Starter, founding offer (AED 2 a day)": "WhatsOrder സ്റ്റാർട്ടർ, ഫൗണ്ടിംഗ് ഓഫർ (ദിവസം AED 2)",
+      "Founding offer: AED 99 a month for your first year. First 50 restaurants.": "ഫൗണ്ടിംഗ് ഓഫർ: ആദ്യ വർഷം മാസം AED 99. ആദ്യ 50 റെസ്റ്ററന്റുകൾക്ക് മാത്രം.",
+      "a month in your first year (founding offer)": "ആദ്യ വർഷം മാസം (ഫൗണ്ടിംഗ് ഓഫർ)",
+      "WhatsOrder Starter, founding offer (AED 99 a month)": "WhatsOrder സ്റ്റാർട്ടർ, ഫൗണ്ടിംഗ് ഓഫർ (മാസം AED 99)",
       "After the founding year, Starter is AED 149 a month.": "ഫൗണ്ടിംഗ് വർഷത്തിന് ശേഷം സ്റ്റാർട്ടർ മാസം AED 149.",
       "Marketing posters made from your menu (Growth)": "നിങ്ങളുടെ മെനുവിൽ നിന്ന് മാർക്കറ്റിംഗ് പോസ്റ്ററുകൾ (ഗ്രോത്ത്)",
-      "From AED 60 flat / month": "മാസം AED 60 ഫ്ലാറ്റ് മുതൽ",
+      "From AED 99 flat / month": "മാസം AED 99 ഫ്ലാറ്റ് മുതൽ",
       "Simple flat plans. Free for the first 14 days.": "ലളിതമായ ഫ്ലാറ്റ് പ്ലാനുകൾ. ആദ്യ 14 ദിവസം സൗജന്യം.",
-      "One flat monthly price, never a percentage of your sales. Founding restaurants pay about the cost of a karak a day for their first year.": "ഒരു ഫ്ലാറ്റ് മാസ വില, വിൽപ്പനയുടെ ശതമാനം ഒരിക്കലുമില്ല. ഫൗണ്ടിംഗ് റെസ്റ്ററന്റുകൾ ആദ്യ വർഷം ദിവസം ഒരു കരക് ചായയുടെ വില മാത്രം നൽകുന്നു.",
+      "One flat monthly price, never a percentage of your sales. Founding restaurants pay AED 99 a month for their first year.": "ഒരു ഫ്ലാറ്റ് മാസ വില, വിൽപ്പനയുടെ ശതമാനം ഒരിക്കലുമില്ല. ഫൗണ്ടിംഗ് റെസ്റ്ററന്റുകൾ ആദ്യ വർഷം മാസം AED 99 നൽകുന്നു.",
       "Founding offer · first 50 restaurants": "ഫൗണ്ടിംഗ് ഓഫർ · ആദ്യ 50 റെസ്റ്ററന്റുകൾ",
-      "Per day, first year": "ദിവസം, ആദ്യ വർഷം",
       "Per month, first year": "മാസം, ആദ്യ വർഷം",
       "Per month, from year two": "മാസം, രണ്ടാം വർഷം മുതൽ",
       "Starter includes": "സ്റ്റാർട്ടറിൽ ഉൾപ്പെടുന്നത്",
@@ -1638,7 +1635,7 @@ const landingScript = String.raw`// year
       "For a single cafe starting direct orders": "നേരിട്ടുള്ള ഓർഡറുകൾ തുടങ്ങുന്ന ഒരു കഫേക്ക്",
       "/ month": "/ മാസം",
       "or AED 1,490 a year": "അല്ലെങ്കിൽ വർഷം AED 1,490",
-      "Founding offer: AED 60 a month in your first year": "ഫൗണ്ടിംഗ് ഓഫർ: ആദ്യ വർഷം മാസം AED 60",
+      "Founding offer: AED 99 a month in your first year": "ഫൗണ്ടിംഗ് ഓഫർ: ആദ്യ വർഷം മാസം AED 99",
       "Everything listed above": "മുകളിൽ പറഞ്ഞതെല്ലാം",
       "3 staff accounts": "3 സ്റ്റാഫ് അക്കൗണ്ടുകൾ",
       "10 AI images a month": "മാസം 10 AI ചിത്രങ്ങൾ",
@@ -1665,7 +1662,7 @@ const landingScript = String.raw`// year
       "Priority support on WhatsApp": "WhatsApp-ൽ മുൻഗണനാ പിന്തുണ",
       "Talk to us on WhatsApp": "WhatsApp-ൽ ഞങ്ങളോട് സംസാരിക്കൂ",
       "Your 14-day free trial includes every Growth feature. No card needed.": "നിങ്ങളുടെ 14 ദിവസത്തെ സൗജന്യ ട്രയലിൽ എല്ലാ ഗ്രോത്ത് ഫീച്ചറുകളും ഉൾപ്പെടുന്നു. കാർഡ് വേണ്ട.",
-      "Build your menu, share your link and take real orders for 14 days at no cost, with every Growth feature switched on. If you carry on, pick a plan. Founding restaurants on Starter pay AED 2 a day, about AED 60 a month, for their first year, then AED 149 a month. If not, you stop. There is no commission either way.": "മെനു തയ്യാറാക്കി ലിങ്ക് പങ്കിട്ട് 14 ദിവസം ചെലവില്ലാതെ യഥാർത്ഥ ഓർഡറുകൾ എടുക്കൂ, എല്ലാ ഗ്രോത്ത് ഫീച്ചറുകളും ഓണാക്കി. തുടരണമെങ്കിൽ ഒരു പ്ലാൻ തിരഞ്ഞെടുക്കൂ. സ്റ്റാർട്ടറിലെ ഫൗണ്ടിംഗ് റെസ്റ്ററന്റുകൾ ആദ്യ വർഷം ദിവസം AED 2, മാസം ഏകദേശം AED 60, പിന്നീട് മാസം AED 149. വേണ്ടെങ്കിൽ നിർത്താം. രണ്ടായാലും കമ്മീഷൻ ഇല്ല.",
+      "Build your menu, share your link and take real orders for 14 days at no cost, with every Growth feature switched on. If you carry on, pick a plan. Ask us to confirm eligibility before your first payment. Founding restaurants on Starter pay AED 99 a month, for their first year, then AED 149 a month. If not, you stop. There is no commission either way.": "മെനു തയ്യാറാക്കി ലിങ്ക് പങ്കിട്ട് 14 ദിവസം ചെലവില്ലാതെ യഥാർത്ഥ ഓർഡറുകൾ എടുക്കൂ, എല്ലാ ഗ്രോത്ത് ഫീച്ചറുകളും ഓണാക്കി. തുടരണമെങ്കിൽ ഒരു പ്ലാൻ തിരഞ്ഞെടുക്കൂ. ആദ്യ പണമടയ്ക്കലിന് മുമ്പ് ഓഫർ ലഭിക്കുമോ എന്ന് ഞങ്ങളോട് ചോദിക്കുക. സ്റ്റാർട്ടറിലെ ഫൗണ്ടിംഗ് റെസ്റ്ററന്റുകൾ ആദ്യ വർഷം മാസം AED 99, പിന്നീട് മാസം AED 149. വേണ്ടെങ്കിൽ നിർത്താം. രണ്ടായാലും കമ്മീഷൻ ഇല്ല.",
       "How it works": "എങ്ങനെ പ്രവർത്തിക്കുന്നു",
       "Features": "ഫീച്ചറുകൾ",
       "Pricing": "വില",
