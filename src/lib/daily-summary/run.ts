@@ -151,6 +151,34 @@ export async function runDailySummary(options?: {
       });
       if (claim.error) throw new Error("Daily summary claim failed");
       token = claim.data;
+      const phones = resolveDailySummaryPhones(restaurant);
+      let cached: string | null = null;
+      if (!token && !options?.targetDay && phones.length) {
+        // Only recover a confirmed pre-send skip in the current scheduled window.
+        const prior = await admin.from("daily_summary_runs")
+          .select("lease_token,message_text,delivery_results")
+          .eq("restaurant_id", restaurant.id).eq("summary_date", summaryDate)
+          .eq("status", "generated").eq("delivery_status", "skipped").maybeSingle();
+        if (prior.error) throw new Error("Recap recovery lookup failed");
+        const row = prior.data;
+        const results = row?.delivery_results;
+        if (row?.lease_token && row.message_text?.trim() && Array.isArray(results) &&
+          results.length > 0 && results.every((entry) => entry?.delivered === false &&
+            ["no_phone", "web_disconnected", "integration_unavailable", "no_open_service_window"].includes(entry.reason))) {
+          const nextToken = crypto.randomUUID();
+          const locked = await admin.from("daily_summary_runs")
+            .update({ status: "processing", delivery_status: "sending", lease_token: nextToken,
+              lease_until: new Date(Date.now() + 600000).toISOString() })
+            .eq("restaurant_id", restaurant.id).eq("summary_date", summaryDate)
+            .eq("lease_token", row.lease_token).eq("status", "generated")
+            .eq("delivery_status", "skipped").select("id");
+          if (locked.error) throw new Error("Recap recovery lock failed");
+          if (locked.data?.length === 1) {
+            token = nextToken;
+            cached = row.message_text;
+          }
+        }
+      }
       if (!token) { result.already_done++; return; }
       const save = async (values: Record<string, unknown>) => {
         const saved = await admin.from("daily_summary_runs").update(values)
@@ -158,16 +186,18 @@ export async function runDailySummary(options?: {
           .eq("lease_token", token).select("id");
         if (saved.error || !saved.data?.length) throw new Error("Daily summary record could not be saved");
       };
-      const rawNumbers = await computeDailyNumbers(admin, restaurant.id, summaryDate);
-      const numbers = withDailyCoach(rawNumbers, restaurant);
-      const message = await narrate(numbers, restaurant.name, restaurant, {
-        restaurantId: restaurant.id
-      });
-      // Commit the generated recap before attempting an external side effect.
-      await save({ numbers, message_text: message, error: null });
-      result.generated++;
-      const phones = resolveDailySummaryPhones(restaurant);
-      await save({ delivery_status: "sending" });
+      let message = cached;
+      if (!message) {
+        const rawNumbers = await computeDailyNumbers(admin, restaurant.id, summaryDate);
+        const numbers = withDailyCoach(rawNumbers, restaurant);
+        message = await narrate(numbers, restaurant.name, restaurant, {
+          restaurantId: restaurant.id
+        });
+        // Commit the generated recap before attempting an external side effect.
+        await save({ numbers, message_text: message, error: null });
+        result.generated++;
+        await save({ delivery_status: "sending" });
+      }
       deliveryStarted = true;
       const deliveries: Array<{
         phone: string | null;
