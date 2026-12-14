@@ -1288,7 +1288,7 @@ const landingMarkup = String.raw`<header class="site-head">
       </details>
       <details>
         <summary>How do I get help? <span class="chev"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span></summary>
-        <p>Message us on WhatsApp. WhatsOrder is built in Ajman by people who run a cafe themselves.</p>
+        <p>Message us on WhatsApp. WhatsOrder is built in the UAE by people who run a cafe themselves.</p>
       </details>
     </div>
   </div>
@@ -1324,7 +1324,7 @@ const landingMarkup = String.raw`<header class="site-head">
 <footer class="site-foot">
   <div class="container">
     <div class="foot-mast"><img src="/icons/whatsorder-mark.png" alt="" width="72" height="72">WhatsOrder</div>
-    <p class="foot-tag">Commission-free WhatsApp ordering for cafes and small restaurants. Built in Ajman.</p>
+    <p class="foot-tag">Commission-free WhatsApp ordering for cafes and small restaurants. Built in UAE.</p>
     <nav class="foot-cols" aria-label="Footer">
       <div class="link-col">
         <p class="link-col-h">Get more orders</p>
@@ -1691,12 +1691,12 @@ const landingScript = String.raw`// year
       "Is there any commission?": "هل هناك أي عمولة؟",
       "None. WhatsOrder is a flat monthly fee. We never take a percentage of your sales.": "لا شيء. واتس أوردر رسم شهري ثابت، ولا نأخذ أبداً نسبة من مبيعاتك.",
       "How do I get help?": "كيف أحصل على المساعدة؟",
-      "Message us on WhatsApp. WhatsOrder is built in Ajman by people who run a cafe themselves.": "راسلنا على واتساب. واتس أوردر صُنع في عجمان على يد أشخاص يديرون مقهى بأنفسهم.",
+      "Message us on WhatsApp. WhatsOrder is built in the UAE by people who run a cafe themselves.": "راسلنا على واتساب. واتس أوردر صُنع في الإمارات العربية المتحدة على يد أشخاص يديرون مقهى بأنفسهم.",
       "Put your menu on WhatsApp today.": "ضع قائمتك على واتساب اليوم.",
       "Start your 14-day free trial, or message us and we'll set it up with you.": "ابدأ تجربتك المجانية لمدة 14 يوماً، أو راسلنا وسنجهّزها معك.",
       "Message us on WhatsApp": "راسلنا على واتساب",
       "Prefer email?": "تفضّل البريد الإلكتروني؟",
-      "Commission-free WhatsApp ordering for cafes and small restaurants. Built in Ajman.": "طلبات واتساب بلا عمولة للمقاهي والمطاعم الصغيرة. صُنع في عجمان.",
+      "Commission-free WhatsApp ordering for cafes and small restaurants. Built in UAE.": "طلبات واتساب بلا عمولة للمقاهي والمطاعم الصغيرة. صُنع في الإمارات العربية المتحدة.",
       "Restaurant jobs": "وظائف المطاعم",
       "Post a job": "انشر وظيفة",
       "Privacy": "الخصوصية",
@@ -1978,12 +1978,12 @@ const landingScript = String.raw`// year
       "Is there any commission?": "കമ്മീഷൻ ഉണ്ടോ?",
       "None. WhatsOrder is a flat monthly fee. We never take a percentage of your sales.": "ഇല്ല. WhatsOrder ഫ്ലാറ്റ് മാസവരിയാണ്. വിൽപ്പനയുടെ ശതമാനം ഞങ്ങൾ ഒരിക്കലും എടുക്കില്ല.",
       "How do I get help?": "സഹായം എങ്ങനെ കിട്ടും?",
-      "Message us on WhatsApp. WhatsOrder is built in Ajman by people who run a cafe themselves.": "വാട്ട്സ്ആപ്പിൽ മെസേജ് ചെയ്യൂ. സ്വന്തമായി കഫേ നടത്തുന്നവർ അജ്മാനിൽ നിർമിച്ചതാണ് WhatsOrder.",
+      "Message us on WhatsApp. WhatsOrder is built in the UAE by people who run a cafe themselves.": "വാട്ട്സ്ആപ്പിൽ മെസേജ് ചെയ്യൂ. സ്വന്തമായി കഫേ നടത്തുന്നവർ യുഎഇയിൽ നിർമിച്ചതാണ് WhatsOrder.",
       "Put your menu on WhatsApp today.": "നിങ്ങളുടെ മെനു ഇന്നു തന്നെ വാട്ട്സ്ആപ്പിലാക്കൂ.",
       "Start your 14-day free trial, or message us and we'll set it up with you.": "14 ദിവസത്തെ സൗജന്യ ട്രയൽ തുടങ്ങൂ, അല്ലെങ്കിൽ മെസേജ് ചെയ്യൂ; ഞങ്ങൾ കൂടെ സെറ്റ് ചെയ്തുതരാം.",
       "Message us on WhatsApp": "വാട്ട്സ്ആപ്പിൽ മെസേജ് ചെയ്യൂ",
       "Prefer email?": "ഇമെയിൽ ആണോ ഇഷ്ടം?",
-      "Commission-free WhatsApp ordering for cafes and small restaurants. Built in Ajman.": "കഫേകൾക്കും ചെറുകിട റെസ്റ്ററന്റുകൾക്കും കമ്മീഷനില്ലാത്ത വാട്ട്സ്ആപ്പ് ഓർഡറിംഗ്. അജ്മാനിൽ നിർമിച്ചത്.",
+      "Commission-free WhatsApp ordering for cafes and small restaurants. Built in UAE.": "കഫേകൾക്കും ചെറുകിട റെസ്റ്ററന്റുകൾക്കും കമ്മീഷനില്ലാത്ത വാട്ട്സ്ആപ്പ് ഓർഡറിംഗ്. യുഎഇയിൽ നിർമിച്ചത്.",
       "Restaurant jobs": "റെസ്റ്ററന്റ് ജോലികൾ",
       "Post a job": "ജോലി പോസ്റ്റ് ചെയ്യൂ",
       "Privacy": "സ്വകാര്യത",
