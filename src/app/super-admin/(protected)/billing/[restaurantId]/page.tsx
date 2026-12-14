@@ -18,6 +18,7 @@ import {
   priceForBillingInterval,
   priceForSubscription,
   resolveEntitlements,
+  trialAccess,
   type PlanFeatureFlag
 } from "@/lib/billing";
 import { getBillingDetail, listActivePlans, type FeatureEvent } from "@/lib/billing-data";
@@ -142,7 +143,7 @@ export default async function BillingDetailPage({
             </label>
             <label className="flex items-center gap-2 self-end text-sm font-bold text-stone-700">
               <input className="h-4 w-4" name="start_trial" type="checkbox" />
-              Start as 30-day trial
+              Start as 14-day trial
             </label>
             <button
               className="focus-ring self-end rounded-lg bg-leaf px-4 py-2.5 text-sm font-black text-white"
@@ -303,6 +304,7 @@ export default async function BillingDetailPage({
             plan={plan}
             restaurantId={restaurant.id}
             status={subscription.status}
+            trialEndsAt={subscription.trial_ends_at}
           />
 
           <section className="mt-6 rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
@@ -600,16 +602,19 @@ function ContractPriceFields({
 function PlanFeaturesPanel({
   restaurantId,
   plan,
-  status,
+  status: billingStatus,
+  trialEndsAt,
   overrides,
   featureEvents
 }: {
   restaurantId: string;
   plan: Plan | null;
   status: SubscriptionStatus;
+  trialEndsAt: string | null;
   overrides: Record<string, unknown>;
   featureEvents: FeatureEvent[];
 }) {
+  const status = trialAccess({ status: billingStatus, trial_ends_at: trialEndsAt }, null).inTrial ? "trialing" : null;
   const planOnly = resolveEntitlements({
     planFeatures: plan?.features ?? null,
     planMonthlyAiImageLimit: plan?.monthly_ai_image_limit ?? null,
