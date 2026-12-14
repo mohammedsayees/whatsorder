@@ -41,7 +41,7 @@ type Store = {
     daily_summary_phone: string | null;
     daily_summary_phones?: string[] | null;
   }>;
-  existing: Record<string, { status: string } | null>;
+  existing: Record<string, { status: string; lease_token?: string; message_text?: string; delivery_results?: unknown[] } | null>;
   upserts: Array<Record<string, unknown>>;
   restaurantFilters: Record<string, unknown>;
 };
@@ -247,6 +247,27 @@ describe("runDailySummary", () => {
     expect(result).toMatchObject({ already_done: 0, sent: 1 });
     expect(store.upserts[2]).toMatchObject({ restaurant_id: "r1", status: "generated", delivery_status: "accepted" });
   });
+  it.each([
+    ["web_disconnected", false, 1],
+    ["no_open_service_window", false, 1],
+    ["accepted", true, 0],
+    ["delivery_error", false, 0]
+  ] as const)("recovers only definite pre-send skips (%s)", async (reason, delivered, count) => {
+    const store = emptyStore();
+    store.restaurants = [{ id: "r1", name: "A", owner_phone: "971500000001", daily_summary_phone: null }];
+    store.existing["r1|2026-06-25"] = {
+      status: "generated", lease_token: "old", message_text: "Saved recap",
+      delivery_results: [{ delivered, reason }]
+    };
+    hoisted.admin = makeAdmin(store);
+    await runDailySummary({ now: new Date("2026-06-26T08:00:00Z") });
+    expect(hoisted.send).toHaveBeenCalledTimes(count);
+    if (count) {
+      expect(store.upserts[0]).toMatchObject({ delivery_status: "sending" });
+      expect(hoisted.send.mock.calls[0][2]).toBe("Saved recap");
+    }
+  });
+
   it("does not report an undelivered recap as sent", async () => {
     const store = emptyStore();
     store.restaurants = [{ id: "r1", name: "A", owner_phone: "971500000001", daily_summary_phone: null }];
