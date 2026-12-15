@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { getSupabaseAdmin } from "@/lib/supabase";
 import { requireSuperAdmin } from "@/lib/super-admin-auth";
 import {
   assignPlan,
@@ -58,6 +59,19 @@ function finish(restaurantId: string, result: { ok: boolean; error?: string }, t
   }
   revalidateBilling(restaurantId);
   redirect(`/super-admin/billing/${restaurantId}?saved=${tab}`);
+}
+
+export async function activateFoundingAction(formData: FormData) {
+  const actor = await actorFromSession();
+  const id = field(formData, "restaurant_id");
+  const admin = getSupabaseAdmin();
+  if (!admin || !actor.userId || !/^[a-f0-9-]{36}$/i.test(id) || field(formData, "confirmed") !== "on") {
+    redirect("/super-admin/billing?error=Confirmation+required");
+  }
+  const { error } = await admin.rpc("activate_founding_starter", {
+    p_restaurant: id, p_actor: actor.userId
+  });
+  finish(id, error ? { ok: false, error: error.message } : { ok: true }, "plan");
 }
 
 export async function assignPlanAction(formData: FormData) {
