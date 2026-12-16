@@ -193,4 +193,63 @@ describe("computeDailyNumbers", () => {
       dow_trading_days: 4
     });
   });
+
+  it("uses the all-source total as sales and keeps app-order sales apart", async () => {
+    const rpc = vi.fn(async (name: string) => {
+      if (name === "daily_summary_numbers") {
+        return { data: legacyNumbers, error: null };
+      }
+      if (name === "daily_coach_insights") {
+        return {
+          data: {
+            summary_date: "2026-12-15",
+            day_basis: "business_day",
+            completed_order_count: 51,
+            completed_sales: 579,
+            order_sales: 579,
+            total_sales: "785.25",
+            marketplace_sales: {
+              total: 64,
+              orders: 2,
+              channels: [{ channel: "keeta", sales: 64, orders: 2 }],
+              unconfirmed_channels: []
+            },
+            unbilled_sales: { total: 142.25, entries: 2, by_payment: { cash: 59.75 } },
+            business_hours: {
+              opened_at: "2026-12-15T07:14:43Z",
+              closed_at: "2026-12-16T03:01:17Z",
+              is_open: false,
+              irregular: false,
+              first_order_at: null,
+              last_order_at: null
+            },
+            excluded_comparison_days: ["2026-11-17"],
+            avg_order_value: 11.35,
+            previous_day_count: 63,
+            last_week_count: 40,
+            same_weekday_average: 45,
+            cancelled_count: 0,
+            contact_count: 0,
+            marketable_count: 0,
+            repeat_customer_orders: 0,
+            new_customer_orders: 0,
+            periods: [],
+            location_insights: []
+          },
+          error: null
+        };
+      }
+      return { data: { top_items: [], payment_breakdown: {} }, error: null };
+    });
+    const admin = { rpc } as unknown as SupabaseClient;
+
+    const result = await computeDailyNumbers(admin, "restaurant-1", "2026-12-15");
+
+    expect(result.gross_revenue).toBe(785.25);
+    expect(result.order_sales).toBe(579);
+    expect(result.marketplace_sales?.total).toBe(64);
+    expect(result.unbilled_sales?.total).toBe(142.25);
+    expect(result.business_hours?.opened_at).toBe("2026-12-15T07:14:43Z");
+    expect(result.excluded_comparison_days).toEqual(["2026-11-17"]);
+  });
 });
