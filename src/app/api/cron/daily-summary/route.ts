@@ -3,11 +3,16 @@ import { NextResponse } from "next/server";
 
 import { runDailySummary } from "@/lib/daily-summary/run";
 
-// Daily Insight Job (BOH). Triggered by the Vercel cron schedule in vercel.json
-// at 03:00 UTC = 07:00 GST, with catch-up runs at 03:20 and 03:40 UTC: a run
-// stops starting new restaurants after ~200 s, and later runs claim only the
-// restaurants not yet summarised for the day (claims are idempotent). Guarded by CRON_SECRET so only the scheduler (or an
-// operator holding the secret) can run it. Fails closed if the secret is unset.
+// Daily Insight Job (BOH). Triggered by the Vercel cron schedule in vercel.json:
+// - ?job=coach at 08:00 UTC = 12:00 GST, with catch-up runs at 08:20 and
+//   08:40 UTC: a run stops starting new restaurants after ~200 s, and later
+//   runs claim only the restaurants not yet summarised for the day (claims are
+//   idempotent). Noon, not early morning, so late-closing business days are
+//   closed and their delivery-app and no-bill sales are entered first.
+// - ?job=staff at 03:00 UTC = 07:00 GST: the staff attendance summary.
+// With no job parameter both run (manual / operator use). Guarded by
+// CRON_SECRET so only the scheduler (or an operator holding the secret) can
+// run it. Fails closed if the secret is unset.
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 // Batch over all cafés + a model call each can exceed the default 10s budget.
@@ -27,10 +32,16 @@ async function handle(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const job = new URL(request.url).searchParams.get("job");
+  const runCoach = job !== "staff";
+  const runStaff = job !== "coach";
+
   try {
     const [summary] = await Promise.all([
-      runDailySummary(),
-      runStaffSummaries().catch(() => console.error("Staff summary queue unavailable"))
+      runCoach ? runDailySummary() : Promise.resolve(null),
+      runStaff
+        ? runStaffSummaries().catch(() => console.error("Staff summary queue unavailable"))
+        : Promise.resolve()
     ]);
     return NextResponse.json({ ok: true, summary });
   } catch (error) {

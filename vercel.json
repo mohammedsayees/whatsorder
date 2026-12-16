@@ -8,16 +8,20 @@
       "schedule": "0 3 * * *"
     },
     {
-      "path": "/api/cron/daily-summary",
+      "path": "/api/cron/daily-summary?job=staff",
       "schedule": "0 3 * * *"
     },
     {
-      "path": "/api/cron/daily-summary?pass=2",
-      "schedule": "20 3 * * *"
+      "path": "/api/cron/daily-summary?job=coach",
+      "schedule": "0 8 * * *"
     },
     {
-      "path": "/api/cron/daily-summary?pass=3",
-      "schedule": "40 3 * * *"
+      "path": "/api/cron/daily-summary?job=coach&pass=2",
+      "schedule": "20 8 * * *"
+    },
+    {
+      "path": "/api/cron/daily-summary?job=coach&pass=3",
+      "schedule": "40 8 * * *"
     },
     {
       "path": "/api/cron/demo-cleanup",
