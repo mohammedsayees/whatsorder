@@ -35,7 +35,7 @@ export function WhatsAppIntegrationPanel({
   connectorConfigured
 }: {
   integration: WhatsAppIntegration | null;
-  settings: WhatsAppChatbotSettings;
+  settings: WhatsAppChatbotSettings | null;
   qrDataUrl: string | null;
   connectorConfigured: boolean;
 }) {
@@ -166,6 +166,7 @@ export function WhatsAppIntegrationPanel({
         </p>
       </section>
 
+      {settings && <>
       <form
         action={settingsAction}
         className="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm"
@@ -354,6 +355,7 @@ export function WhatsAppIntegrationPanel({
           </div>
         ) : null}
       </form>
+      </>}
     </div>
   );
 }

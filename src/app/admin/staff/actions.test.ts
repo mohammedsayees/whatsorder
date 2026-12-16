@@ -122,7 +122,7 @@ describe("createStaffMemberAction", () => {
       status: "active",
       created_by_user_id: "user-1"
     });
-    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner", "manager"]);
+    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner", "manager"], { area: "staff" });
   });
 
   it("explains a duplicate WhatsApp number", async () => {
@@ -159,7 +159,7 @@ describe("saveStaffCompensationAction", () => {
 
     await saveStaffCompensationAction({}, form({ staff_id: staffId, pay_basis: "monthly", basic_amount: "2000" }));
 
-    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner"]);
+    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner"], { area: "staff" });
   });
 
   it("saves tenant-scoped amounts and a normalized IBAN", async () => {
@@ -269,7 +269,7 @@ describe("linkStaffDashboardLoginAction", () => {
     const { admin } = fakeAdmin({ "staff_members.update": { data: [{ id: staffId }] } });
     vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
     await linkStaffDashboardLoginAction({}, form({ staff_id: staffId, user_id: userId }));
-    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner"]);
+    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner"], { area: "staff" });
   });
 
   it("links an owner/manager login of this restaurant, scoped to the restaurant", async () => {
@@ -324,7 +324,7 @@ describe("saveStaffPagePinAction", () => {
     vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
     const result = await saveStaffPagePinAction({}, form({ pin: "2580", pin_confirm: "2580" }));
     expect(result).toEqual({ success: "PIN saved." });
-    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner"]);
+    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner"], { area: "staff" });
     expect(calls[0].filters).toEqual(expect.arrayContaining([["restaurant_id", restaurantId]]));
     expect(calls[0].filters.some(([column]) => column === "user_id")).toBe(true);
     expect(setStaffPagePin).toHaveBeenCalledWith(restaurantId, staffId, "2580");

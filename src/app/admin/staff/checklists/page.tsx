@@ -36,7 +36,7 @@ const card = "mt-6 rounded-lg border border-stone-200 bg-white p-5 shadow-sm";
 const RESULT_DAYS = 14;
 
 export default async function StaffChecklistsPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
-  const [session, query] = await Promise.all([requireRestaurantRole([...STAFF_MANAGEMENT_ROLES]), searchParams]);
+  const [session, query] = await Promise.all([requireRestaurantRole([...STAFF_MANAGEMENT_ROLES], { area: "staff" }), searchParams]);
   const restaurant = session.restaurant;
   const today = staffToday(restaurant);
   const fromDate = addDays(today, -(RESULT_DAYS - 1));

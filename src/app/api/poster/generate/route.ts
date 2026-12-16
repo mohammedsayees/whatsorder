@@ -99,7 +99,7 @@ function parseSubjectRef(value: unknown): PosterSubjectRef | null {
 
 export async function POST(request: Request) {
   const resolution = await resolveRestaurantAdminSession();
-  if (!resolution.session) {
+  if (!resolution.session || resolution.session.restaurant.staff_only) {
     return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
   }
   if (!MARKETING_ROLES.has(resolution.session.role)) {

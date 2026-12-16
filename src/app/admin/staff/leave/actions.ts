@@ -39,7 +39,7 @@ function field(formData: FormData, key: string, maxLength: number) {
 }
 
 function managers() {
-  return requireRestaurantRole([...STAFF_MANAGEMENT_ROLES]);
+  return requireRestaurantRole([...STAFF_MANAGEMENT_ROLES], { area: "staff" });
 }
 
 function requireAdmin() {
@@ -171,7 +171,7 @@ export async function cancelApprovedLeaveAction(formData: FormData) {
 
 /** Owner only: give (or take back) annual leave days for one staff member, with a reason. */
 export async function addLeaveAdjustmentAction(_previous: LeaveFormState, formData: FormData): Promise<LeaveFormState> {
-  const session = await requireRestaurantRole([...STAFF_SALARY_ROLES]);
+  const session = await requireRestaurantRole([...STAFF_SALARY_ROLES], { area: "staff" });
   const staffId = field(formData, "staff_id", 80);
   if (!UUID_PATTERN.test(staffId)) return { error: "Choose a staff member." };
   const days = Number(field(formData, "days", 8));

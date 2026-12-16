@@ -132,7 +132,7 @@ describe("payroll is owner-only", () => {
     vi.mocked(getSupabaseAdmin).mockReturnValue(fakeAdmin().admin as never);
     vi.mocked(buildPayrollCandidates).mockResolvedValue({ candidates: [], missingSalary: [] } as never);
     await preparePayrollAction({}, form({ month: "2026-11" }));
-    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner"]);
+    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner"], { area: "staff" });
   });
 });
 

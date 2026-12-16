@@ -30,7 +30,7 @@ function range(request: Pick<LeaveRequest, "start_date" | "end_date">) {
 const card = "mt-6 rounded-lg border border-stone-200 bg-white p-5 shadow-sm";
 
 export default async function StaffLeavePage() {
-  const session = await requireRestaurantRole([...STAFF_MANAGEMENT_ROLES]);
+  const session = await requireRestaurantRole([...STAFF_MANAGEMENT_ROLES], { area: "staff" });
   const today = staffToday(session.restaurant);
   const year = Number(today.slice(0, 4));
   const [{ staff }, requests, adjustments] = await Promise.all([

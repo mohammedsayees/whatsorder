@@ -132,16 +132,20 @@ export const getTenantAccess = cache(async function getTenantAccess(
   const plan = snapshot.plan ?? null;
 
   const trial = trialAccess(subscription, plan?.max_staff ?? null);
+  // Staff never inherits the Growth trial, contract overrides or POS default.
+  const staffOnly = plan?.code === "staff";
+  const status = staffOnly && subscription.status === "trialing" && !trial.inTrial
+    ? "suspended" : subscription.status;
   const entitlements = resolveEntitlements({
-    planFeatures: plan?.features ?? null,
+    planFeatures: staffOnly ? { pos: false } : plan?.features ?? null,
     planMonthlyAiImageLimit: plan?.monthly_ai_image_limit ?? null,
-    overrides: subscription.feature_overrides ?? null,
-    status: trial.inTrial ? "trialing" : null
+    overrides: staffOnly ? null : subscription.feature_overrides ?? null,
+    status: trial.inTrial && !staffOnly ? "trialing" : null
   });
 
   return {
-    access: deriveAccessLevel(subscription.status),
-    status: subscription.status,
+    access: deriveAccessLevel(status),
+    status,
     plan_code: plan?.code ?? null,
     plan_name: plan?.name ?? null,
     plan_features: entitlements.features,
@@ -1094,6 +1098,12 @@ export async function changeStatusManually(
     patch.grace_until = null;
     patch.cancel_at_period_end = false;
     patch.cancelled_at = null;
+    if (subscription.trial_ends_at && (await fetchPlan(admin, subscription.plan_id))?.code === "staff") {
+      const cycle = billingCycleFor(subscription.billing_interval, today());
+      patch.billing_cycle_start = cycle.start;
+      patch.billing_cycle_end = cycle.end;
+      patch.trial_ends_at = null;
+    }
   } else if (toStatus === "cancelled") {
     patch.cancelled_at = new Date().toISOString();
   }
@@ -1254,7 +1264,7 @@ export async function runDailyBilling(now: Date = new Date()): Promise<BillingCr
     failed: 0
   };
 
-  // 1. Trial conversion (except monthly Starter): trial elapsed → active, enrolled into a cycle.
+  // 1. Trial conversion (except Staff and monthly Starter): trial elapsed → active, enrolled into a cycle.
   //    Monthly: stub days until the next 1st are free; the first invoice
   //    issues on the next renewal pass. Yearly: the new cycle runs a full year,
   //    so its invoice must issue now — otherwise the first year is never
@@ -1270,10 +1280,10 @@ export async function runDailyBilling(now: Date = new Date()): Promise<BillingCr
     try {
       const plan = await fetchPlan(admin, subscription.plan_id);
       if (!plan) throw new Error("Plan not found");
-      if (plan.code === "starter" && subscription.billing_interval === "monthly") {
+      if (plan.code === "staff" || (plan.code === "starter" && subscription.billing_interval === "monthly")) {
         const end = subscription.trial_ends_at;
         if (!end || !Number.isFinite(Date.parse(end))) throw new Error("Invalid trial end");
-        if (now.getTime() < Date.parse(end) + 72 * 3600000) continue;
+        if (plan.code !== "staff" && now.getTime() < Date.parse(end) + 72 * 3600000) continue;
 
         // Skip if support activated, extended or changed the plan during this run.
         const { data, error } = await admin.from("subscriptions")
@@ -1283,13 +1293,13 @@ export async function runDailyBilling(now: Date = new Date()): Promise<BillingCr
           .eq("status", "trialing")
           .eq("trial_ends_at", end)
           .eq("plan_id", subscription.plan_id)
-          .eq("billing_interval", "monthly")
+          .eq("billing_interval", subscription.billing_interval)
           .select("id")
           .maybeSingle();
         if (error) throw new Error(error.message);
         if (data) {
           summary.suspended += 1;
-          await logStatusEvent(admin, subscription, "suspended", "Trial grace ended without activation", CRON_ACTOR);
+          await logStatusEvent(admin, subscription, "suspended", plan.code === "staff" ? "Staff trial ended without activation" : "Trial grace ended without activation", CRON_ACTOR);
         }
         continue;
       }

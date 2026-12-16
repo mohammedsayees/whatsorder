@@ -1,3 +1,5 @@
+import { staffDayCounts } from "@/lib/staff-summary";
+import { STAFF_CAPACITY } from "@/lib/staff-product";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment } from "react";
@@ -44,12 +46,15 @@ export default async function AdminStaffPage({
   searchParams: Promise<{ show?: string }>;
 }) {
   const [session, query] = await Promise.all([
-    requireRestaurantRole([...STAFF_MANAGEMENT_ROLES]),
+    requireRestaurantRole([...STAFF_MANAGEMENT_ROLES], { area: "staff" }),
     searchParams
   ]);
   const restaurant = session.restaurant;
   const today = staffToday(restaurant);
-  const { staff, documents, linkFor } = await getStaffDirectory(session.restaurantId);
+  const [{ staff, documents, linkFor }, counts] = await Promise.all([
+    getStaffDirectory(session.restaurantId),
+    restaurant.staff_only ? staffDayCounts(session.restaurantId, today).catch(() => null) : null
+  ]);
   const alerts = documentAlerts(staff, documents, today);
   const showLeft = query.show === "all";
   const visible = showLeft ? staff : staff.filter((member) => member.status !== "left");
@@ -85,6 +90,24 @@ export default async function AdminStaffPage({
         </Link>
       </div>
       <p className="mt-2 max-w-3xl text-sm text-stone-600">Profiles, documents and private staff links for your team.</p>
+      {restaurant.staff_only && (
+        <section className="mt-5 rounded-2xl border border-stone-200 bg-white p-5" aria-label="Today’s attendance">
+          <div className="flex flex-wrap justify-between gap-2 font-bold">
+            <h2>Today · {dateLabel(today)}</h2>
+            <span>{staff.length - leftCount} of {STAFF_CAPACITY} employees</span>
+          </div>
+          {counts ? <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[["Scheduled", counts.scheduled], ["Attended", counts.attended], ["Late", counts.late], ["Absent", counts.absent]].map(([label, value]) => (
+              <div className="rounded-xl bg-stone-50 p-3" key={label}>
+                <dt className="text-sm text-stone-600">{label}</dt>
+                <dd className="text-2xl font-black">{value}</dd>
+              </div>
+            ))}
+          </dl> : <p>Attendance totals are temporarily unavailable.</p>}
+          {staff.length === 0 && <p className="mt-3 text-sm">Add your first employee, share their private link and set the café location under Attendance. WhatsApp is optional.</p>}
+          {canSeePay && <Link href="/admin/integrations/whatsapp" className="mt-3 inline-block text-sm font-bold text-leaf">Set up WhatsApp alerts →</Link>}
+        </section>
+      )}
       <nav
         aria-label="Staff tools"
         className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"

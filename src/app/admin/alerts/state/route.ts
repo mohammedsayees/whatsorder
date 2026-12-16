@@ -15,7 +15,7 @@ const privateResponseHeaders = { "Cache-Control": "private, no-store" };
 export async function GET() {
   const session = await getRestaurantAdminSession();
 
-  if (!session || session.restaurant.jobs_only) {
+  if (!session || session.restaurant.staff_only || session.restaurant.jobs_only) {
     return NextResponse.json(
       { error: "not_authenticated" },
       { status: 401, headers: privateResponseHeaders }

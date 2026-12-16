@@ -29,7 +29,7 @@ function logFailure(action: string, restaurantId: string, error: unknown) {
 }
 
 export async function payInvoiceByCardAction(formData: FormData) {
-  const session = await requireRestaurantRole([...BILLING_ROLES]);
+  const session = await requireRestaurantRole([...BILLING_ROLES], { area: "billing" });
   const invoiceId = String(formData.get("invoice_id") ?? "").slice(0, 80);
   let url: string;
   try {
@@ -50,7 +50,7 @@ export async function payInvoiceByCardAction(formData: FormData) {
 }
 
 export async function addBillingCardAction() {
-  const session = await requireRestaurantRole([...BILLING_ROLES]);
+  const session = await requireRestaurantRole([...BILLING_ROLES], { area: "billing" });
   let url: string;
   try {
     url = await createCardSetupUrl({
@@ -68,7 +68,7 @@ export async function addBillingCardAction() {
 }
 
 export async function setAutopayAction(formData: FormData) {
-  const session = await requireRestaurantRole([...BILLING_ROLES]);
+  const session = await requireRestaurantRole([...BILLING_ROLES], { area: "billing" });
   try {
     await setAutopay(session.restaurantId, formData.get("enabled") === "true", session.userId);
   } catch (error) {
@@ -79,7 +79,7 @@ export async function setAutopayAction(formData: FormData) {
 }
 
 export async function removeBillingCardAction() {
-  const session = await requireRestaurantRole([...BILLING_ROLES]);
+  const session = await requireRestaurantRole([...BILLING_ROLES], { area: "billing" });
   try {
     await removeBillingCard(session.restaurantId);
   } catch (error) {

@@ -1,3 +1,5 @@
+import { StaffShell } from "@/components/admin/StaffShell";
+import { staffWorkspacePath, STAFF_HOME } from "@/lib/staff-product";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/admin/AdminShell";
@@ -16,7 +18,7 @@ import { dashboardAppMetadata } from "@/lib/dashboard-app-metadata";
 export const metadata = dashboardAppMetadata;
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const session = await requireRestaurantAdmin({ allowJobsOnly: true });
+  const session = await requireRestaurantAdmin({ allowJobsOnly: true, area: "layout" });
   const jobsOnly = session.restaurant.jobs_only === true;
   const pathname = (await headers()).get("x-whatsorder-pathname") ?? "/admin";
   const isJobsPath = pathname === "/admin/jobs" || pathname.startsWith("/admin/jobs/");
@@ -33,6 +35,17 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     emailState === "pending" &&
     (session.role === "owner" || session.role === "restaurant_admin") &&
     Boolean(session.owner.owner_email);
+
+  if (session.restaurant.staff_only) {
+    const owner = canViewBilling(session.role);
+    if (session.role === "staff" || pathname === "/admin/staff-unavailable") {
+      return <StaffShell name={session.restaurant.name} owner={false}>
+        <main className="mx-auto max-w-xl p-6">Use your private staff link or ask your owner to check access.</main>
+      </StaffShell>;
+    }
+    if (!staffWorkspacePath(pathname, owner)) redirect(STAFF_HOME);
+    return <StaffShell name={session.restaurant.name} owner={owner}>{children}</StaffShell>;
+  }
 
   const [
     cookieStore,

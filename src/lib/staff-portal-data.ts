@@ -70,7 +70,7 @@ async function findLink(token: string) {
   const admin = getSupabaseAdmin();
   if (!admin) throw new Error("unavailable");
   const { data, error } = await admin
-    .from("staff_portal_links")
+    .from("enabled_staff_links")
     .select("staff_id,restaurant_id,device_hash,last_seen_at")
     .eq("token_hash", sha256(token))
     .maybeSingle();

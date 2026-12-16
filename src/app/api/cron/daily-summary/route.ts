@@ -1,3 +1,4 @@
+import { runStaffSummaries } from "@/lib/staff-summary";
 import { NextResponse } from "next/server";
 
 import { runDailySummary } from "@/lib/daily-summary/run";
@@ -27,7 +28,10 @@ async function handle(request: Request) {
   }
 
   try {
-    const summary = await runDailySummary();
+    const [summary] = await Promise.all([
+      runDailySummary(),
+      runStaffSummaries().catch(() => console.error("Staff summary queue unavailable"))
+    ]);
     return NextResponse.json({ ok: true, summary });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Daily summary cron failed.";

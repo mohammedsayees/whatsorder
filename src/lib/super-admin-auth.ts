@@ -1,3 +1,5 @@
+import { staffEnabled, STAFF_HOME, STAFF_BILLING } from "@/lib/staff-product";
+import { getTenantAccess } from "@/lib/billing-data";
 import "server-only";
 
 import { cache } from "react";
@@ -224,7 +226,7 @@ export async function getRestaurantAdminSession() {
   return resolution.session;
 }
 
-type RestaurantAccessOptions = { allowJobsOnly?: boolean };
+type RestaurantAccessOptions = { allowJobsOnly?: boolean; area?: "layout" | "staff" | "billing" | "connection" };
 
 export async function requireRestaurantAdmin(options: RestaurantAccessOptions = {}) {
   const resolution = await resolveRestaurantAdminSession();
@@ -251,6 +253,15 @@ export async function requireRestaurantAdmin(options: RestaurantAccessOptions = 
     redirect("/admin/jobs");
   }
 
+  const { restaurant, restaurantId, role } = resolution.session;
+  if (restaurant.staff_only && !options.area) redirect(STAFF_HOME);
+  if (options.area === "staff" || (restaurant.staff_only && options.area === "connection")) {
+    const access = await getTenantAccess(restaurantId);
+    if (restaurant.staff_only && (access.plan_code !== "staff" || !staffEnabled(access))) {
+      redirect(role === "owner" || role === "restaurant_admin" ? STAFF_BILLING : "/admin/staff-unavailable");
+    }
+    if (!restaurant.staff_only && !staffEnabled(access)) redirect("/admin/upgrade?feature=pos");
+  }
   return resolution.session;
 }
 

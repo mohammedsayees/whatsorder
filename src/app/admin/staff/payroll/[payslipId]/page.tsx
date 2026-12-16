@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "Payslip" };
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function AdminPayslipPage({ params }: { params: Promise<{ payslipId: string }> }) {
-  const [session, { payslipId }] = await Promise.all([requireRestaurantRole([...STAFF_SALARY_ROLES]), params]);
+  const [session, { payslipId }] = await Promise.all([requireRestaurantRole([...STAFF_SALARY_ROLES], { area: "staff" }), params]);
   if (!UUID_PATTERN.test(payslipId)) notFound();
   const payslip = await getPayslip(session.restaurantId, payslipId);
   if (!payslip) notFound();

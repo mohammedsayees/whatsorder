@@ -55,7 +55,7 @@ export default async function AdminStaffMemberPage({
   searchParams: Promise<{ added?: string }>;
 }) {
   const [session, { id }, query] = await Promise.all([
-    requireRestaurantRole([...STAFF_MANAGEMENT_ROLES]),
+    requireRestaurantRole([...STAFF_MANAGEMENT_ROLES], { area: "staff" }),
     params,
     searchParams
   ]);

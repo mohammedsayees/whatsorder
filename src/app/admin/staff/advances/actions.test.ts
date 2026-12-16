@@ -112,7 +112,7 @@ describe("decideAdvanceAction", () => {
     vi.mocked(sendRiderWhatsApp).mockResolvedValue({ delivered: true, reason: "accepted", messageId: "m" });
 
     const result = await decideAdvanceAction({}, form({ advance_id: advanceId, decision: "approve", amount: "300" }));
-    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner"]);
+    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner"], { area: "staff" });
     expect(result.success).toContain("Approved");
     const update = calls.find((call) => call.op === "update");
     expect(update?.args[0]).toMatchObject({ status: "approved", amount_fils: 30000, decided_by_user_id: "user-1" });
@@ -165,7 +165,7 @@ describe("advance limit", () => {
     expect(calls.at(-1)?.args[0]).toMatchObject({ restaurant_id: restaurantId, advance_limit_percent: 40 });
     await saveAdvanceLimitAction({}, form({ limit_percent: "" }));
     expect(calls.at(-1)?.args[0]).toMatchObject({ advance_limit_percent: null });
-    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner"]);
+    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner"], { area: "staff" });
   });
 });
 

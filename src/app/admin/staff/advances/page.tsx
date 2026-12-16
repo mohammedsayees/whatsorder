@@ -37,14 +37,14 @@ export const metadata: Metadata = { title: "Salary advances" };
 const card = "mt-6 rounded-lg border border-stone-200 bg-white p-5 shadow-sm";
 
 export default async function StaffAdvancesPage() {
-  const session = await requireRestaurantRole([...STAFF_SALARY_ROLES]);
+  const session = await requireRestaurantRole([...STAFF_SALARY_ROLES], { area: "staff" });
   const today = staffToday(session.restaurant);
   const admin = getSupabaseAdmin();
   const [{ staff }, advances, repayments, openShift, limitPercent] = await Promise.all([
     getStaffDirectory(session.restaurantId),
     getAdvances(session.restaurantId),
     getRepayments(session.restaurantId),
-    admin
+    admin && !session.restaurant.staff_only
       ? admin.from("restaurant_shifts").select("id").eq("restaurant_id", session.restaurantId).eq("status", "open").maybeSingle()
       : Promise.resolve({ data: null }),
     getAdvanceLimitPercent(session.restaurantId)
@@ -214,7 +214,7 @@ export default async function StaffAdvancesPage() {
       <section aria-label="Record an advance" className={card}>
         <h2 className="text-lg font-black">Record an advance already given</h2>
         <p className="mt-1 text-sm text-stone-600">
-          For money handed over without a request. Cash from the till is added to the open shift as a paid-out.
+          For money handed over without a request. {!session.restaurant.staff_only && "Cash from the till is added to the open shift as a paid-out."}
         </p>
         <div className="mt-3">
           <RecordAdvanceForm

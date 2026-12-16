@@ -8,7 +8,7 @@ const runOwnerCheck = vi.fn(async (..._args: unknown[]) => ({ alerted: 1, remind
 const runDeadlineCheck = vi.fn(async (..._args: unknown[]) => ({ alerted: 1 }));
 const runBreakCheck = vi.fn(async (..._args: unknown[]) => ({ alerted: 1 }));
 const runMissedCheck = vi.fn(async (..._args: unknown[]) => ({ alerted: 0 }));
-const posAllowed = vi.fn(async (..._args: unknown[]) => true);
+const staffChecksAllowed = vi.fn(async (..._args: unknown[]) => true);
 let integrations: Array<{ restaurant_id: string; connector_session_id: string }> = [];
 const filters: Array<[string, unknown]> = [];
 
@@ -29,7 +29,7 @@ vi.mock("@/lib/staff-checklist-data", () => ({
 vi.mock("@/lib/staff-breaks-data", () => ({
   runBreakOverrunCheck: (...args: unknown[]) => runBreakCheck(...args)
 }));
-vi.mock("@/lib/plan-gates", () => ({ posAllowed: (...args: unknown[]) => posAllowed(...args) }));
+vi.mock("@/lib/plan-gates", () => ({ staffChecksAllowed: (...args: unknown[]) => staffChecksAllowed(...args) }));
 vi.mock("@/lib/supabase", () => ({
   getSupabaseAdmin: () => ({
     from: () => {
@@ -70,8 +70,8 @@ describe("POST /api/whatsapp-web/staff-check", () => {
     runBreakCheck.mockClear();
     runOwnerCheck.mockClear();
     runDeadlineCheck.mockClear();
-    posAllowed.mockClear();
-    posAllowed.mockResolvedValue(true);
+    staffChecksAllowed.mockClear();
+    staffChecksAllowed.mockResolvedValue(true);
     filters.length = 0;
     integrations = [{ restaurant_id: A, connector_session_id: "sess-a" }];
   });
@@ -119,7 +119,7 @@ describe("POST /api/whatsapp-web/staff-check", () => {
       { restaurant_id: A, connector_session_id: "sess-a" },
       { restaurant_id: B, connector_session_id: "sess-b" }
     ];
-    posAllowed.mockImplementation(async (id) => id !== A);
+    staffChecksAllowed.mockImplementation(async (id) => id !== A);
     runCheck.mockRejectedValueOnce(new Error("boom"));
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const response = await POST(

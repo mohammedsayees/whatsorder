@@ -15,6 +15,7 @@ export const GROUP_JID_PATTERN = /^\d{5,30}(-\d{1,20})?@g\.us$/;
 export type LateRules = {
   alertPhones: string[];
   /** A WhatsApp group (the restaurant's linked number is in it) that also gets alerts. */
+  dailySummaryEnabled?: boolean;
   alertGroupJid: string | null;
   alertGroupName: string | null;
   /** Alert when someone's shift started `noShowMinutes` ago and they haven't clocked in. */
