@@ -31,7 +31,7 @@ export default async function RestaurantAdminLoginPage({
   ]);
 
   if (session) {
-    redirect("/admin");
+    redirect(session.restaurant.staff_only ? "/admin/staff" : "/admin");
   }
 
   const whatsAppOn = isOwnerWhatsAppCodeEnabled();

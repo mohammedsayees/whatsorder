@@ -8,7 +8,7 @@ export default async function SetRestaurantPasswordPage({
   searchParams: Promise<{ error?: string; verified?: string }>;
 }) {
   const [session, query] = await Promise.all([
-    requireRestaurantAdmin({ allowJobsOnly: true }),
+    requireRestaurantAdmin({ allowJobsOnly: true, area: "password" }),
     searchParams
   ]);
 
@@ -26,7 +26,7 @@ export default async function SetRestaurantPasswordPage({
         <h1 className="mt-5 text-2xl font-black">Create your password</h1>
         <p className="mt-2 text-sm leading-6 text-stone-600">
           Activate access for <strong>{session.restaurant.name}</strong>. You will use this password
-          with {session.email} at the employer login.
+          with {session.email} when you sign in.
         </p>
         {query.error ? (
           <p className="mt-5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700">

@@ -104,6 +104,7 @@ export async function loginRestaurantAdminAction(formData: FormData) {
     redirect(`/admin-login?error=${encodeURIComponent(messages[resolution.issue])}`);
   }
 
+  if (resolution.session.restaurant.staff_only) redirect("/admin/staff");
   redirect("/admin");
 }
 
@@ -196,5 +197,6 @@ export async function verifyOwnerWhatsAppCodeAction(formData: FormData) {
       `/admin-login?error=${encodeURIComponent("This number is not linked to an active restaurant. Contact WhatsOrder support.")}`
     );
   }
+  if (resolution.session.restaurant.staff_only) redirect("/admin/staff");
   redirect("/admin?signed_in=whatsapp");
 }

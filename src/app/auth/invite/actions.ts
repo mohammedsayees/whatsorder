@@ -212,9 +212,10 @@ export async function setRestaurantOwnerPasswordAction(formData: FormData) {
 
   const { data: restaurant } = await admin
     .from("restaurants")
-    .select("jobs_only")
+    .select("jobs_only,staff_only")
     .eq("id", membership.restaurant_id)
     .maybeSingle();
 
+  if (restaurant?.staff_only) redirect("/admin/staff");
   redirect(restaurant?.jobs_only ? "/admin/jobs/new?welcome=1" : "/admin?welcome=1");
 }
