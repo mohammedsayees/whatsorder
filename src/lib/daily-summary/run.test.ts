@@ -136,9 +136,9 @@ function emptyStore(): Store {
 }
 
 describe("dubaiDateString", () => {
-  it("returns yesterday's Dubai date for a 07:00 GST run", () => {
-    // 03:00 UTC == 07:00 Asia/Dubai on 2026-06-27.
-    const now = new Date("2026-06-27T03:00:00.000Z");
+  it("returns yesterday's Dubai date for the 12:00 GST run", () => {
+    // 08:00 UTC == 12:00 Asia/Dubai on 2026-06-27.
+    const now = new Date("2026-06-27T08:00:00.000Z");
     expect(dubaiDateString(now, -1)).toBe("2026-06-26");
   });
 
