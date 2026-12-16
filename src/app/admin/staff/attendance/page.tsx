@@ -19,6 +19,7 @@ import {
   LOCATION_STATUS_LABELS,
   dayAttendance,
   isFlaggedLocation,
+  isOverlongSession,
   isStaleOpenSession,
   isoToLocal,
   summarizeDays,
@@ -358,7 +359,10 @@ export default async function StaffAttendancePage({
             <tbody className="divide-y divide-stone-100">
               {relevant.map((member) => {
                 const summary = summarizeDays(dates.map((day) => dayFor(member.id, day)));
-                const toCheck = summary.flaggedPunches + summary.missingClockOuts;
+                const overlong = sessions.filter(
+                  (s) => s.staff_id === member.id && dates.includes(s.work_date) && isOverlongSession(s)
+                ).length;
+                const toCheck = summary.flaggedPunches + summary.missingClockOuts + overlong;
                 return (
                   <tr key={member.id}>
                     <td className="px-3 py-2 font-black">{member.full_name}</td>
@@ -425,6 +429,11 @@ export default async function StaffAttendancePage({
                                 <>
                                   <span className="font-bold">{time(s.clock_out_at)}</span>
                                   <LocationBadge distance={s.out_distance_m} status={s.out_location_status} />
+                                  {isOverlongSession(s) ? (
+                                    <span className="ml-1 rounded bg-rose-50 px-1 text-[11px] font-bold text-rose-700">
+                                      Clocked out {shortDate(isoToLocal(s.clock_out_at, utcOffset).date)} · forgot to clock out? Use Fix
+                                    </span>
+                                  ) : null}
                                 </>
                               ) : isStaleOpenSession(s, nowIso) ? (
                                 <span className="font-bold text-rose-700">no clock-out</span>
@@ -461,6 +470,9 @@ export default async function StaffAttendancePage({
                           <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-black text-amber-900">
                             Left {formatDuration(day.earlyLeaveMinutes)} early
                           </span>
+                        ) : null}
+                        {daySessions.some(isOverlongSession) ? (
+                          <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-black text-rose-700">Shift too long</span>
                         ) : null}
                         {day.missingClockOut ? (
                           <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-black text-rose-700">Missing clock-out</span>

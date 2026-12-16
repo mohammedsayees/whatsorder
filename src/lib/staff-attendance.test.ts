@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  isOverlongSession,
+  overlapMessage,
   blockedClockMessage,
   classifyLocation,
   clockLocationDecision,
@@ -341,5 +343,23 @@ describe("autoMissedClockOutMessage", () => {
     expect(
       autoMissedClockOutMessage({ restaurantName: "Chai Xpress", staffName: "Firoz", clockIn: "4:05 PM", shiftEnd: null })
     ).toContain("(in at 4:05 PM).");
+  });
+});
+
+describe("forgotten clock-outs", () => {
+  it("flags finished sessions longer than the stale cut-off", () => {
+    expect(isOverlongSession({ clock_in_at: "2026-12-14T07:03:00Z", clock_out_at: "2026-12-16T08:40:00Z" })).toBe(true);
+    expect(isOverlongSession({ clock_in_at: "2026-12-14T07:00:00Z", clock_out_at: "2026-12-14T19:00:00Z" })).toBe(false);
+    expect(isOverlongSession({ clock_in_at: "2026-12-14T07:00:00Z", clock_out_at: null })).toBe(false);
+  });
+
+  it("names the clashing shift in the overlap message", () => {
+    const fmt = (iso: string) => iso.slice(0, 16);
+    expect(
+      overlapMessage({ work_date: "2026-12-14", clock_in_at: "2026-12-14T07:03", clock_out_at: "2026-12-16T08:40" }, fmt)
+    ).toBe("This overlaps their 14 Dec shift (2026-12-14T07:03 to 2026-12-16T08:40). Fix that shift first: open 14 Dec and use Fix.");
+    expect(overlapMessage({ work_date: "2026-12-14", clock_in_at: "2026-12-14T07:03", clock_out_at: null }, fmt)).toContain(
+      "still clocked in"
+    );
   });
 });

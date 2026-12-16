@@ -47,7 +47,7 @@ function fakeAdmin(results: Record<string, { data?: unknown; error?: unknown }> 
         return builder;
       };
     }
-    for (const filter of ["eq", "neq", "is", "in", "gte", "lte", "lt"]) {
+    for (const filter of ["eq", "neq", "is", "in", "gte", "lte", "lt", "or", "order", "limit"]) {
       builder[filter] = (column: string, value: unknown) => {
         call.filters.push([`${filter}:${column}`, value]);
         return builder;

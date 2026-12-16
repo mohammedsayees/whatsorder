@@ -7,7 +7,7 @@
 
 import { haversineKm } from "@/lib/geo";
 import type { LeaveType } from "@/lib/staff-leave";
-import { parseClock, shiftSpan, type RosterEntry } from "@/lib/staff-roster";
+import { parseClock, shiftSpan, shortDate, type RosterEntry } from "@/lib/staff-roster";
 
 export const DEFAULT_ATTENDANCE_RADIUS_M = 100;
 /** A reported position this imprecise can't confirm where the phone is. */
@@ -354,6 +354,14 @@ export type AttendanceSession = {
   out_distance_m: number | null;
 };
 
+/**
+ * A finished session longer than the stale cut-off: almost always a forgotten
+ * clock-out that was closed much later (e.g. at the next day's "clock in" tap).
+ */
+export function isOverlongSession(session: Pick<AttendanceSession, "clock_in_at" | "clock_out_at">) {
+  return Boolean(session.clock_out_at) && minutesBetween(session.clock_in_at, session.clock_out_at!) > STALE_OPEN_SESSION_HOURS * 60;
+}
+
 export function isStaleOpenSession(session: Pick<AttendanceSession, "clock_in_at" | "clock_out_at">, nowIso: string) {
   return !session.clock_out_at && minutesBetween(session.clock_in_at, nowIso) > STALE_OPEN_SESSION_HOURS * 60;
 }
@@ -508,4 +516,18 @@ export function rangesOverlap(
   const aEnd = a.end ? Date.parse(a.end) : Number.POSITIVE_INFINITY;
   const bEnd = b.end ? Date.parse(b.end) : Number.POSITIVE_INFINITY;
   return Date.parse(a.start) < bEnd && Date.parse(b.start) < aEnd;
+}
+
+/**
+ * Overlap error that names the clashing session, so the manager knows which
+ * day to open and fix. `format` renders an instant in restaurant time.
+ */
+export function overlapMessage(
+  other: Pick<AttendanceSession, "work_date" | "clock_in_at" | "clock_out_at">,
+  format: (iso: string) => string
+): string {
+  const span = other.clock_out_at
+    ? `${format(other.clock_in_at)} to ${format(other.clock_out_at)}`
+    : `${format(other.clock_in_at)}, still clocked in`;
+  return `This overlaps their ${shortDate(other.work_date)} shift (${span}). Fix that shift first: open ${shortDate(other.work_date)} and use Fix.`;
 }
