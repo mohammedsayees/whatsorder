@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildDailyCoach, isDailyPeriodOpen, withDailyCoach } from "./coach";
+import { buildDailyCoach, isDailyPeriodOpen, orderingStyle, withDailyCoach } from "./coach";
 import type { DailyNumbers, DailyPeriodInsight } from "./types";
 
 function period(
@@ -451,5 +451,110 @@ describe("day-level actions", () => {
     });
     expect(coach.top_actions.map((entry) => entry.priority)).toEqual([90, 58, 54]);
     expect(coach.top_actions[0].period_key).toBe("lunch");
+  });
+});
+
+describe("advice follows how the restaurant takes orders", () => {
+  // Night is weak: 4 orders against a usual 12, and Mini Smash Burger leads.
+  const weakNight = (checkout: number, otherCheckout = checkout) => [
+    period("night", "Night", {
+      order_count: 4,
+      baseline_order_count: 12,
+      baseline_trading_days: 3,
+      top_item: { name: "Mini Smash Burger", qty: 3 },
+      checkout_order_count: Math.min(4, checkout),
+      checkout_contact_count: 0
+    }),
+    period("evening", "Evening", {
+      order_count: 18,
+      baseline_order_count: 18,
+      baseline_trading_days: 3,
+      checkout_order_count: otherCheckout,
+      checkout_contact_count: otherCheckout
+    })
+  ];
+
+  it("detects a counter, online or mixed restaurant from self-checkout share", () => {
+    expect(orderingStyle(weakNight(0))).toBe("counter");
+    expect(orderingStyle(weakNight(4, 18))).toBe("online");
+    expect(orderingStyle(weakNight(2, 9))).toBe("mixed");
+  });
+
+  it("is unknown without checkout counts or with too few orders", () => {
+    expect(orderingStyle([period("night", "Night")])).toBe("unknown");
+    expect(
+      orderingStyle([
+        period("night", "Night", { order_count: 2, checkout_order_count: 0 })
+      ])
+    ).toBe("unknown");
+  });
+
+  it("gives counter advice when staff ring up the orders", () => {
+    const coach = buildDailyCoach(numbers(weakNight(0)));
+    expect(coach.ordering_style).toBe("counter");
+    const night = coach.top_actions.find((action) => action.period_key === "night");
+    expect(night?.action).toBe(
+      "Put Mini Smash Burger on a board at the counter and the entrance during night, and have staff suggest it with one add-on to every customer."
+    );
+    expect(night?.action).not.toContain("top of the menu");
+  });
+
+  it("keeps menu advice when customers order from the menu themselves", () => {
+    const coach = buildDailyCoach(numbers(weakNight(4, 18)));
+    expect(coach.ordering_style).toBe("online");
+    const night = coach.top_actions.find((action) => action.period_key === "night");
+    expect(night?.action).toBe(
+      "Place Mini Smash Burger at the top of the menu during night and pair it with one relevant add-on."
+    );
+  });
+
+  it("covers both the menu and the counter for a mixed restaurant", () => {
+    const coach = buildDailyCoach(numbers(weakNight(2, 9)));
+    const night = coach.top_actions.find((action) => action.period_key === "night");
+    expect(night?.action).toContain("top of the menu");
+    expect(night?.action).toContain("have the counter suggest it");
+  });
+
+  it("says 'after midnight', not 'during after midnight'", () => {
+    const coach = buildDailyCoach(
+      numbers([
+        period("midnight", "After midnight", {
+          order_count: 7,
+          baseline_order_count: 12,
+          baseline_trading_days: 3,
+          checkout_order_count: 0,
+          checkout_contact_count: 0
+        })
+      ])
+    );
+    expect(coach.top_actions[0]?.action).toBe(
+      "Put Karak Tea on a board at the counter and the entrance after midnight, and have staff suggest it with one add-on to every customer."
+    );
+  });
+
+  it("words falling items, rising items and combos for a counter restaurant", () => {
+    const coach = buildDailyCoach({
+      ...numbers(weakNight(0)),
+      item_faller: { name: "Chicken Chilly Porotta", this_week: 36, prev_week: 64 },
+      item_riser: { name: "Karak Tea", this_week: 265, prev_week: 180 },
+      top_combo: { a: "Karak Tea", b: "Keema Porotta", count: 4 }
+    });
+    const all = [
+      ...coach.top_actions,
+      ...buildDailyCoach({
+        ...numbers([]),
+        periods: weakNight(0).map((p) => ({ ...p, baseline_order_count: p.order_count })),
+        item_faller: { name: "Chicken Chilly Porotta", this_week: 36, prev_week: 64 },
+        item_riser: { name: "Karak Tea", this_week: 265, prev_week: 180 },
+        top_combo: { a: "Karak Tea", b: "Keema Porotta", count: 4 }
+      }).top_actions
+    ].map((action) => action.action);
+    expect(all).toContain(
+      "Have staff suggest Chicken Chilly Porotta for a few days and put it on the counter board; if it does not recover, consider dropping it to keep preparation simple."
+    );
+    expect(all).toContain(
+      "Make Karak Tea + Keema Porotta a combo at one simple price, add it as one menu item so staff can ring it up in one tap, and have staff offer it at the counter."
+    );
+    expect(all.join(" ")).not.toContain("top of the menu");
   });
 });

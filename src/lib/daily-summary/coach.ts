@@ -199,6 +199,38 @@ function periodStatus(period: DailyPeriodInsight): DailyCoachPeriodStatus {
   return "normal";
 }
 
+/**
+ * How the restaurant took the day's orders, which decides how advice is
+ * worded. "counter": staff ring orders up (orders.source = 'staff'), so the
+ * customer never sees the digital menu and menu placement does nothing; advice
+ * is about what staff suggest and what is on display. "online": customers
+ * order themselves from the menu or link (source = 'customer'), so menu
+ * placement is the lever. "mixed": both. "unknown": payloads without
+ * checkout counts, or too few orders to tell; worded as before (menu).
+ */
+export type OrderingStyle = "counter" | "online" | "mixed" | "unknown";
+
+// Share of customer self-checkout orders at or above which the day is
+// "online", and at or below which it is "counter".
+export const ONLINE_SHARE_FOR_STYLE = 0.7;
+export const COUNTER_SHARE_FOR_STYLE = 0.3;
+const MIN_ORDERS_FOR_STYLE = 5;
+
+export function orderingStyle(periods: DailyPeriodInsight[] | undefined): OrderingStyle {
+  let orders = 0;
+  let checkout = 0;
+  for (const period of periods ?? []) {
+    if (typeof period.checkout_order_count !== "number") return "unknown";
+    orders += Number(period.order_count) || 0;
+    checkout += Number(period.checkout_order_count) || 0;
+  }
+  if (orders < MIN_ORDERS_FOR_STYLE) return "unknown";
+  const share = checkout / orders;
+  if (share >= ONLINE_SHARE_FOR_STYLE) return "online";
+  if (share <= COUNTER_SHARE_FOR_STYLE) return "counter";
+  return "mixed";
+}
+
 function periodAction(
   period: DailyPeriodInsight,
   fields: Pick<DailyCoachAction, "priority" | "kind" | "evidence" | "action">
@@ -206,8 +238,14 @@ function periodAction(
   return { period_key: period.key, period_label: period.label, ...fields };
 }
 
-function recommendationForPeriod(period: DailyPeriodInsight): DailyCoachAction {
+function recommendationForPeriod(
+  period: DailyPeriodInsight,
+  style: OrderingStyle = "unknown"
+): DailyCoachAction {
   const signals = periodSignals(period);
+  // "during night", but "after midnight" (not "during after midnight").
+  const when =
+    period.key === "midnight" ? "after midnight" : `during ${period.label.toLowerCase()}`;
   const { orders, baseline } = signals;
   const topItem = period.top_item?.name;
   const topArea = period.top_delivery_area?.area;
@@ -242,9 +280,7 @@ function recommendationForPeriod(period: DailyPeriodInsight): DailyCoachAction {
       priority: 90,
       kind: "demand",
       evidence,
-      action: topItem
-        ? `Place ${topItem} at the top of the menu during ${period.label.toLowerCase()} and pair it with one relevant add-on.`
-        : `Feature one available item during ${period.label.toLowerCase()} before considering a discount.`
+      action: weakDemandAction(style, when, topItem)
     });
   }
 
@@ -253,9 +289,7 @@ function recommendationForPeriod(period: DailyPeriodInsight): DailyCoachAction {
       priority: 82,
       kind: "basket",
       evidence: `Average order value was below this period's usual level.`,
-      action: topItem
-        ? `Pair ${topItem} with one relevant add-on and keep the choice simple.`
-        : "Place one relevant add-on beside the period's leading item."
+      action: basketAction(style, when, topItem)
     });
   }
 
@@ -311,9 +345,74 @@ function recommendationForPeriod(period: DailyPeriodInsight): DailyCoachAction {
     kind: "protect",
     evidence,
     action: topItem
-      ? `Keep ${topItem} visible and collect more data before changing price or promotions.`
+      ? `Keep ${topItem} ${
+          style === "counter" ? "ready and on display" : "visible"
+        } and collect more data before changing price or promotions.`
       : "No change recommended until there is more evidence."
   });
+}
+
+// ── Wording by ordering style ──────────────────────────────────────────────
+
+function weakDemandAction(style: OrderingStyle, when: string, topItem?: string) {
+  if (!topItem) {
+    return style === "counter"
+      ? `Have staff suggest one ready item to every customer ${when} before considering a discount.`
+      : `Feature one available item ${when} before considering a discount.`;
+  }
+  switch (style) {
+    case "counter":
+      return `Put ${topItem} on a board at the counter and the entrance ${when}, and have staff suggest it with one add-on to every customer.`;
+    case "mixed":
+      return `Place ${topItem} at the top of the menu ${when}, and have the counter suggest it with one add-on to walk-in customers.`;
+    default:
+      return `Place ${topItem} at the top of the menu ${when} and pair it with one relevant add-on.`;
+  }
+}
+
+function basketAction(style: OrderingStyle, when: string, topItem?: string) {
+  if (style === "counter") {
+    return topItem
+      ? `Have staff offer one add-on with every ${topItem} ${when}; one simple question at the counter is enough.`
+      : `Have staff offer one add-on with the most-ordered item ${when}.`;
+  }
+  const menu = topItem
+    ? `Pair ${topItem} with one relevant add-on and keep the choice simple.`
+    : "Place one relevant add-on beside the period's leading item.";
+  return style === "mixed" ? `${menu} At the counter, have staff offer the same add-on.` : menu;
+}
+
+function fallerAction(style: OrderingStyle, name: string) {
+  switch (style) {
+    case "counter":
+      return `Have staff suggest ${name} for a few days and put it on the counter board; if it does not recover, consider dropping it to keep preparation simple.`;
+    case "mixed":
+      return `Feature ${name} near the top of the menu and have the counter suggest it for a few days; if it does not recover, retire it to keep the menu tight.`;
+    default:
+      return `Feature ${name} near the top of the menu for a few days; if it does not recover, retire it to keep the menu tight.`;
+  }
+}
+
+function riserAction(style: OrderingStyle, name: string) {
+  switch (style) {
+    case "counter":
+      return `Make ${name} the hero: keep it prepped and in stock through the busiest period and put it first on the counter board.`;
+    case "mixed":
+      return `Make ${name} the hero: list it first on the menu, put it on the counter board and keep it in stock through the busiest period.`;
+    default:
+      return `Make ${name} the hero: list it first and keep it in stock through the busiest period.`;
+  }
+}
+
+function comboAction(style: OrderingStyle, a: string, b: string) {
+  switch (style) {
+    case "counter":
+      return `Make ${a} + ${b} a combo at one simple price, add it as one menu item so staff can ring it up in one tap, and have staff offer it at the counter.`;
+    case "mixed":
+      return `Offer ${a} + ${b} as a named combo at one simple price on the menu, and have staff offer it at the counter.`;
+    default:
+      return `Offer ${a} + ${b} as a named combo at one simple price to lift basket size.`;
+  }
 }
 
 function dayAction(
@@ -342,7 +441,8 @@ function isMaterialItemMove(larger: number, smaller: number) {
  */
 function dayLevelActions(
   numbers: DailyNumbers,
-  restaurant?: CoachRestaurant | null
+  restaurant: CoachRestaurant | null | undefined,
+  style: OrderingStyle
 ): DailyCoachAction[] {
   const actions: DailyCoachAction[] = [];
 
@@ -390,7 +490,7 @@ function dayLevelActions(
         evidence: `${faller.name} sold ${units(faller.this_week)} this week, down from ${units(
           faller.prev_week
         )} the week before.`,
-        action: `Feature ${faller.name} near the top of the menu for a few days; if it does not recover, retire it to keep the menu tight.`
+        action: fallerAction(style, faller.name)
       })
     );
   }
@@ -408,7 +508,7 @@ function dayLevelActions(
         evidence: `${combo.a} and ${combo.b} were ordered together in ${combo.count} orders.${
           aovFalling ? " Average order value is down this week versus last week." : ""
         }`,
-        action: `Offer ${combo.a} + ${combo.b} as a named combo at one simple price to lift basket size.`
+        action: comboAction(style, combo.a, combo.b)
       })
     );
   }
@@ -428,7 +528,7 @@ function dayLevelActions(
         evidence: `${riser.name} sold ${units(riser.this_week)} this week, up from ${units(
           riser.prev_week
         )} the week before.`,
-        action: `Make ${riser.name} the hero: list it first and keep it in stock through the busiest period.`
+        action: riserAction(style, riser.name)
       })
     );
   }
@@ -464,6 +564,7 @@ export function buildDailyCoach(
   numbers: DailyNumbers,
   restaurant?: CoachRestaurant | null
 ): DailyCoach {
+  const style = orderingStyle(numbers.periods);
   const coachedPeriods: DailyCoachPeriod[] = (numbers.periods ?? [])
     .map((period) => {
       const isOpen = isDailyPeriodOpen(
@@ -471,7 +572,7 @@ export function buildDailyCoach(
         numbers.summary_date,
         restaurant
       );
-      const recommendation = recommendationForPeriod(period);
+      const recommendation = recommendationForPeriod(period, style);
       const outsideConfiguredHours = !isOpen && period.order_count > 0;
       return {
         ...period,
@@ -497,14 +598,18 @@ export function buildDailyCoach(
           evidence: period.evidence,
           action: period.action
         }
-      : recommendationForPeriod(period)
+      : recommendationForPeriod(period, style)
   );
 
-  const candidates = [...periodCandidates, ...dayLevelActions(numbers, restaurant)]
+  const candidates = [...periodCandidates, ...dayLevelActions(numbers, restaurant, style)]
     .filter((recommendation) => recommendation.priority >= MIN_ACTION_PRIORITY)
     .toSorted((first, second) => second.priority - first.priority);
 
-  return { periods: coachedPeriods, top_actions: selectTopActions(candidates) };
+  return {
+    periods: coachedPeriods,
+    top_actions: selectTopActions(candidates),
+    ordering_style: style
+  };
 }
 
 export function withDailyCoach(
