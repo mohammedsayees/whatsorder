@@ -1,12 +1,13 @@
 import "server-only";
 
 import { formatCurrency } from "@/lib/currency";
+import { formatRestaurantShortDateTime } from "@/lib/date-time";
 import { sendRiderWhatsApp } from "@/lib/rider-whatsapp";
 import { advanceDecisionMessage, parseAdvanceAmount, type SalaryAdvance } from "@/lib/staff-advances";
 import { getAdvance, getAdvanceRoom } from "@/lib/staff-advances-data";
 import { fromFils } from "@/lib/staff-payroll";
 import { getRestaurantLocalization } from "@/lib/localization";
-import { LOCATION_STATUS_LABELS, isoToLocal, rangesOverlap, type AttendanceSession } from "@/lib/staff-attendance";
+import { LOCATION_STATUS_LABELS, isoToLocal, overlapMessage, rangesOverlap, type AttendanceSession } from "@/lib/staff-attendance";
 import { CLOCK_REQUEST_COLUMNS, SESSION_COLUMNS, type ClockRequest } from "@/lib/staff-attendance-data";
 import { closeChecklistRuns } from "@/lib/staff-checklist-data";
 import { LEAVE_COLUMNS, hasOverlappingLeave } from "@/lib/staff-leave-data";
@@ -208,17 +209,20 @@ export async function decideLeaveRequest(
   };
 }
 
-/** Sessions starting within 2 days either side: enough to find overlaps. */
-export async function staffSessionsAround(restaurantId: string, staffId: string, aroundIso: string) {
-  const from = new Date(Date.parse(aroundIso) - 2 * 86_400_000).toISOString();
-  const to = new Date(Date.parse(aroundIso) + 2 * 86_400_000).toISOString();
-  const { data, error } = await requireAdmin()
+/**
+ * Sessions that could overlap [startIso, endIso] (open end = still working):
+ * any that start before the range ends and end (or are still open) after it
+ * starts. Catches long forgotten clock-outs that began days earlier.
+ */
+export async function staffSessionsAround(restaurantId: string, staffId: string, startIso: string, endIso: string | null = null) {
+  let query = requireAdmin()
     .from("staff_attendance_sessions")
     .select(SESSION_COLUMNS)
     .eq("restaurant_id", restaurantId)
     .eq("staff_id", staffId)
-    .gte("clock_in_at", from)
-    .lte("clock_in_at", to);
+    .or(`clock_out_at.is.null,clock_out_at.gt.${new Date(startIso).toISOString()}`);
+  if (endIso) query = query.lt("clock_in_at", new Date(endIso).toISOString());
+  const { data, error } = await query.order("clock_in_at", { ascending: true }).limit(50);
   if (error) throw new Error("Attendance could not be loaded.");
   return (data ?? []) as AttendanceSession[];
 }
@@ -263,8 +267,12 @@ export async function decideClockRequest(
   if (!request || request.status !== "pending") return { error: "This request was already handled." };
   if (input.decision === "approve" && request.intent === "in") {
     const nearby = await staffSessionsAround(restaurantId, request.staff_id, request.requested_at);
-    if (nearby.some((other) => rangesOverlap({ start: request.requested_at, end: null }, { start: other.clock_in_at, end: other.clock_out_at }))) {
-      return { error: "This overlaps attendance already recorded for them. Reject it, or fix the day view." };
+    const clash = nearby.find((other) =>
+      rangesOverlap({ start: request.requested_at, end: null }, { start: other.clock_in_at, end: other.clock_out_at })
+    );
+    if (clash) {
+      const message = overlapMessage(clash, (iso) => formatRestaurantShortDateTime(iso, decider.restaurant));
+      return { error: `${message} Or reject this request.` };
     }
   }
 

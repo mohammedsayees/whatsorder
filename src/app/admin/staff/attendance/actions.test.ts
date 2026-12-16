@@ -47,7 +47,7 @@ function fakeAdmin(results: Record<string, { data?: unknown; error?: unknown }> 
         return builder;
       };
     }
-    for (const passthrough of ["select", "gte", "lte", "lt", "is"]) builder[passthrough] = () => builder;
+    for (const passthrough of ["select", "gte", "lte", "lt", "is", "or", "order", "limit"]) builder[passthrough] = () => builder;
     builder.eq = (column: string, value: unknown) => {
       call.filters.push([column, value]);
       return builder;
@@ -138,6 +138,27 @@ describe("addAttendanceSessionAction", () => {
     });
     vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
     expect((await addAttendanceSessionAction({}, form(values))).error).toContain("overlaps");
+    expect(calls.some((c) => c.op === "insert")).toBe(false);
+  });
+
+  it("names the clashing shift, e.g. a forgotten clock-out from days before", async () => {
+    const { admin, calls } = fakeAdmin({
+      "staff_members.select": { data: { id: staffId, joining_date: "2025-01-01", leaving_date: null } },
+      "staff_attendance_sessions.list": {
+        data: [
+          {
+            ...existing,
+            work_date: "2026-11-30",
+            clock_in_at: "2026-11-30T07:03:00.000Z",
+            clock_out_at: "2026-12-03T08:40:00.000Z"
+          }
+        ]
+      }
+    });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    const error = (await addAttendanceSessionAction({}, form(values))).error ?? "";
+    expect(error).toContain("30 Nov shift");
+    expect(error).toContain("Fix");
     expect(calls.some((c) => c.op === "insert")).toBe(false);
   });
 

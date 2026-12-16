@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { formatRestaurantTime } from "@/lib/date-time";
+import { formatRestaurantShortDateTime, formatRestaurantTime } from "@/lib/date-time";
 import { getRestaurantLocalization } from "@/lib/localization";
 import { STAFF_MANAGEMENT_ROLES, STAFF_SALARY_ROLES } from "@/lib/staff";
 import { parseLateRules } from "@/lib/staff-late";
@@ -14,6 +14,7 @@ import {
   fromLocalInputValue,
   isoToLocal,
   missedClockOutMessage,
+  overlapMessage,
   parseReportedPosition,
   rangesOverlap,
   type AttendanceSession
@@ -272,9 +273,12 @@ export async function addAttendanceSessionAction(
     return { error: "They weren't employed on that date." };
   }
 
-  const existing = await staffSessions(session.restaurantId, staffId, times.clockIn);
-  if (existing.some((other) => rangesOverlap({ start: times.clockIn, end: times.clockOut }, { start: other.clock_in_at, end: other.clock_out_at }))) {
-    return { error: "This overlaps attendance already recorded for them." };
+  const existing = await staffSessions(session.restaurantId, staffId, times.clockIn, times.clockOut);
+  const clash = existing.find((other) =>
+    rangesOverlap({ start: times.clockIn, end: times.clockOut }, { start: other.clock_in_at, end: other.clock_out_at })
+  );
+  if (clash) {
+    return { error: overlapMessage(clash, (iso) => formatRestaurantShortDateTime(iso, session.restaurant)) };
   }
 
   const { data, error } = await admin
@@ -342,15 +346,14 @@ export async function editAttendanceSessionAction(
     return { error: "Nothing changed." };
   }
 
-  const existing = await staffSessions(session.restaurantId, before.staff_id, times.clockIn);
-  if (
-    existing.some(
-      (other) =>
-        other.id !== sessionId &&
-        rangesOverlap({ start: times.clockIn, end: times.clockOut }, { start: other.clock_in_at, end: other.clock_out_at })
-    )
-  ) {
-    return { error: "This overlaps other attendance recorded for them." };
+  const existing = await staffSessions(session.restaurantId, before.staff_id, times.clockIn, times.clockOut);
+  const clash = existing.find(
+    (other) =>
+      other.id !== sessionId &&
+      rangesOverlap({ start: times.clockIn, end: times.clockOut }, { start: other.clock_in_at, end: other.clock_out_at })
+  );
+  if (clash) {
+    return { error: overlapMessage(clash, (iso) => formatRestaurantShortDateTime(iso, session.restaurant)) };
   }
 
   const clockingOut = !before.clock_out_at && Boolean(times.clockOut);
