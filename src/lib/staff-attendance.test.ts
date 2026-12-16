@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  autoClockOutMessage,
+  findAutoClockOuts,
+  parseAutoClockOutHours,
+  selfReportedClockOutMessage,
   isOverlongSession,
   overlapMessage,
   blockedClockMessage,
@@ -338,7 +342,7 @@ describe("autoMissedClockOutMessage", () => {
     expect(
       autoMissedClockOutMessage({ restaurantName: "Chai Xpress", staffName: "Firoz", clockIn: "4:05 PM", shiftEnd: "4:00 AM" })
     ).toBe(
-      "⏰ Chai Xpress: Firoz hasn't clocked out (in at 4:05 PM, shift ended 4:00 AM).\nFiroz, if you've left, clock out on your staff page now. Managers can fix the time on the Attendance page."
+      "⏰ Chai Xpress: Firoz hasn't clocked out (in at 4:05 PM, shift ended 4:00 AM).\nFiroz, if you've left, open your staff page, tap Clock out and choose \"I left earlier\". Managers can fix the time on the Attendance page."
     );
     expect(
       autoMissedClockOutMessage({ restaurantName: "Chai Xpress", staffName: "Firoz", clockIn: "4:05 PM", shiftEnd: null })
@@ -360,6 +364,80 @@ describe("forgotten clock-outs", () => {
     ).toBe("This overlaps their 14 Dec shift (2026-12-14T07:03 to 2026-12-16T08:40). Fix that shift first: open 14 Dec and use Fix.");
     expect(overlapMessage({ work_date: "2026-12-14", clock_in_at: "2026-12-14T07:03", clock_out_at: null }, fmt)).toContain(
       "still clocked in"
+    );
+  });
+});
+
+describe("selfReportedClockOutMessage", () => {
+  it("names the shift and the time they say they left", () => {
+    expect(
+      selfReportedClockOutMessage({ restaurantName: "Chai Xpress", staffName: "Sahil", day: "14 Dec", clockIn: "11:03 AM", leftAt: "11:00 PM (14 Dec)" })
+    ).toBe(
+      "⏰ Chai Xpress: Sahil forgot to clock out (14 Dec, in at 11:03 AM).\nThey entered that they left at 11:00 PM (14 Dec). Check it on the Attendance page and use Fix if it's wrong."
+    );
+  });
+});
+
+describe("findAutoClockOuts", () => {
+  const dubai = "+04:00";
+  // Hannan, 4pm–4am shift on 15 Dec (ends 16 Dec 00:00Z); clocked in 5:07 pm Dubai.
+  const open = { id: "s1", staff_id: "hannan", work_date: "2026-12-15", clock_in_at: "2026-12-15T13:07:00.000Z", clock_out_at: null };
+  const night = { staff_id: "hannan", work_date: "2026-12-15", entry_kind: "shift" as const, start_time: "16:00:00", end_time: "04:00:00" };
+  const find = (nowIso: string, extra: Array<typeof night> = [], hours: number | null = 6) =>
+    findAutoClockOuts({ sessions: [open], entries: [night, ...extra], nowIso, utcOffset: dubai, hours });
+
+  it("waits the set hours after the rostered end, then closes at the shift end", () => {
+    // 7:17 am Dubai: 3.3h after the 4 am end. Still a real late night: left alone.
+    expect(find("2026-12-16T03:17:00.000Z")).toEqual([]);
+    // 10:00 am Dubai: 6h after.
+    expect(find("2026-12-16T06:00:00.000Z")).toEqual([
+      {
+        session: { id: "s1", staff_id: "hannan", work_date: "2026-12-15", clock_in_at: open.clock_in_at },
+        clockOutAt: "2026-12-16T00:00:00.000Z"
+      }
+    ]);
+  });
+
+  it("closes as soon as their next rostered shift starts, if that is sooner", () => {
+    const early = { ...night, work_date: "2026-12-16", start_time: "08:00:00", end_time: "16:00:00" };
+    // 8:30 am Dubai on 16 Dec: only 4.5h after the end, but the next shift has started.
+    expect(find("2026-12-16T04:30:00.000Z", [early])).toHaveLength(1);
+    expect(find("2026-12-16T03:30:00.000Z", [early])).toEqual([]);
+  });
+
+  it("is off with no hours, and never touches unrostered or closed shifts", () => {
+    expect(find("2026-12-17T00:00:00.000Z", [], null)).toEqual([]);
+    expect(
+      findAutoClockOuts({ sessions: [open], entries: [], nowIso: "2026-12-17T00:00:00.000Z", utcOffset: dubai, hours: 6 })
+    ).toEqual([]);
+    expect(
+      findAutoClockOuts({
+        sessions: [{ ...open, clock_out_at: "2026-12-16T01:00:00.000Z" }],
+        entries: [night],
+        nowIso: "2026-12-17T00:00:00.000Z",
+        utcOffset: dubai,
+        hours: 6
+      })
+    ).toEqual([]);
+  });
+});
+
+describe("parseAutoClockOutHours", () => {
+  it("accepts 2–12 hours or off", () => {
+    expect(parseAutoClockOutHours("6")).toEqual({ ok: true, value: 6 });
+    expect(parseAutoClockOutHours("")).toEqual({ ok: true, value: null });
+    expect(parseAutoClockOutHours("1").ok).toBe(false);
+    expect(parseAutoClockOutHours("13").ok).toBe(false);
+    expect(parseAutoClockOutHours("6.5").ok).toBe(false);
+  });
+});
+
+describe("autoClockOutMessage", () => {
+  it("says when they were clocked out and how to fix it", () => {
+    expect(
+      autoClockOutMessage({ restaurantName: "Chai Xpress", staffName: "Hannan", day: "15 Dec", clockIn: "5:07 PM", shiftEnd: "4:00 AM (16 Dec)", hours: 6 })
+    ).toBe(
+      "⏰ Chai Xpress: Hannan didn't clock out (15 Dec, in at 5:07 PM).\nClocked out automatically at 4:00 AM (16 Dec), the end of their rostered shift, after 6 hours. Use Fix on the Attendance page if they stayed later."
     );
   });
 });

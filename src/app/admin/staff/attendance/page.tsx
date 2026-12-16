@@ -4,6 +4,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
 import {
   AddAttendanceForm,
   AttendanceSessionEditor,
+  AutoClockOutForm,
   BreakSettingsForm,
   CafeLocationForm,
   ClockRequestDecisionForm,
@@ -56,6 +57,7 @@ import { describeDeductionRule, firstShiftWindow } from "@/lib/staff-late";
 import { BREAK_ALERT_MODE_LABELS, breakMinutesBySession, overrunMinutes, type StaffBreak } from "@/lib/staff-breaks";
 import { getBreakSettings, getBreaksForSessions } from "@/lib/staff-breaks-data";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
+import { getAutoClockOutHours, runAutoClockOut } from "@/lib/staff-auto-clock-out";
 
 export const dynamic = "force-dynamic";
 
@@ -115,6 +117,9 @@ export default async function StaffAttendancePage({
   const to = weekView ? addDays(weekStart, 6) : date;
   const nowIso = new Date().toISOString();
 
+  // Close shifts left open past the auto clock-out time before showing the day. Never blocks the page.
+  await runAutoClockOut(session.restaurantId, nowIso).catch(() => null);
+
   const statsFrom = addDays(today, -13);
   const [staff, entries, sessions, openSessions, cafeInfo, corrections, leave, lateRules, clockRequests, recentSessions] =
     await Promise.all([
@@ -129,9 +134,10 @@ export default async function StaffAttendancePage({
     getPendingClockRequests(session.restaurantId),
     getAttendanceSessions(session.restaurantId, statsFrom, today)
   ]);
-  const [breaks, breakSettings] = await Promise.all([
+  const [breaks, breakSettings, autoClockOutHours] = await Promise.all([
     getBreaksForSessions(session.restaurantId, [...sessions, ...openSessions].map((s) => s.id)),
-    getBreakSettings(session.restaurantId)
+    getBreakSettings(session.restaurantId),
+    getAutoClockOutHours(session.restaurantId)
   ]);
   const breakTotals = breakMinutesBySession(breaks, nowIso);
   const openBreakBySession = new Map<string, StaffBreak>(
@@ -440,7 +446,11 @@ export default async function StaffAttendancePage({
                               ) : (
                                 <span className="font-bold text-leaf">now</span>
                               )}
-                              {s.in_source === "manager" || s.out_source === "manager" ? (
+                              {s.out_source === "auto" ? (
+                                <span className="ml-1 rounded bg-amber-100 px-1 text-[11px] font-bold text-amber-900">
+                                  Auto clock-out at shift end · use Fix if they stayed later
+                                </span>
+                              ) : s.in_source === "manager" || s.out_source === "manager" ? (
                                 <span className="ml-1 text-[11px] text-stone-500">(entered by manager)</span>
                               ) : null}
                               {breakLabel(s.id) ? (
@@ -551,6 +561,22 @@ export default async function StaffAttendancePage({
           </div>
         ) : (
           <p className="mt-2 text-xs font-bold text-stone-500">Only the owner can change these rules.</p>
+        )}
+      </section>
+
+      <section aria-label="Automatic clock-out" className={cardClass} id="auto-clock-out">
+        <h2 className="text-lg font-black">Automatic clock-out</h2>
+        <p className="mt-1 text-sm text-stone-600">
+          {autoClockOutHours
+            ? `If someone is still clocked in ${autoClockOutHours} hours after their rostered shift ends (or when their next shift starts, if sooner), they're clocked out at the shift end, so forgetting never adds paid hours. Managers and the group are told, and the day shows "Auto clock-out". Use Fix if they really stayed later. Shifts with no roster are never clocked out automatically.`
+            : "Off. Shifts stay open until someone clocks out or a manager uses Fix."}
+        </p>
+        {canViewStaffSalaries(session.role) ? (
+          <div className="mt-4">
+            <AutoClockOutForm hours={autoClockOutHours} />
+          </div>
+        ) : (
+          <p className="mt-2 text-xs font-bold text-stone-500">Only the owner can change this.</p>
         )}
       </section>
 

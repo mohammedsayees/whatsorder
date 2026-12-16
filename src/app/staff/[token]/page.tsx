@@ -21,7 +21,7 @@ import {
   type TeamClockItem,
   type TeamLeaveItem
 } from "@/components/staff/TeamRequestsCard";
-import { LOCATION_STATUS_LABELS, type LocationStatus } from "@/lib/staff-attendance";
+import { LOCATION_STATUS_LABELS, isStaleOpenSession, toLocalInputValue, type LocationStatus } from "@/lib/staff-attendance";
 import { hasStaffPagePin } from "@/lib/staff-page-pin";
 import {
   getOpenTeamFeedback,
@@ -34,6 +34,7 @@ import { staffPushPublicKey } from "@/lib/staff-push";
 import {
   getCafeLocation,
   getLatestDecidedClockRequest,
+  getAttendanceSessions,
   getOpenSession,
   getPendingClockRequests,
   getShiftReminderSettings
@@ -77,6 +78,7 @@ import { getPublishedRosterForStaff } from "@/lib/staff-roster-data";
 import { ADVANCE_STATUS_LABELS, advanceBalances, type AdvanceRepayment, type SalaryAdvance } from "@/lib/staff-advances";
 import { getAdvanceRoom, getAdvances, getRepayments } from "@/lib/staff-advances-data";
 import { getRestaurantLocalization } from "@/lib/localization";
+import { runAutoClockOut } from "@/lib/staff-auto-clock-out";
 import {
   FEEDBACK_CATEGORY_LABELS,
   FEEDBACK_STATUSES,
@@ -159,6 +161,8 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
   } catch {
     pendingClock = null;
   }
+  // Close a shift left open past the auto clock-out time first. Never blocks the page.
+  await runAutoClockOut(restaurant.id, new Date().toISOString()).catch(() => null);
   try {
     [roster, openSession, leaveRequests, leaveAdjustments, payslips, advances, repayments] = await Promise.all([
       getPublishedRosterForStaff(restaurant.id, staff.id, [thisWeek, addDays(thisWeek, 7)]),
@@ -182,6 +186,22 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
     myFeedback = (await getMyFeedback(restaurant.id, staff.id)).slice(0, 8);
   } catch {
     myFeedback = [];
+  }
+  // Their latest shift was closed automatically: tell them, until they clock in again.
+  let autoClockedOut: string | null = null;
+  if (!openSession) {
+    try {
+      const recent = await getAttendanceSessions(restaurant.id, addDays(today, -2), today, staff.id);
+      const latest = [...recent].sort((a, b) => Date.parse(b.clock_in_at) - Date.parse(a.clock_in_at))[0];
+      if (latest?.out_source === "auto" && latest.clock_out_at) {
+        autoClockedOut = `${shortDate(latest.work_date)} shift: you were clocked out automatically at ${formatRestaurantTime(
+          latest.clock_out_at,
+          restaurant
+        )}, when it ended, because you didn't clock out. Stayed later? Tell your manager so they can fix it.`;
+      }
+    } catch {
+      autoClockedOut = null;
+    }
   }
   let openBreak: StaffBreak | null = null;
   if (openSession) {
@@ -361,9 +381,27 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
       <InstallStaffAppCard />
 
       <ClockCard
+        autoClockedOut={autoClockedOut}
         checklists={checklists.views}
         coveredByOthers={checklists.coveredByOthers}
-        clockedInSince={openSession ? formatRestaurantTime(openSession.clock_in_at, restaurant) : null}
+        clockedInSince={
+          openSession
+            ? openSession.work_date === today
+              ? formatRestaurantTime(openSession.clock_in_at, restaurant)
+              : `${shortDate(openSession.work_date)}, ${formatRestaurantTime(openSession.clock_in_at, restaurant)}`
+            : null
+        }
+        openShift={
+          openSession
+            ? {
+                clockInAt: openSession.clock_in_at,
+                otherDay: openSession.work_date !== today,
+                stale: isStaleOpenSession(openSession, new Date().toISOString()),
+                leftEarliest: toLocalInputValue(openSession.clock_in_at, getRestaurantLocalization(restaurant).utcOffset),
+                leftLatest: toLocalInputValue(new Date().toISOString(), getRestaurantLocalization(restaurant).utcOffset)
+              }
+            : null
+        }
         locationRequired={locationRequired}
         pendingRequest={
           pendingClock

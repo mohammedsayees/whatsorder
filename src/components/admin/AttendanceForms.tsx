@@ -4,7 +4,13 @@ import { useActionState, useState, useTransition } from "react";
 import { Loader2, LocateFixed } from "lucide-react";
 import { MAX_ALERT_PHONES, type LateRules } from "@/lib/staff-late";
 import { BREAK_ALERT_MODES, BREAK_ALERT_MODE_LABELS, type BreakSettings } from "@/lib/staff-breaks";
-import { CLOCK_LOCATION_MODES, CLOCK_LOCATION_MODE_LABELS, type ClockLocationMode } from "@/lib/staff-attendance";
+import {
+  AUTO_CLOCK_OUT_MAX_HOURS,
+  AUTO_CLOCK_OUT_MIN_HOURS,
+  CLOCK_LOCATION_MODES,
+  CLOCK_LOCATION_MODE_LABELS,
+  type ClockLocationMode
+} from "@/lib/staff-attendance";
 import {
   addAttendanceSessionAction,
   decideClockRequestAction,
@@ -12,6 +18,7 @@ import {
   loadWhatsAppGroupsAction,
   removeAttendanceSessionAction,
   saveAttendanceSettingsAction,
+  saveAutoClockOutAction,
   saveBreakSettingsAction,
   saveLateRulesAction,
   type AttendanceFormState,
@@ -534,6 +541,35 @@ export function BreakSettingsForm({ settings, hasGroup }: { settings: BreakSetti
         </button>
         <Feedback state={state} />
       </div>
+    </form>
+  );
+}
+
+const AUTO_CLOCK_OUT_CHOICES = Array.from(
+  { length: AUTO_CLOCK_OUT_MAX_HOURS - AUTO_CLOCK_OUT_MIN_HOURS + 1 },
+  (_, index) => AUTO_CLOCK_OUT_MIN_HOURS + index
+);
+
+/** Owner: when to close shifts nobody clocked out of. */
+export function AutoClockOutForm({ hours }: { hours: number | null }) {
+  const [state, formAction, pending] = useActionState(saveAutoClockOutAction, initialState);
+  return (
+    <form action={formAction} className="flex flex-wrap items-end gap-3">
+      <label className="text-xs font-bold text-stone-600">
+        Clock out automatically
+        <select className={inputClass} defaultValue={hours === null ? "" : String(hours)} name="auto_clock_out_hours">
+          {AUTO_CLOCK_OUT_CHOICES.map((choice) => (
+            <option key={choice} value={choice}>
+              {choice} hours after the shift ends
+            </option>
+          ))}
+          <option value="">Off</option>
+        </select>
+      </label>
+      <button className={`${buttonClass} bg-leaf text-white`} disabled={pending} type="submit">
+        {pending ? <Loader2 className="animate-spin" size={14} /> : null} Save
+      </button>
+      <Feedback state={state} />
     </form>
   );
 }
