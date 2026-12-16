@@ -3,10 +3,51 @@
 // computed in SQL; the TypeScript layer treats these as opaque and never
 // recomputes or rounds them — the LLM narration must not alter them either.
 
+// Sales the restaurant took outside billed orders, entered on the shift (see
+// daily_coach_insights). Absent on payloads that predate the all-sales
+// migration; then gross_revenue is billed orders only.
+export type DailyMarketplaceSales = {
+  total: number;
+  orders: number;
+  channels: Array<{ channel: string; sales: number; orders: number }>;
+  // Channels marked "unavailable" at close: their total was not confirmed.
+  unconfirmed_channels: string[];
+};
+
+export type DailyUnbilledSales = {
+  total: number;
+  entries: number;
+  by_payment: Record<string, number>;
+};
+
+// When the business day opened and closed (ISO timestamps), or, for a
+// restaurant that does not use shifts, its first and last completed order.
+export type DailyBusinessHours = {
+  opened_at: string | null;
+  closed_at: string | null;
+  // Still open when the report was built: close-time entries may be missing.
+  is_open: boolean;
+  // Ran longer than 36 hours (a shift left open): not a normal day.
+  irregular: boolean;
+  first_order_at: string | null;
+  last_order_at: string | null;
+};
+
 export type DailyNumbers = {
   summary_date: string; // ISO date in the restaurant's timezone, e.g. "2026-06-25"
   order_count: number;
+  // All sales for the day: billed orders + delivery-app totals + no-bill sales
+  // (business-day payloads from the all-sales migration on). Older payloads:
+  // billed orders only.
   gross_revenue: number;
+  // Completed billed orders only; avg_order_value is based on these.
+  order_sales?: number;
+  marketplace_sales?: DailyMarketplaceSales;
+  unbilled_sales?: DailyUnbilledSales;
+  business_hours?: DailyBusinessHours;
+  // Same-weekday comparison days left out of the baselines because their
+  // business day ran longer than 36 hours.
+  excluded_comparison_days?: string[];
   avg_order_value: number;
   prev_count: number;
   last_week_count: number;
@@ -154,6 +195,12 @@ export type DailyCoachRpcResult = {
   summary_date: string;
   completed_order_count: number;
   completed_sales: number;
+  order_sales?: number;
+  total_sales?: number;
+  marketplace_sales?: DailyMarketplaceSales;
+  unbilled_sales?: DailyUnbilledSales;
+  business_hours?: DailyBusinessHours;
+  excluded_comparison_days?: string[];
   avg_order_value: number;
   previous_day_count: number;
   last_week_count: number;

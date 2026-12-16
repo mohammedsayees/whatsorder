@@ -102,7 +102,14 @@ export async function computeDailyNumbers(
     ...legacy,
     summary_date: coach.summary_date,
     order_count: coach.completed_order_count,
-    gross_revenue: coach.completed_sales,
+    // All-source total when the payload has it, so the coach matches the
+    // shift close report; billed orders alone on older payloads.
+    gross_revenue: optionalNumber(coach.total_sales) ?? coach.completed_sales,
+    order_sales: optionalNumber(coach.order_sales) ?? optionalNumber(coach.completed_sales),
+    marketplace_sales: coach.marketplace_sales,
+    unbilled_sales: coach.unbilled_sales,
+    business_hours: coach.business_hours,
+    excluded_comparison_days: coach.excluded_comparison_days,
     avg_order_value: coach.avg_order_value,
     prev_count: coach.previous_day_count,
     last_week_count: coach.last_week_count,

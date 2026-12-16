@@ -230,8 +230,6 @@ export function buildTemplateMessage(
 
   // ...then ONE growth action, most important signal first.
   lines.push(managerAction(numbers));
-  const credit = creditLine(numbers, restaurant);
-  if (credit) lines.push(credit);
 
   return lines.join("\n");
 }
@@ -432,22 +430,180 @@ function paymentMixLine(
           restaurant
         )})`
     );
-  return mix.length > 0 ? `Payment mix: ${mix.join(" • ")}.` : null;
+  if (mix.length === 0) return null;
+  // With delivery-app or no-bill sales in the total, say these are billed orders
+  // only, so card here is not read against the card-terminal total.
+  const scope = extraSalesTotal(numbers) > 0 ? " (billed orders)" : "";
+  return `Payment mix${scope}: ${mix.join(" • ")}.`;
 }
 
-function creditLine(
+const marketplaceLabels: Record<string, string> = {
+  talabat: "Talabat",
+  keeta: "Keeta",
+  noon: "Noon",
+  smiles: "Smiles",
+  deliveroo: "Deliveroo",
+  careem: "Careem"
+};
+
+function channelLabel(channel: string) {
+  return (
+    marketplaceLabels[channel] ??
+    channel.charAt(0).toUpperCase() + channel.slice(1)
+  );
+}
+
+function extraSalesTotal(numbers: DailyNumbers) {
+  return (
+    (Number(numbers.marketplace_sales?.total) || 0) +
+    (Number(numbers.unbilled_sales?.total) || 0)
+  );
+}
+
+/**
+ * Where the day's money came from, when anything came from outside app
+ * orders, e.g. "Sales breakdown: Billed orders AED 579 (51) • Keeta AED 64 (2) •
+ * No-bill AED 142.25 (cash AED 59.75, card AED 82.50)."
+ */
+function salesBreakdownLine(
   numbers: DailyNumbers,
   restaurant?: Partial<RestaurantLocalization> | null
 ) {
-  const credit = numbers.credit;
-  if (!credit) return null;
-  return `Customer credit: ${formatCurrency(
-    credit.outstanding,
-    restaurant
-  )} outstanding • ${formatCurrency(credit.overdue, restaurant)} overdue • ${formatCurrency(
-    credit.issued,
-    restaurant
-  )} issued yesterday • ${formatCurrency(credit.collected, restaurant)} collected yesterday.`;
+  const unconfirmed = numbers.marketplace_sales?.unconfirmed_channels ?? [];
+  if (extraSalesTotal(numbers) <= 0 && unconfirmed.length === 0) {
+    return null;
+  }
+  const orderSales = Number(numbers.order_sales ?? numbers.gross_revenue) || 0;
+  const parts = [
+    `Billed orders ${formatCurrency(orderSales, restaurant)} (${numbers.order_count})`
+  ];
+  for (const channel of numbers.marketplace_sales?.channels ?? []) {
+    parts.push(
+      `${channelLabel(channel.channel)} ${formatCurrency(
+        Number(channel.sales) || 0,
+        restaurant
+      )} (${Number(channel.orders) || 0})`
+    );
+  }
+  const unbilled = numbers.unbilled_sales;
+  if (unbilled && Number(unbilled.total) > 0) {
+    const methods = Object.entries(unbilled.by_payment ?? {})
+      .filter(([, amount]) => Number(amount) > 0)
+      .toSorted((first, second) => Number(second[1]) - Number(first[1]))
+      .map(
+        ([method, amount]) =>
+          `${method.charAt(0).toUpperCase()}${method.slice(1)} ${formatCurrency(
+            Number(amount),
+            restaurant
+          )}`
+      );
+    parts.push(
+      `No-bill ${formatCurrency(Number(unbilled.total), restaurant)}${
+        methods.length > 1 ? ` (${methods.join(", ")})` : ""
+      }`
+    );
+  }
+  let line = `Sales breakdown: ${parts.join(" • ")}.`;
+  if (unconfirmed.length > 0) {
+    line += ` Not confirmed at close: ${unconfirmed.map(channelLabel).join(", ")}.`;
+  }
+  return line;
+}
+
+function localTime(
+  iso: string,
+  restaurant: Partial<RestaurantLocalization> | null | undefined,
+  withWeekday: boolean
+) {
+  const localization = getRestaurantLocalization(restaurant);
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return new Intl.DateTimeFormat(localization.locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: localization.time_zone,
+    ...(withWeekday ? { weekday: "short" as const } : {})
+  }).format(parsed);
+}
+
+function duration(fromIso: string, toIso: string) {
+  const minutes = Math.round(
+    (new Date(toIso).getTime() - new Date(fromIso).getTime()) / 60000
+  );
+  if (!Number.isFinite(minutes) || minutes < 0) return null;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest > 0 ? `${hours}h ${rest}m` : `${hours}h`;
+}
+
+/**
+ * When the business day opened and closed, e.g.
+ * "Business day: Tue 11:14 to Wed 07:01 (19h 47m)." Restaurants without
+ * shifts get their first and last completed order instead.
+ */
+function businessHoursLine(
+  numbers: DailyNumbers,
+  restaurant?: Partial<RestaurantLocalization> | null
+) {
+  const hours = numbers.business_hours;
+  if (!hours) return null;
+
+  if (hours.opened_at) {
+    const opened = localTime(hours.opened_at, restaurant, true);
+    if (!opened) return null;
+    if (hours.is_open || !hours.closed_at) {
+      return `Business day: opened ${opened}; still open when this report was prepared, so delivery-app and no-bill sales entered at close may be missing.`;
+    }
+    const closed = localTime(hours.closed_at, restaurant, true);
+    const length = duration(hours.opened_at, hours.closed_at);
+    const line = `Business day: ${opened} to ${closed}${length ? ` (${length})` : ""}.`;
+    return hours.irregular
+      ? `${line} That is more than 36 hours, so the day was probably not closed on time; its figures cover more than one day.`
+      : line;
+  }
+
+  if (hours.first_order_at && hours.last_order_at) {
+    return `Trading: first order ${localTime(
+      hours.first_order_at,
+      restaurant,
+      true
+    )} • last order ${localTime(hours.last_order_at, restaurant, true)}.`;
+  }
+  return null;
+}
+
+function shortDate(
+  isoDate: string,
+  restaurant?: Partial<RestaurantLocalization> | null
+) {
+  const parsed = new Date(`${isoDate}T12:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  return new Intl.DateTimeFormat(getRestaurantLocalization(restaurant).locale, {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC"
+  }).format(parsed);
+}
+
+function coverageLine(
+  numbers: DailyNumbers,
+  restaurant?: Partial<RestaurantLocalization> | null
+) {
+  const parts = [
+    extraSalesTotal(numbers) > 0 || numbers.marketplace_sales
+      ? "Covers the full business day, including sales after midnight, delivery apps and no-bill sales."
+      : "Covers the full business day, including sales after midnight."
+  ];
+  const excluded = numbers.excluded_comparison_days ?? [];
+  if (excluded.length > 0) {
+    parts.push(
+      `${excluded.map((day) => shortDate(day, restaurant)).join(", ")} ${
+        excluded.length === 1 ? "is" : "are"
+      } left out of the usual-day comparison (business day ran over 36 hours).`
+    );
+  }
+  return parts.join(" ");
 }
 
 function topItemsLine(numbers: DailyNumbers) {
@@ -494,7 +650,10 @@ function buildDailyCoachMessage(
   }
   const heading = `Daily Coach — ${summaryDay(numbers.summary_date, restaurant)}`;
 
-  if (numbers.order_count === 0 && closedAllDay(numbers.summary_date, restaurant)) {
+  if (
+    numbers.order_count === 0 &&
+    extraSalesTotal(numbers) <= 0 &&
+    closedAllDay(numbers.summary_date, restaurant)) {
     // A scheduled closed day is not an alert, and comparing it to an open
     // weekday would read as a collapse in sales.
     const lines = [
@@ -504,8 +663,6 @@ function buildDailyCoachMessage(
     ];
     const unfinished = unfinishedLine(numbers);
     if (unfinished) lines.push(unfinished);
-    const credit = creditLine(numbers, restaurant);
-    if (credit) lines.push(credit);
     const link = dashboardUrl();
     if (link) lines.push(`Open dashboard: ${link}`);
     return lines.join("\n");
@@ -514,14 +671,18 @@ function buildDailyCoachMessage(
   const lines = [heading, name];
   if (numbers.day_basis === "business_day") {
     // Money first, compared with a normal day of the same weekday.
+    lines.push(salesLine(numbers, restaurant));
+    const breakdown = salesBreakdownLine(numbers, restaurant);
+    if (breakdown) lines.push(breakdown);
     lines.push(
-      salesLine(numbers, restaurant),
-      `Orders: ${numbers.order_count} completed • Average order: ${formatCurrency(
+      `Orders: ${numbers.order_count} billed • Average order: ${formatCurrency(
         numbers.avg_order_value,
         restaurant
-      )}.`,
-      "Covers the full business day, including sales after midnight."
+      )}.`
     );
+    const hours = businessHoursLine(numbers, restaurant);
+    if (hours) lines.push(hours);
+    lines.push(coverageLine(numbers, restaurant));
   } else {
     lines.push(
       `Performance: ${formatCurrency(numbers.gross_revenue, restaurant)} sales • ${numbers.order_count} completed order${
@@ -539,12 +700,12 @@ function buildDailyCoachMessage(
 
   if (numbers.order_count === 0) {
     lines.push(
-      "Alert: no completed sales were recorded. Confirm ordering was enabled, opening hours were correct, and feature one available item during the first open period today."
+      extraSalesTotal(numbers) > 0
+        ? "Alert: no billed orders were completed; the sales above came only from delivery apps and no-bill entries. Ring counter sales up as orders so items and busy times are counted."
+        : "Alert: no completed sales were recorded. Confirm ordering was enabled, opening hours were correct, and feature one available item during the first open period today."
     );
     const unfinished = unfinishedLine(numbers);
     if (unfinished) lines.push(unfinished);
-    const credit = creditLine(numbers, restaurant);
-    if (credit) lines.push(credit);
     const link = dashboardUrl();
     if (link) lines.push(`Open dashboard: ${link}`);
     return lines.join("\n");
@@ -554,8 +715,6 @@ function buildDailyCoachMessage(
   if (orderMix) lines.push(orderMix);
   const paymentMix = paymentMixLine(numbers, restaurant);
   if (paymentMix) lines.push(paymentMix);
-  const credit = creditLine(numbers, restaurant);
-  if (credit) lines.push(credit);
   const topItems = topItemsLine(numbers);
   if (topItems) lines.push(topItems);
 

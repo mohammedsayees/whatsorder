@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/lib/currency";
 import { normalizeOpeningHours, weekDays } from "@/lib/opening-hours";
 import type { RestaurantLocalization } from "@/lib/types";
 
@@ -113,6 +114,11 @@ export const MIN_COMBO_ORDERS = 3;
 const AOV_FALLING_RATIO = 0.97;
 // Contact capture is judged only on customer self-checkout orders.
 const MIN_CHECKOUT_ORDERS_FOR_CONTACT_ADVICE = 5;
+
+// No-bill sales become a priority at 10% of the day's sales: below that they
+// are occasional; above it the item, time and customer data is materially
+// incomplete and every other recommendation is weaker for it.
+export const UNBILLED_SHARE_FOR_ACTION = 0.1;
 
 const MIN_ACTION_PRIORITY = 40;
 
@@ -334,8 +340,27 @@ function isMaterialItemMove(larger: number, smaller: number) {
  * (operations) and the weekly menu / basket signals from daily_summary_numbers.
  * Every figure comes from SQL; this only applies thresholds and wording.
  */
-function dayLevelActions(numbers: DailyNumbers): DailyCoachAction[] {
+function dayLevelActions(
+  numbers: DailyNumbers,
+  restaurant?: CoachRestaurant | null
+): DailyCoachAction[] {
   const actions: DailyCoachAction[] = [];
+
+  const unbilled = Number(numbers.unbilled_sales?.total) || 0;
+  const totalSales = Number(numbers.gross_revenue) || 0;
+  if (unbilled > 0 && totalSales > 0 && unbilled / totalSales >= UNBILLED_SHARE_FOR_ACTION) {
+    const share = Math.round((unbilled / totalSales) * 100);
+    actions.push(
+      dayAction({
+        // Above weak-demand advice: period and item figures cannot see this
+        // money, so they understate the periods it was taken in.
+        priority: 95,
+        kind: "operations",
+        evidence: `${formatCurrency(unbilled, restaurant)} (${share}% of sales) was recorded as no-bill sales, so what sold, when and to whom is unknown for that money.`,
+        action: "Ring every sale up as an order, even quick counter sales, so items and busy times are counted."
+      })
+    );
+  }
 
   const unfinished = Number(numbers.unfinished_order_count) || 0;
   if (unfinished > 0) {
@@ -475,7 +500,7 @@ export function buildDailyCoach(
       : recommendationForPeriod(period)
   );
 
-  const candidates = [...periodCandidates, ...dayLevelActions(numbers)]
+  const candidates = [...periodCandidates, ...dayLevelActions(numbers, restaurant)]
     .filter((recommendation) => recommendation.priority >= MIN_ACTION_PRIORITY)
     .toSorted((first, second) => second.priority - first.priority);
 

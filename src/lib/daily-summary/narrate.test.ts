@@ -167,9 +167,9 @@ describe("buildTemplateMessage", () => {
     expect(message).toContain("Order mix: Delivery: 3 • Takeaway: 1");
     expect(message).toContain("Payment mix: Cash: 3");
     expect(message).toContain("Card: 1");
-    expect(message).toContain("Customer credit:");
-    expect(message).toContain("125 outstanding");
-    expect(message).toContain("25 overdue");
+    // The owner asked not to see the customer-credit totals in the coach.
+    expect(message).not.toContain("Customer credit:");
+    expect(message).not.toContain("outstanding");
     expect(message).toContain("Top sellers: Karak Tea (4) • Samosa (2)");
     expect(message).toContain("Returning-customer orders: 2");
     expect(message).toContain("Morning:");
@@ -333,7 +333,9 @@ describe("business-day sales line", () => {
     expect(message).toContain(
       "Sales: AED 843.50 — 12% less than a usual Thursday (AED 958)."
     );
-    expect(message).toContain("Orders: 82 completed • Average order: AED 10.29.");
+    expect(message).toContain(
+      "Orders: 82 billed • Average order: AED 10.29."
+    );
     expect(message).toContain("including sales after midnight");
     expect(message).not.toContain("Performance:");
     expect(message).not.toContain("Comparison:");
@@ -361,6 +363,168 @@ describe("business-day sales line", () => {
       "Chai Xpress"
     ));
     expect(message).toContain("Sales: AED 843.50.\n");
+  });
+
+  // Chai Xpress, Tuesday 15 Dec 2026: 51 billed orders (AED 579), Keeta AED 64,
+  // no-bill AED 142.25 — the shift close total of AED 785.25.
+  const allSales = (overrides: Partial<DailyNumbers> = {}) =>
+    businessDay({
+      summary_date: "2026-12-15",
+      gross_revenue: 785.25,
+      order_sales: 579,
+      order_count: 51,
+      avg_order_value: 11.35,
+      dow_avg_sales: 708.63,
+      dow_trading_days: 3,
+      marketplace_sales: {
+        total: 64,
+        orders: 2,
+        channels: [{ channel: "keeta", sales: 64, orders: 2 }],
+        unconfirmed_channels: []
+      },
+      unbilled_sales: {
+        total: 142.25,
+        entries: 2,
+        by_payment: { card: 82.5, cash: 59.75 }
+      },
+      business_hours: {
+        opened_at: "2026-12-15T07:14:43Z",
+        closed_at: "2026-12-16T03:01:17Z",
+        is_open: false,
+        irregular: false,
+        first_order_at: "2026-12-15T07:15:07Z",
+        last_order_at: "2026-12-16T02:19:21Z"
+      },
+      excluded_comparison_days: ["2026-11-17"],
+      ...overrides
+    });
+
+  it("counts delivery apps and no-bill sales so the total matches the shift close", () => {
+    const message = plain(buildTemplateMessage(allSales(), "Chai Xpress"));
+    expect(message).toContain(
+      "Sales: AED 785.25 — 11% more than a usual Tuesday (AED 708.63)."
+    );
+    expect(message).toContain(
+      "Sales breakdown: Billed orders AED 579 (51) • Keeta AED 64 (2) • No-bill AED 142.25 (Card AED 82.50, Cash AED 59.75)."
+    );
+    expect(message).toContain("Orders: 51 billed • Average order: AED 11.35.");
+    expect(message).toContain("delivery apps and no-bill sales");
+    expect(message).not.toContain("Customer credit:");
+  });
+
+  it("labels the payment mix as billed orders when other sales are in the total", () => {
+    const message = plain(buildTemplateMessage(
+      allSales({ payment_breakdown: { "Card on Delivery": { orders: 14, sales: 335 } } }),
+      "Chai Xpress"
+    ));
+    expect(message).toContain("Payment mix (billed orders): Card: 14 (AED 335).");
+  });
+
+  it("shows when the business day opened and closed", () => {
+    const message = plain(buildTemplateMessage(allSales(), "Chai Xpress"));
+    expect(message).toContain("Business day: Tue 11:14 to Wed 07:01 (19h 47m).");
+  });
+
+  it("warns when the day was still open at report time", () => {
+    const message = plain(buildTemplateMessage(
+      allSales({
+        business_hours: {
+          opened_at: "2026-12-15T07:14:43Z",
+          closed_at: null,
+          is_open: true,
+          irregular: false,
+          first_order_at: null,
+          last_order_at: null
+        }
+      }),
+      "Chai Xpress"
+    ));
+    expect(message).toContain("Business day: opened Tue 11:14; still open when this report was prepared");
+  });
+
+  it("flags a business day that ran over 36 hours", () => {
+    const message = plain(buildTemplateMessage(
+      allSales({
+        business_hours: {
+          opened_at: "2026-11-17T07:16:00Z",
+          closed_at: "2026-11-20T08:31:00Z",
+          is_open: false,
+          irregular: true,
+          first_order_at: null,
+          last_order_at: null
+        }
+      }),
+      "Chai Xpress"
+    ));
+    expect(message).toContain("(73h 15m). That is more than 36 hours");
+  });
+
+  it("uses first and last order times when the restaurant has no shifts", () => {
+    const message = plain(buildTemplateMessage(
+      allSales({
+        business_hours: {
+          opened_at: null,
+          closed_at: null,
+          is_open: false,
+          irregular: false,
+          first_order_at: "2026-12-15T07:15:07Z",
+          last_order_at: "2026-12-16T02:19:21Z"
+        }
+      }),
+      "Chai Xpress"
+    ));
+    expect(message).toContain("Trading: first order Tue 11:15 • last order Wed 06:19.");
+  });
+
+  it("names comparison days left out because the day ran too long", () => {
+    const message = plain(buildTemplateMessage(allSales(), "Chai Xpress"));
+    expect(message).toContain(
+      "17 Nov is left out of the usual-day comparison (business day ran over 36 hours)."
+    );
+  });
+
+  it("makes heavy no-bill sales a priority", () => {
+    const message = plain(buildTemplateMessage(allSales(), "Chai Xpress"));
+    expect(message).toContain(
+      "1. AED 142.25 (18% of sales) was recorded as no-bill sales"
+    );
+  });
+
+  it("does not alert 'no sales' when only delivery-app and no-bill sales exist", () => {
+    const message = plain(buildTemplateMessage(
+      allSales({ order_count: 0, order_sales: 0, gross_revenue: 206.25, avg_order_value: 0 }),
+      "Chai Xpress"
+    ));
+    expect(message).toContain("no billed orders were completed");
+    expect(message).not.toContain("no completed sales were recorded");
+  });
+
+  it("leaves the breakdown out when all sales were billed orders", () => {
+    const message = plain(buildTemplateMessage(
+      allSales({
+        gross_revenue: 579,
+        marketplace_sales: { total: 0, orders: 0, channels: [], unconfirmed_channels: [] },
+        unbilled_sales: { total: 0, entries: 0, by_payment: {} }
+      }),
+      "Chai Xpress"
+    ));
+    expect(message).not.toContain("Sales breakdown:");
+    expect(message).not.toContain("no-bill sales was recorded");
+  });
+
+  it("names delivery apps whose total was not confirmed at close", () => {
+    const message = plain(buildTemplateMessage(
+      allSales({
+        marketplace_sales: {
+          total: 64,
+          orders: 2,
+          channels: [{ channel: "keeta", sales: 64, orders: 2 }],
+          unconfirmed_channels: ["talabat"]
+        }
+      }),
+      "Chai Xpress"
+    ));
+    expect(message).toContain("Not confirmed at close: Talabat.");
   });
 });
 
