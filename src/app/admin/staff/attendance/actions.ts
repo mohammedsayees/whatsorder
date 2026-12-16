@@ -46,7 +46,7 @@ function field(formData: FormData, key: string, maxLength: number) {
 }
 
 function managers() {
-  return requireRestaurantRole([...STAFF_MANAGEMENT_ROLES]);
+  return requireRestaurantRole([...STAFF_MANAGEMENT_ROLES], { area: "staff" });
 }
 
 function revalidateAttendance() {
@@ -110,7 +110,7 @@ export async function saveAttendanceSettingsAction(
 
 /** Owner only: late-arrival alerts and the optional payroll deduction. */
 export async function saveLateRulesAction(_previous: AttendanceFormState, formData: FormData): Promise<AttendanceFormState> {
-  const session = await requireRestaurantRole([...STAFF_SALARY_ROLES]);
+  const session = await requireRestaurantRole([...STAFF_SALARY_ROLES], { area: "staff" });
   const admin = getSupabaseAdmin();
   if (!admin) return { error: "Attendance is unavailable." };
   const countryCode = session.restaurant.phone_country_code ?? "971";
@@ -133,10 +133,22 @@ export async function saveLateRulesAction(_previous: AttendanceFormState, formDa
   );
   if (!parsed.ok) return { error: parsed.error };
   const rules = parsed.value;
+  const dailySummary = session.restaurant.staff_only && formData.get("daily_summary") === "on";
+  if (dailySummary && !rules.alertGroupJid) return { error: "Choose a WhatsApp group for the daily summary." };
+  if (session.restaurant.staff_only && rules.alertGroupJid) {
+    const current = await getLateRules(session.restaurantId);
+    if (rules.alertGroupJid !== current.alertGroupJid) {
+      const available = await listWhatsAppWebGroups(session.restaurantId);
+      if (!available.ok || !available.groups.some(group => group.id === rules.alertGroupJid)) {
+        return { error: "Reconnect WhatsApp and choose a group this restaurant belongs to." };
+      }
+    }
+  }
 
   const { error } = await admin.from("staff_attendance_settings").upsert(
     {
       restaurant_id: session.restaurantId,
+      ...(session.restaurant.staff_only ? { daily_summary_enabled: Boolean(dailySummary) } : {}),
       late_alert_phones: rules.alertPhones,
       late_alert_minutes: rules.alertMinutes,
       late_alert_group_jid: rules.alertGroupJid,
@@ -166,7 +178,7 @@ export async function saveLateRulesAction(_previous: AttendanceFormState, formDa
  * reporting on themselves.)
  */
 export async function saveBreakSettingsAction(_previous: AttendanceFormState, formData: FormData): Promise<AttendanceFormState> {
-  const session = await requireRestaurantRole([...STAFF_SALARY_ROLES]);
+  const session = await requireRestaurantRole([...STAFF_SALARY_ROLES], { area: "staff" });
   const admin = getSupabaseAdmin();
   if (!admin) return { error: "Attendance is unavailable." };
   const parsed = parseBreakSettings({
@@ -203,7 +215,7 @@ export type WhatsAppGroupsState = {
 
 /** Owner only: groups the restaurant's WhatsApp number is in, to pick an alert group. */
 export async function loadWhatsAppGroupsAction(): Promise<WhatsAppGroupsState> {
-  const session = await requireRestaurantRole([...STAFF_SALARY_ROLES]);
+  const session = await requireRestaurantRole([...STAFF_SALARY_ROLES], { area: "staff" });
   const result = await listWhatsAppWebGroups(session.restaurantId);
   if (!result.ok) return { error: result.error };
   if (result.groups.length === 0) {

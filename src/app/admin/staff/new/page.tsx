@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Add staff member" };
 
 export default async function AddStaffPage() {
-  const session = await requireRestaurantRole([...STAFF_MANAGEMENT_ROLES]);
+  const session = await requireRestaurantRole([...STAFF_MANAGEMENT_ROLES], { area: "staff" });
   const today = staffToday(session.restaurant);
 
   return (

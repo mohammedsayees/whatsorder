@@ -160,6 +160,7 @@ export async function sendRestaurantWhatsAppText(
     return result.ok ? `web:${messageId}` : null;
   }
 
+  if (to.endsWith("@g.us")) return null;
   if (!(await restaurantOwnsCloudNumber(restaurantId))) {
     return null;
   }

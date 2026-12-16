@@ -58,7 +58,7 @@ export default async function AdminBillingPage({
   searchParams: Promise<{ card?: string }>;
 }) {
   // requireRestaurantRole wraps requireRestaurantAdmin and also keeps staff out.
-  const session = await requireRestaurantRole([...BILLING_ROLES]);
+  const session = await requireRestaurantRole([...BILLING_ROLES], { area: "billing" });
   const restaurantId = session.restaurantId;
   const cardBilling = isCardBillingAvailable();
   const [{ subscription, plan }, invoices, billingCard, query] = await Promise.all([
@@ -100,8 +100,7 @@ export default async function AdminBillingPage({
         </p>
         <h1 className="text-3xl font-black">Billing</h1>
         <p className="mt-1 text-sm text-stone-500">
-          Your WhatsOrder plan and invoices. Your customer ordering page is never affected by
-          billing.
+          Your WhatsOrder plan and invoices. {!session.restaurant.staff_only && "Your customer ordering page is never affected by billing."}
         </p>
       </div>
 
@@ -165,14 +164,16 @@ export default async function AdminBillingPage({
             </dl>
 
             <div className="mt-4 rounded-lg bg-stone-50 px-4 py-3 text-sm text-stone-700">
-              {timeline ? (
+              {session.restaurant.staff_only && subscription.status === "trialing" ? (
+                <p>Staff trial ends {subscription.trial_ends_at?.slice(0, 10)}. Contact support to activate. No automatic charge or invoice.</p>
+              ) : timeline ? (
                 <>
                   <p className="font-black text-stone-900">{timeline.title}</p>
                   <p className="mt-1">{timeline.detail} No automatic activation or invoice.</p>
                 </>
               ) : subscription.status === "suspended" ? (
                 <p className="font-bold text-red-700">
-                  Management access is paused. Your customer ordering page stays live.
+                  Management access is paused. {!session.restaurant.staff_only && "Your customer ordering page stays live."}
                   {unpaidInvoices.length > 0 ? " Review your unpaid invoices below." : " Contact support to review your plan."}
                 </p>
               ) : subscription.status === "trialing" && preview ? (

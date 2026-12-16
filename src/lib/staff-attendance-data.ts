@@ -30,6 +30,7 @@ export type CafeLocationInfo = {
 };
 
 type LateRulesRow = {
+  daily_summary_enabled: boolean;
   late_alert_phones: string[] | null;
   late_alert_group_jid: string | null;
   late_alert_group_name: string | null;
@@ -49,7 +50,7 @@ export async function getLateRules(restaurantId: string): Promise<LateRules> {
   const { data, error } = await requireAdmin()
     .from("staff_attendance_settings")
     .select(
-      "late_alert_phones,late_alert_group_jid,late_alert_group_name,no_show_alerts_enabled,no_show_alert_minutes,clock_punch_alerts_enabled,late_alert_minutes,late_deduction_enabled,late_deduction_after_minutes,late_deduction_count,late_deduction_days,late_deduction_repeats"
+      "daily_summary_enabled,late_alert_phones,late_alert_group_jid,late_alert_group_name,no_show_alerts_enabled,no_show_alert_minutes,clock_punch_alerts_enabled,late_alert_minutes,late_deduction_enabled,late_deduction_after_minutes,late_deduction_count,late_deduction_days,late_deduction_repeats"
     )
     .eq("restaurant_id", restaurantId)
     .maybeSingle();
@@ -57,6 +58,7 @@ export async function getLateRules(restaurantId: string): Promise<LateRules> {
   const row = data as LateRulesRow | null;
   if (!row) return { ...DEFAULT_LATE_RULES };
   return {
+    dailySummaryEnabled: Boolean(row.daily_summary_enabled),
     alertPhones: row.late_alert_phones ?? [],
     alertGroupJid: row.late_alert_group_jid ?? null,
     alertGroupName: row.late_alert_group_name ?? null,

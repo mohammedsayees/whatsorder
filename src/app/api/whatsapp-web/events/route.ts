@@ -188,7 +188,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   const { data: integration } = await admin
     .from("whatsapp_integrations")
-    .select("restaurant_id, connector_session_id")
+    .select("restaurant_id, connector_session_id, restaurants!inner(staff_only)")
     .eq("restaurant_id", event.restaurantId)
     .eq("connector_session_id", event.sessionId)
     .maybeSingle();
@@ -236,6 +236,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ ok: true });
   }
 
+  // Outbound-only Staff connector. Keep contact messages out of the inbox,
+  // voice storage, customer sign-in, ordering and AI pipelines.
+  const tenant = integration.restaurants;
+  if ((Array.isArray(tenant) ? tenant[0] : tenant)?.staff_only) return NextResponse.json({ ok: true });
   const message = event.message;
   const phone = message?.from?.replace(/\D/g, "") ?? "";
   const messageId = message?.id ? `web:${message.id}` : "";

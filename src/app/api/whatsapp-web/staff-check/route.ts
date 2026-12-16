@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { posAllowed } from "@/lib/plan-gates";
+import { staffChecksAllowed } from "@/lib/plan-gates";
 import { runBreakOverrunCheck } from "@/lib/staff-breaks-data";
 import { runChecklistDeadlineCheck, runChecklistOwnerCheck } from "@/lib/staff-checklist-data";
 import { runMissedClockOutCheck } from "@/lib/staff-missed-clock-out";
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   const { data: integrations, error } = await admin
     .from("whatsapp_integrations")
-    .select("restaurant_id, connector_session_id")
+    .select("restaurant_id, connector_session_id, restaurants!inner(status,staff_only)")
     .eq("provider", "whatsapp_web")
     .eq("status", "active")
     .in(
@@ -73,8 +73,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     );
   if (error) return NextResponse.json({ ok: false, error: "Lookup failed" }, { status: 503 });
 
+  const staffOnly = new Set<string>();
   const valid = new Set(
-    (integrations ?? []).map((row) => `${row.restaurant_id as string}|${row.connector_session_id as string}`)
+    (integrations ?? []).filter(row => {
+      const workspace = Array.isArray(row.restaurants) ? row.restaurants[0] : row.restaurants;
+      if (workspace?.staff_only) staffOnly.add(row.restaurant_id);
+      return workspace?.status !== "paused" && workspace?.status !== "cancelled";
+    }).map((row) => `${row.restaurant_id as string}|${row.connector_session_id as string}`)
   );
   const restaurantIds = [
     ...new Set(
@@ -92,7 +97,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   let breakAlerts = 0;
   for (const restaurantId of restaurantIds) {
     try {
-      if (!(await posAllowed(restaurantId))) continue;
+      if (!(await staffChecksAllowed(restaurantId, staffOnly.has(restaurantId)))) continue;
     } catch (gateError) {
       console.error("WhatsOrder staff check plan lookup failed", gateError instanceof Error ? gateError.message : "unknown");
       continue;

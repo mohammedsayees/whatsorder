@@ -33,7 +33,7 @@ export default async function StaffFeedbackPage({
 }: {
   searchParams: Promise<{ status?: string; category?: string }>
 }) {
-  const session = await requireRestaurantRole([...STAFF_MANAGEMENT_ROLES]);
+  const session = await requireRestaurantRole([...STAFF_MANAGEMENT_ROLES], { area: "staff" });
   const query = await searchParams;
   const status = query.status && (query.status === "all" || isFeedbackStatus(query.status)) ? query.status : "open";
   const category = query.category && isFeedbackCategory(query.category) ? query.category : null;

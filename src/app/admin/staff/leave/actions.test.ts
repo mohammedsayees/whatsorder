@@ -208,7 +208,7 @@ describe("recordLeaveAction", () => {
 describe("addLeaveAdjustmentAction", () => {
   it("is for owners only", async () => {
     await addLeaveAdjustmentAction({}, form({ staff_id: staffId, days: "14", reason: "2027" })).catch(() => undefined);
-    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner"]);
+    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner"], { area: "staff" });
   });
 
   it("needs a reason and half-day steps", async () => {

@@ -44,7 +44,7 @@ function field(formData: FormData, key: string, maxLength: number) {
 }
 
 function owners() {
-  return requireRestaurantRole([...STAFF_SALARY_ROLES]);
+  return requireRestaurantRole([...STAFF_SALARY_ROLES], { area: "staff" });
 }
 
 function requireAdmin() {

@@ -45,7 +45,7 @@ function field(formData: FormData, key: string, maxLength: number) {
 }
 
 function managers() {
-  return requireRestaurantRole([...STAFF_MANAGEMENT_ROLES]);
+  return requireRestaurantRole([...STAFF_MANAGEMENT_ROLES], { area: "staff" });
 }
 
 function revalidateRoster() {

@@ -24,7 +24,7 @@ export async function connectWhatsAppWebAction(
   _previous: WhatsAppConnectionState,
   _formData: FormData
 ): Promise<WhatsAppConnectionState> {
-  const session = await requireRestaurantRole([...CONNECTION_ROLES]);
+  const session = await requireRestaurantRole([...CONNECTION_ROLES], { area: "connection" });
   const admin = getSupabaseAdmin();
   if (!admin) return { error: "Supabase is not configured." };
 
@@ -70,7 +70,7 @@ export async function disconnectWhatsAppWebAction(
   _previous: WhatsAppConnectionState,
   _formData: FormData
 ): Promise<WhatsAppConnectionState> {
-  const session = await requireRestaurantRole([...CONNECTION_ROLES]);
+  const session = await requireRestaurantRole([...CONNECTION_ROLES], { area: "connection" });
   const integration = await getWhatsAppIntegration(session.restaurantId);
   const admin = getSupabaseAdmin();
   if (!admin) return { error: "Supabase is not configured." };

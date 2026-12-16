@@ -7,7 +7,7 @@ export async function recordTestOrderStartedAction(
   expectedRestaurantId: string
 ): Promise<void> {
   const session = await getRestaurantAdminSession();
-  if (!session || session.restaurantId !== expectedRestaurantId) {
+  if (!session || session.restaurant.staff_only || session.restaurantId !== expectedRestaurantId) {
     return;
   }
   await recordOnboardingEvent(

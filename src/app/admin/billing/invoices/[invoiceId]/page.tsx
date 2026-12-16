@@ -28,7 +28,7 @@ export default async function AdminInvoicePage({
   params: Promise<{ invoiceId: string }>;
 }) {
   const [session, { invoiceId }] = await Promise.all([
-    requireRestaurantRole([...BILLING_ROLES]),
+    requireRestaurantRole([...BILLING_ROLES], { area: "billing" }),
     params
   ]);
   if (!isUuid(invoiceId)) {

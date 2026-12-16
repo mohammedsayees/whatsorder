@@ -42,7 +42,7 @@ const navButton =
   "focus-ring inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm font-bold";
 
 export default async function StaffRosterPage({ searchParams }: { searchParams: Promise<{ week?: string }> }) {
-  const [session, query] = await Promise.all([requireRestaurantRole([...STAFF_MANAGEMENT_ROLES]), searchParams]);
+  const [session, query] = await Promise.all([requireRestaurantRole([...STAFF_MANAGEMENT_ROLES], { area: "staff" }), searchParams]);
   const restaurant = session.restaurant;
   const today = staffToday(restaurant);
   const weekStart = resolveWeekStart(query.week, today);

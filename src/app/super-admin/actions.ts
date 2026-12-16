@@ -149,7 +149,8 @@ export async function createRestaurantAction(formData: FormData) {
   }
 
   const name = stringValue(formData, "name");
-  const slug = slugify(stringValue(formData, "slug") || name);
+  const staffOnly = formData.get("product") === "staff";
+  const slug = staffOnly ? `team-${crypto.randomUUID()}` : slugify(stringValue(formData, "slug") || name);
   const submittedCountryCode = stringValue(formData, "country_code");
   const countryCode = isCountryCode(submittedCountryCode) ? submittedCountryCode : "AE";
   const countryProfile = getCountryProfile(countryCode);
@@ -160,13 +161,16 @@ export async function createRestaurantAction(formData: FormData) {
   const ownerEmail = stringValue(formData, "owner_email").toLowerCase();
   const statusValue = stringValue(formData, "status") as RestaurantStatus;
 
+  if (staffOnly && (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ownerEmail) || countryCode !== "AE" || !/^9715[0-9]{8}$/.test(whatsappNumber))) {
+    redirect("/super-admin/restaurants/new?product=staff&error=Enter+a+valid+owner+email+and+UAE+mobile+number");
+  }
   if (!name || !slug || !whatsappNumber) {
     redirect(
       `/super-admin/restaurants/new?error=${queryError("Restaurant name, slug, and WhatsApp number are required.")}`
     );
   }
 
-  const status = restaurantStatuses.includes(statusValue) ? statusValue : "draft";
+  const status = staffOnly ? "onboarding" : restaurantStatuses.includes(statusValue) ? statusValue : "draft";
 
   const { data: restaurant, error } = await supabase
     .from("restaurants")
@@ -188,7 +192,8 @@ export async function createRestaurantAction(formData: FormData) {
       delivery_fee: Number(stringValue(formData, "delivery_fee") || 0),
       minimum_order_amount: Number(stringValue(formData, "minimum_order_amount") || 0),
       status,
-      plan: "trial",
+      plan: staffOnly ? "staff" : "trial",
+      ...(staffOnly ? { staff_only: true, accepting_orders: false } : {}),
       is_active: status === "live"
     })
     .select("*")
@@ -201,7 +206,7 @@ export async function createRestaurantAction(formData: FormData) {
   }
 
   const now = new Date().toISOString();
-  const { error: onboardingError } = await supabase.from("onboarding_tasks").insert(
+  const { error: onboardingError } = staffOnly ? { error: null } : await supabase.from("onboarding_tasks").insert(
     onboardingTaskTemplates.map(([taskKey, taskLabel]) => {
       const completed =
         taskKey === "restaurant_details" ||

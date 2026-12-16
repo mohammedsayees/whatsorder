@@ -52,7 +52,7 @@ async function resolvePrintTarget(request: Request): Promise<PrintTarget> {
   }
 
   const resolution = await resolveRestaurantAdminSession();
-  if (!resolution.session) {
+  if (!resolution.session || resolution.session.restaurant.staff_only) {
     return { ok: false, response: NextResponse.json({ error: "Not authenticated." }, { status: 401 }) };
   }
   return {

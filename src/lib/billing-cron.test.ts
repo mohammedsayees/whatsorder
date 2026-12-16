@@ -287,3 +287,13 @@ describe("runDailyBilling usage plan (Eats Listing)", () => {
     expect(issued[0]).toMatchObject({ p_period_start: "2026-12-01", p_line_total: 100 });
   });
 });
+
+it.each(["monthly", "yearly"] as const)("pauses expired %s Staff trials without invoicing", async billing_interval => {
+  db.plans[0].code = "staff";
+  db.subscriptions = [subscription({
+    id: "trial", billing_interval, status: "trialing", trial_ends_at: "2026-11-30T10:00:00.000Z"
+  })];
+  const result = await runDailyBilling(new Date("2026-11-30T10:00:01Z"));
+  expect(result.suspended).toBe(1);
+  expect(issued).toHaveLength(0);
+});

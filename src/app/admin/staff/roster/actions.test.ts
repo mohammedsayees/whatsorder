@@ -366,7 +366,7 @@ describe("saveShiftRemindersAction", () => {
       form({ shift_reminders_enabled: "on", shift_reminder_minutes: "20" })
     );
 
-    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner", "manager"]);
+    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner", "manager"], { area: "staff" });
     const upsert = calls.find((call) => call.table === "staff_attendance_settings" && call.op === "upsert");
     expect(upsert?.args[0]).toMatchObject({
       restaurant_id: restaurantId,

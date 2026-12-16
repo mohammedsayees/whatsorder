@@ -76,7 +76,7 @@ describe("saveChecklistAction", () => {
     );
 
     expect(result.success).toContain("Checklist added");
-    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner", "manager"]);
+    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner", "manager"], { area: "staff" });
     expect(calls.find((call) => call.table === "staff_checklists" && call.op === "insert")?.args[0]).toEqual({
       restaurant_id: restaurantId,
       name: "Closing",

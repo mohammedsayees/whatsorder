@@ -30,7 +30,7 @@ function fakeAdmin(tables: Tables) {
     const filters: [string, unknown][] = [];
     let values: unknown;
     const result = () => {
-      if (table === "staff_portal_links" && op === "select") return { data: tables.link, error: null };
+      if (table === "enabled_staff_links" && op === "select") return { data: tables.link, error: null };
       if (table === "staff_portal_links" && op === "update") {
         return { data: tables.bindRows ?? [{ staff_id: staffId }], error: null };
       }

@@ -36,7 +36,7 @@ function field(formData: FormData, key: string, maxLength: number) {
 }
 
 function owners() {
-  return requireRestaurantRole([...STAFF_SALARY_ROLES]);
+  return requireRestaurantRole([...STAFF_SALARY_ROLES], { area: "staff" });
 }
 
 function requireAdmin() {
@@ -95,6 +95,7 @@ function paymentFields(session: Session, formData: FormData): { method: AdvanceP
   const paidOn = parseDateKey(field(formData, "paid_on", 10));
   if (!paidOn) return "Choose the date it was paid.";
   if (paidOn > staffToday(session.restaurant)) return "The paid date can't be in the future.";
+  if (session.restaurant.staff_only && method === "cash_till") return "Choose bank transfer or other cash.";
   if (method === "cash_till" && paidOn !== staffToday(session.restaurant)) {
     return "Cash from the till is recorded on today's open shift. Use today's date, or choose another payment method.";
   }

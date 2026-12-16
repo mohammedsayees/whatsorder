@@ -363,7 +363,7 @@ function AlertGroupPicker({ initialJid, initialName }: { initialJid: string | nu
   );
 }
 
-export function LateRulesForm({ rules }: { rules: LateRules }) {
+export function LateRulesForm({ rules, staffOnly }: { rules: LateRules; staffOnly?: boolean }) {
   const [state, formAction, pending] = useActionState(saveLateRulesAction, initialState);
   const [enabled, setEnabled] = useState(rules.deductionEnabled);
   const [noShow, setNoShow] = useState(rules.noShowEnabled);
@@ -372,6 +372,11 @@ export function LateRulesForm({ rules }: { rules: LateRules }) {
     <form action={formAction} className="grid gap-5">
       <fieldset className="grid gap-2">
         <legend className="text-sm font-black">Where alerts go</legend>
+        {staffOnly && (
+          <label className="text-sm font-bold">
+            <input type="checkbox" name="daily_summary" defaultChecked={rules.dailySummaryEnabled} /> Send yesterday’s attendance totals to the selected group each morning (UAE time). No names or salaries.
+          </label>
+        )}
         <AlertGroupPicker initialJid={rules.alertGroupJid} initialName={rules.alertGroupName} />
         <p className="text-xs text-stone-500">
           A WhatsApp group works when the restaurant&apos;s WhatsApp is connected by QR code (Settings → WhatsApp) and that

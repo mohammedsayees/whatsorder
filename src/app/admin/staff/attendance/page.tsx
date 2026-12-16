@@ -103,7 +103,7 @@ export default async function StaffAttendancePage({
 }: {
   searchParams: Promise<{ date?: string; view?: string }>;
 }) {
-  const [session, query] = await Promise.all([requireRestaurantRole([...STAFF_MANAGEMENT_ROLES]), searchParams]);
+  const [session, query] = await Promise.all([requireRestaurantRole([...STAFF_MANAGEMENT_ROLES], { area: "staff" }), searchParams]);
   const restaurant = session.restaurant;
   const { utcOffset } = getRestaurantLocalization(restaurant);
   const today = staffToday(restaurant);
@@ -535,7 +535,7 @@ export default async function StaffAttendancePage({
         </p>
         {canViewStaffSalaries(session.role) ? (
           <div className="mt-4">
-            <LateRulesForm rules={lateRules} />
+            <LateRulesForm rules={lateRules} staffOnly={restaurant.staff_only} />
           </div>
         ) : (
           <p className="mt-2 text-xs font-bold text-stone-500">Only the owner can change these rules.</p>

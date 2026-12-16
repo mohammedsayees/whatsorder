@@ -230,7 +230,7 @@ export function RestaurantForm({
               }
               name="status"
             >
-              {statuses.map((status) => (
+              {statuses.filter(status => !restaurant?.staff_only || (status !== "live" && status !== "draft")).map((status) => (
                 <option key={status} value={status}>
                   {status.charAt(0).toUpperCase() + status.slice(1)}
                 </option>

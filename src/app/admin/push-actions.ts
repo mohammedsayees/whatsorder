@@ -39,7 +39,7 @@ export async function saveDashboardPushSubscriptionAction(subscription: {
 
   const session = await sessionOrNull();
   if (!session) return { ok: false, error: "Please sign in again." };
-  if (session.restaurant.jobs_only === true) return { ok: false, error: "Order alerts aren't available on this plan." };
+  if (session.restaurant.staff_only || session.restaurant.jobs_only === true) return { ok: false, error: "Order alerts aren't available on this plan." };
   const admin = getSupabaseAdmin();
   if (!admin) return { ok: false, error: "Something went wrong. Please try again." };
 

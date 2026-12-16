@@ -19,6 +19,7 @@ export function RestaurantStatusBadge({ status }: { status: RestaurantStatus }) 
 }
 
 const planLabels: Record<RestaurantPlan, string> = {
+  staff: "Staff",
   trial: "Trial",
   starter: "Starter",
   pro: "Pro",

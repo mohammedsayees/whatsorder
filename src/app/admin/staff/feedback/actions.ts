@@ -20,7 +20,7 @@ function field(formData: FormData, key: string, maxLength: number) {
 }
 
 export async function updateFeedbackAction(_previous: FeedbackFormState, formData: FormData): Promise<FeedbackFormState> {
-  const session = await requireRestaurantRole([...STAFF_MANAGEMENT_ROLES]);
+  const session = await requireRestaurantRole([...STAFF_MANAGEMENT_ROLES], { area: "staff" });
   const feedbackId = field(formData, "feedback_id", 80);
   if (!UUID_PATTERN.test(feedbackId)) return { error: "Message not found." };
   const chosenStatus = field(formData, "status", 20);

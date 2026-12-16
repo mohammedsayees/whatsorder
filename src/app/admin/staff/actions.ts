@@ -44,7 +44,7 @@ function field(formData: FormData, key: string, maxLength: number) {
 }
 
 function managers() {
-  return requireRestaurantRole([...STAFF_MANAGEMENT_ROLES]);
+  return requireRestaurantRole([...STAFF_MANAGEMENT_ROLES], { area: "staff" });
 }
 
 function revalidateStaff(staffId?: string) {
@@ -91,6 +91,7 @@ export async function createStaffMemberAction(
     })
     .select("id")
     .single();
+  if (error?.code === "P0025") return { error: "25 active employees allowed. Mark a departed employee as left first." };
   if (error || !data) {
     return {
       error:
@@ -123,6 +124,7 @@ export async function updateStaffMemberAction(
     .eq("id", staffId)
     .eq("restaurant_id", session.restaurantId)
     .select("id");
+  if (error?.code === "P0025") return { error: "25 active employees allowed. Mark a departed employee as left first." };
   if (error) {
     return {
       error:
@@ -222,7 +224,7 @@ export async function saveStaffCompensationAction(
   formData: FormData
 ): Promise<StaffFormState> {
   // Owners only: managers never see or change salaries.
-  const session = await requireRestaurantRole([...STAFF_SALARY_ROLES]);
+  const session = await requireRestaurantRole([...STAFF_SALARY_ROLES], { area: "staff" });
   const admin = getSupabaseAdmin();
   const staffId = field(formData, "staff_id", 80);
   if (!admin) return { error: "Staff records are unavailable." };
@@ -391,7 +393,7 @@ export async function linkStaffDashboardLoginAction(
   _previous: StaffFormState,
   formData: FormData
 ): Promise<StaffFormState> {
-  const session = await requireRestaurantRole([...STAFF_SALARY_ROLES]);
+  const session = await requireRestaurantRole([...STAFF_SALARY_ROLES], { area: "staff" });
   const admin = getSupabaseAdmin();
   const staffId = field(formData, "staff_id", 80);
   const userId = field(formData, "user_id", 80);
@@ -440,7 +442,7 @@ export async function linkStaffDashboardLoginAction(
  * staff profile (the one linked to this login) is ever touched.
  */
 export async function saveStaffPagePinAction(_previous: StaffFormState, formData: FormData): Promise<StaffFormState> {
-  const session = await requireRestaurantRole([...STAFF_SALARY_ROLES]);
+  const session = await requireRestaurantRole([...STAFF_SALARY_ROLES], { area: "staff" });
   const admin = getSupabaseAdmin();
   if (!admin) return { error: "Staff records are unavailable." };
   const remove = formData.get("remove") === "1";

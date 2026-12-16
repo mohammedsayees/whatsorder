@@ -6,6 +6,7 @@ const sendText = vi.fn(async (..._args: unknown[]) => "web:reply");
 const handleOrder = vi.fn(async (..._args: unknown[]) => false);
 const generateAi = vi.fn();
 const recordOutbound = vi.fn(async (..._args: unknown[]) => undefined);
+let staffOnly = false;
 const mintLink = vi.fn(async (..._args: unknown[]) => "tok-123");
 let existingMessage: { id: string } | null = null;
 
@@ -74,7 +75,7 @@ function query(table: string) {
     update: () => builder,
     maybeSingle: async () => {
       if (table === "whatsapp_integrations") {
-        return { data: { restaurant_id: "rest-1", connector_session_id: "s1" } };
+        return { data: { restaurant_id: "rest-1", connector_session_id: "s1", restaurants: { staff_only: staffOnly } } };
       }
       if (table === "whatsapp_messages") return { data: existingMessage };
       if (table === "restaurants") return { data: { name: "Chai Xpress", slug: "chaixpress" } };
@@ -104,6 +105,7 @@ function messageEvent(body: string) {
 }
 
 beforeEach(() => {
+  staffOnly = false;
   existingMessage = null;
   planAllowed = false;
   for (const mock of [storeMedia, withdraw, sendText, handleOrder, generateAi, recordOutbound, mintLink, verifyStampCode, claimStamp, vi.mocked(after)]) {
@@ -256,4 +258,15 @@ describe("WhatsApp Web connector AI reply budget", () => {
     await runReceptionistFor("is the karak ready?");
     expect(generateAi).toHaveBeenCalledTimes(1);
   });
+});
+
+it("keeps inbound Staff chats out of customer and AI flows", async () => {
+  staffOnly = true;
+  for (const text of ["Login", "One coffee please"]) {
+    expect((await POST(messageEvent(text))).status).toBe(200);
+  }
+  expect(mintLink).not.toHaveBeenCalled();
+  expect(handleOrder).not.toHaveBeenCalled();
+  expect(generateAi).not.toHaveBeenCalled();
+  expect(sendText).not.toHaveBeenCalled();
 });

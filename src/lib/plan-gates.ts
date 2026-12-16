@@ -1,3 +1,4 @@
+import { staffEnabled } from "@/lib/staff-product";
 // Plan entitlement gates for the staff/admin path (pricing v2). Never used on
 // the customer ordering path: customer ordering is never gated by billing.
 
@@ -77,6 +78,11 @@ export async function posAllowed(restaurantId: string): Promise<boolean> {
   } catch {
     return true;
   }
+}
+
+export async function staffChecksAllowed(restaurantId: string, staffOnly: boolean) {
+  const access = await getTenantAccess(restaurantId);
+  return (!staffOnly || access.plan_code === "staff") && staffEnabled(access);
 }
 
 export const POS_UPGRADE_MESSAGE = "Counter orders, shifts, customers and team are in the Starter plan. Upgrade to use them.";

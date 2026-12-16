@@ -1,3 +1,4 @@
+import Link from "next/link";
 import QRCode from "qrcode";
 import { WhatsAppIntegrationPanel } from "@/components/admin/WhatsAppIntegrationPanel";
 import { WhatsAppSectionNav } from "@/components/admin/WhatsAppSectionNav";
@@ -8,10 +9,10 @@ import { requireRestaurantRole } from "@/lib/super-admin-auth";
 export const dynamic = "force-dynamic";
 
 export default async function WhatsAppIntegrationPage() {
-  const session = await requireRestaurantRole(["restaurant_admin", "owner"]);
+  const session = await requireRestaurantRole(["restaurant_admin", "owner"], { area: "connection" });
   const [integration, settings] = await Promise.all([
     getWhatsAppIntegration(session.restaurantId),
-    getWhatsAppChatbotSettings(session.restaurantId)
+    session.restaurant.staff_only ? null : getWhatsAppChatbotSettings(session.restaurantId)
   ]);
 
   const qrIsCurrent =
@@ -27,11 +28,17 @@ export default async function WhatsAppIntegrationPage() {
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
-      <WhatsAppSectionNav
+      {session.restaurant.staff_only ? (
+        <div>
+          <h1 className="text-2xl font-black">Operations group</h1>
+          <p className="mt-2">Link the restaurant number, then choose a private group under <Link href="/admin/staff/attendance" className="underline">Attendance → Late &amp; no-show rules</Link>. Staff can use their private links without WhatsApp.</p>
+          <p className="mt-2 text-sm text-amber-900">This unofficial connector may disconnect or lead to account restrictions. Use a group restricted to authorised managers. Alerts may name employees.</p>
+        </div>
+      ) : <WhatsAppSectionNav
         active="automation"
         canManageAutomation
         integration={integration}
-      />
+      />}
       <div className="mt-4">
         <WhatsAppIntegrationPanel
           connectorConfigured={Boolean(

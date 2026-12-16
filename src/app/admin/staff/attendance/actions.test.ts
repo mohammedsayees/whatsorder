@@ -300,7 +300,7 @@ describe("saveLateRulesAction", () => {
 
     const result = await saveLateRulesAction({}, data);
 
-    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner"]);
+    expect(requireRestaurantRole).toHaveBeenCalledWith(["restaurant_admin", "owner"], { area: "staff" });
     expect(result).toEqual({ success: "Late rules saved." });
     const upsert = calls.find((call) => call.op === "upsert");
     expect(upsert?.args[0]).toMatchObject({

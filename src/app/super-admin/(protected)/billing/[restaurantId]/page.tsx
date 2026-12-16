@@ -139,7 +139,7 @@ export default async function BillingDetailPage({
                 name="plan_id"
                 required
               >
-                {plans.map((entry) => (
+                {plans.filter(entry => (entry.code === "staff") === (plan?.code === "staff")).map((entry) => (
                   <option key={entry.id} value={entry.id}>
                     {entry.name} — {formatAED(Number(entry.monthly_price))}/mo · {formatAED(Number(entry.annual_price))}/yr
                   </option>
@@ -250,7 +250,7 @@ export default async function BillingDetailPage({
                     defaultValue={plan?.id}
                     name="plan_id"
                   >
-                    {plans.map((entry) => (
+                    {plans.filter(entry => (entry.code === "staff") === (plan?.code === "staff")).map((entry) => (
                       <option key={entry.id} value={entry.id}>
                         {entry.name} — {formatAED(Number(entry.monthly_price))}/mo · {formatAED(Number(entry.annual_price))}/yr
                       </option>
@@ -314,14 +314,14 @@ export default async function BillingDetailPage({
             </article>
           </section>
 
-          <PlanFeaturesPanel
+          {plan?.code !== "staff" && <PlanFeaturesPanel
             featureEvents={featureEvents}
             overrides={subscription.feature_overrides ?? {}}
             plan={plan}
             restaurantId={restaurant.id}
             status={subscription.status}
             trialEndsAt={subscription.trial_ends_at}
-          />
+          />}
 
           <section className="mt-6 rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
             <h2 className="text-lg font-black">Issue an invoice</h2>
