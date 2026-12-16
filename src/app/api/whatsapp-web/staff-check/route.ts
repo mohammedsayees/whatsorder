@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { staffChecksAllowed } from "@/lib/plan-gates";
 import { runBreakOverrunCheck } from "@/lib/staff-breaks-data";
 import { runChecklistDeadlineCheck, runChecklistOwnerCheck } from "@/lib/staff-checklist-data";
+import { runAutoClockOut } from "@/lib/staff-auto-clock-out";
 import { runMissedClockOutCheck } from "@/lib/staff-missed-clock-out";
 import { runNoShowCheck } from "@/lib/staff-no-show";
 import { runShiftReminders } from "@/lib/staff-shift-reminders";
@@ -111,6 +112,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       console.error(
         "WhatsOrder staff no-show check failed",
         checkError instanceof Error ? checkError.message : "unknown"
+      );
+    }
+    try {
+      // Before the reminder: a shift closed here needs no "hasn't clocked out" post.
+      const result = await runAutoClockOut(restaurantId, nowIso);
+      alerted += result.closed;
+    } catch (autoError) {
+      ok = false;
+      console.error(
+        "WhatsOrder staff auto clock-out failed",
+        autoError instanceof Error ? autoError.message : "unknown"
       );
     }
     try {

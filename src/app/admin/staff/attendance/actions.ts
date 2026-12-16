@@ -15,6 +15,7 @@ import {
   isoToLocal,
   missedClockOutMessage,
   overlapMessage,
+  parseAutoClockOutHours,
   parseReportedPosition,
   rangesOverlap,
   type AttendanceSession
@@ -207,6 +208,31 @@ export async function saveBreakSettingsAction(_previous: AttendanceFormState, fo
   if (error) return { error: "The break settings could not be saved. Please try again." };
   revalidateAttendance();
   return { success: `Saved. Group sees: ${BREAK_ALERT_MODE_LABELS[settings.alertsMode].toLowerCase()}.` };
+}
+
+/** Owner only: hours after the rostered shift end before an open shift is closed automatically. */
+export async function saveAutoClockOutAction(_previous: AttendanceFormState, formData: FormData): Promise<AttendanceFormState> {
+  const session = await requireRestaurantRole([...STAFF_SALARY_ROLES], { area: "staff" });
+  const admin = getSupabaseAdmin();
+  if (!admin) return { error: "Attendance is unavailable." };
+  const parsed = parseAutoClockOutHours(field(formData, "auto_clock_out_hours", 4));
+  if (!parsed.ok) return { error: parsed.error };
+  const { error } = await admin.from("staff_attendance_settings").upsert(
+    {
+      restaurant_id: session.restaurantId,
+      auto_clock_out_hours: parsed.value,
+      updated_by_user_id: session.userId,
+      updated_at: new Date().toISOString()
+    },
+    { onConflict: "restaurant_id" }
+  );
+  if (error) return { error: "The setting could not be saved. Please try again." };
+  revalidateAttendance();
+  return {
+    success: parsed.value
+      ? `Saved. Shifts still open ${parsed.value} hours after the rostered end are clocked out at the shift end.`
+      : "Saved. Automatic clock-out is off."
+  };
 }
 
 export type WhatsAppGroupsState = {

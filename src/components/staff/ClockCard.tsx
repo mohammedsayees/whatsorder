@@ -68,6 +68,7 @@ export function ClockCard({
   pendingRequest,
   rejectedRequest,
   openShift = null,
+  autoClockedOut = null,
   checklists = NO_CHECKLISTS,
   takeable = NO_TAKEABLE,
   coveredByOthers = NO_COVERED,
@@ -77,6 +78,8 @@ export function ClockCard({
   /** Local time text, e.g. "7:02 AM" (or "14 Dec, 7:02 AM" from an earlier day), when clocked in. */
   clockedInSince: string | null;
   openShift?: OpenShift | null;
+  /** Their last shift was closed automatically at its rostered end: the notice to show. */
+  autoClockedOut?: string | null;
   todayRoster: string | null;
   locationRequired: boolean;
   pendingRequest: { id: string; intent: "in" | "out"; time: string } | null;
@@ -263,6 +266,12 @@ export function ClockCard({
         </p>
       ) : null}
       <p className="mt-1 text-sm text-stone-600">{todayRoster ? `Today: ${todayRoster}` : "No shift on your roster today."}</p>
+      {!clockedInSince && autoClockedOut ? (
+        <p className="mt-2 flex gap-2 rounded-lg bg-amber-50 p-2 text-sm font-semibold text-amber-900" role="status">
+          <AlertTriangle className="shrink-0" size={16} />
+          {autoClockedOut}
+        </p>
+      ) : null}
 
       {inAppBrowser ? (
         <p className="mt-3 flex gap-2 rounded-lg bg-amber-50 p-2 text-xs font-semibold text-amber-900">
