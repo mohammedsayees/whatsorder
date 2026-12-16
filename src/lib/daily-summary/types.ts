@@ -189,6 +189,10 @@ export type DailyCoachPeriod = DailyPeriodInsight & {
 export type DailyCoach = {
   periods: DailyCoachPeriod[];
   top_actions: DailyCoachAction[];
+  // How the day's orders were taken (see orderingStyle in coach.ts); decides
+  // whether advice talks about the menu, the counter, or both. Absent on
+  // coaches built before ordering styles.
+  ordering_style?: "counter" | "online" | "mixed" | "unknown";
 };
 
 export type DailyCoachRpcResult = {
