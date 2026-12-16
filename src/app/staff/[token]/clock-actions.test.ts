@@ -33,7 +33,7 @@ vi.mock("@/lib/whatsapp-integration", () => ({ sendRestaurantWhatsAppText: vi.fn
 const afterTasks: Array<() => Promise<void>> = [];
 vi.mock("next/server", () => ({ after: (task: () => Promise<void>) => afterTasks.push(task) }));
 
-import { clockAction, requestClockAction } from "./clock-actions";
+import { clockAction, clockOutEarlierAction, requestClockAction } from "./clock-actions";
 
 const restaurantId = "23000000-0000-0000-0000-000000000001";
 const staffId = "63000000-0000-4000-8000-000000000001";
@@ -477,5 +477,78 @@ describe("closing checklist at clock-out", () => {
     expect(posts).toHaveLength(1);
     expect(posts[0][2]).toMatch(/^👋 Chai Xpress: Ali Khan clocked out at /);
     expect(sendRiderWhatsApp).not.toHaveBeenCalled();
+  });
+});
+
+describe("clockOutEarlierAction (forgot to clock out)", () => {
+  // Now: 16 Dec, 12:40 pm Dubai. Open shift from 14 Dec, 11:03 am Dubai.
+  const now = new Date("2026-12-16T08:40:00.000Z");
+  const open = {
+    id: "83000000-0000-4000-8000-000000000001",
+    staff_id: staffId,
+    work_date: "2026-12-14",
+    clock_in_at: "2026-12-14T07:03:00.000Z",
+    clock_out_at: null
+  };
+  const restaurant = { name: "Chai Xpress", country_code: "AE", time_zone: "Asia/Dubai", phone_country_code: "971" };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
+    vi.mocked(getOpenSession).mockResolvedValue(open as never);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("closes the shift at the time they left, logs it and tells the managers", async () => {
+    const { admin, calls } = fakeAdmin({
+      "restaurants.select": { data: restaurant },
+      "staff_attendance_sessions.update": { data: [{ id: open.id }] }
+    });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(getLateRules).mockResolvedValue({ ...DEFAULT_LATE_RULES, alertPhones: ["971500000001"] });
+
+    const result = await clockOutEarlierAction({}, form({ left_at: "2026-12-14T23:00" }));
+
+    expect(result.error).toBeUndefined();
+    expect(result.success).toMatch(/^Clocked out at 11:00.PM on 14 Dec\./);
+    const update = calls.find((c) => c.table === "staff_attendance_sessions" && c.op === "update");
+    expect(update?.args[0]).toEqual({ clock_out_at: "2026-12-14T19:00:00.000Z", out_source: "staff_link" });
+    expect(update?.filters).toEqual(
+      expect.arrayContaining([["id", open.id], ["restaurant_id", restaurantId], ["staff_id", staffId], ["clock_out_at", null]])
+    );
+    expect(calls.find((c) => c.table === "staff_attendance_corrections")?.args[0]).toMatchObject({
+      restaurant_id: restaurantId,
+      staff_id: staffId,
+      session_id: open.id,
+      action: "clocked_out",
+      new_clock_out_at: "2026-12-14T19:00:00.000Z",
+      corrected_by_user_id: null
+    });
+    expect(vi.mocked(closeChecklistRuns).mock.calls[0][0]).toMatchObject({
+      sessionId: open.id,
+      closedAt: "2026-12-14T19:00:00.000Z",
+      skipReason: "Forgot to clock out"
+    });
+    await Promise.all(afterTasks.map((task) => task()));
+    expect(sendRiderWhatsApp).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(sendRiderWhatsApp).mock.calls[0][0].message).toContain("Ali Khan forgot to clock out (14 Dec, in at 11:03");
+  });
+
+  it("refuses a time before clock-in, in the future, or when not clocked in", async () => {
+    const { admin, calls } = fakeAdmin({ "restaurants.select": { data: restaurant } });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+
+    expect((await clockOutEarlierAction({}, form({ left_at: "2026-12-14T10:00" }))).error).toContain("before you clocked in");
+    expect((await clockOutEarlierAction({}, form({ left_at: "2026-12-16T18:00" }))).error).toContain("future");
+    expect((await clockOutEarlierAction({}, form({ left_at: "" }))).error).toContain("Enter the date");
+    vi.mocked(getOpenSession).mockResolvedValue(null);
+    expect((await clockOutEarlierAction({}, form({ left_at: "2026-12-14T23:00" }))).error).toContain("not clocked in");
+    expect(calls.some((c) => c.op === "update" || c.op === "insert")).toBe(false);
+  });
+
+  it("only works on the phone the link is locked to", async () => {
+    vi.mocked(resolveStaffForDevice).mockResolvedValue(null);
+    vi.mocked(getSupabaseAdmin).mockReturnValue(fakeAdmin().admin as never);
+    expect((await clockOutEarlierAction({}, form({ left_at: "2026-12-14T23:00" }))).error).toContain("isn't active");
   });
 });

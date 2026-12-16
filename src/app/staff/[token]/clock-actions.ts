@@ -12,11 +12,13 @@ import {
   classifyLocation,
   clockLocationDecision,
   clockRequestAlert,
+  fromLocalInputValue,
   isFlaggedLocation,
   isoToLocal,
   parseLocationError,
   parseReportedPosition,
   punchAlertMessage,
+  selfReportedClockOutMessage,
   type ClockBlockReason
 } from "@/lib/staff-attendance";
 import { getAttendanceSessions, getCafeLocation, getLateRules, getOpenSession } from "@/lib/staff-attendance-data";
@@ -24,6 +26,7 @@ import { firstShiftStartIso, lateAlertMessage, lateMinutesAt, lateWarningText } 
 import { sendStaffAlert, staffAlertHasTargets } from "@/lib/staff-alerts";
 import { CHECKLIST_SKIP_REASON_MAX, checklistMissedAlertMessage, type ChecklistOutcome } from "@/lib/staff-checklist";
 import { closeChecklistRuns, getChecklistAlertsEnabled } from "@/lib/staff-checklist-data";
+import { shortDate } from "@/lib/staff-roster";
 import { getRosterEntries } from "@/lib/staff-roster-data";
 import { STAFF_DEVICE_COOKIE, STAFF_TOKEN_PATTERN, resolveStaffForDevice } from "@/lib/staff-portal-data";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -368,6 +371,135 @@ export async function requestClockAction(_previous: ClockRequestState, formData:
   revalidatePath(`/staff/${token}`);
   revalidatePath("/admin/staff/attendance");
   return { success: `Asked your manager to clock you ${intent} at ${time}. You'll see here when they approve.` };
+}
+
+/**
+ * Forgot to clock out: the person enters the time they actually left. The
+ * shift is closed at that time (not now), logged as a correction and the
+ * managers are told, so they can check it and use Fix if it's wrong. No
+ * location check: they're usually not at the cafe when they notice. Then
+ * they can clock in for today as usual.
+ */
+export async function clockOutEarlierAction(_previous: ClockState, formData: FormData): Promise<ClockState> {
+  const token = field(formData, "token", 80);
+  const leftRaw = field(formData, "left_at", 20);
+  if (!STAFF_TOKEN_PATTERN.test(token)) return { error: "Refresh the page and try again." };
+  if (!leftRaw) return { error: "Enter the date and time you left." };
+
+  const jar = await cookies();
+  let staff: Awaited<ReturnType<typeof resolveStaffForDevice>>;
+  try {
+    staff = await resolveStaffForDevice(token, jar.get(STAFF_DEVICE_COOKIE)?.value);
+  } catch {
+    return { error: "Something went wrong. Please try again." };
+  }
+  if (!staff) return { error: "This link isn't active on this phone. Ask your manager." };
+  const admin = getSupabaseAdmin();
+  if (!admin) return { error: "Something went wrong. Please try again." };
+
+  let open: Awaited<ReturnType<typeof getOpenSession>>;
+  try {
+    open = await getOpenSession(staff.restaurantId, staff.staffId);
+  } catch {
+    return { error: "Something went wrong. Please try again." };
+  }
+  if (!open) return { error: "You're not clocked in." };
+
+  const { data: restaurantRow } = await admin
+    .from("restaurants")
+    .select("name,country_code,currency_code,locale,phone_country_code,time_zone")
+    .eq("id", staff.restaurantId)
+    .maybeSingle();
+  const restaurant = (restaurantRow ?? null) as (Partial<RestaurantLocalization> & { name?: string }) | null;
+  const { utcOffset } = getRestaurantLocalization(restaurant);
+  const leftAt = fromLocalInputValue(leftRaw, utcOffset);
+  if (!leftAt) return { error: "Enter a valid date and time." };
+  if (Date.parse(leftAt) <= Date.parse(open.clock_in_at)) return { error: "That's before you clocked in. Check the date." };
+  if (Date.parse(leftAt) > Date.now() + 60_000) return { error: "That time is in the future." };
+
+  const { data, error } = await admin
+    .from("staff_attendance_sessions")
+    .update({ clock_out_at: leftAt, out_source: "staff_link" })
+    .eq("id", open.id)
+    .eq("restaurant_id", staff.restaurantId)
+    .eq("staff_id", staff.staffId)
+    .is("clock_out_at", null)
+    .select("id");
+  if (error) return { error: "Couldn't clock you out. Please try again." };
+  if (!data || data.length === 0) return { error: "You're not clocked in." };
+
+  const reason = "Forgot to clock out: time entered by the staff member on their staff page.";
+  // The audit trail: shows on the Attendance page's recent changes. Best effort.
+  await admin.from("staff_attendance_corrections").insert({
+    restaurant_id: staff.restaurantId,
+    staff_id: staff.staffId,
+    session_id: open.id,
+    action: "clocked_out",
+    old_clock_in_at: open.clock_in_at,
+    old_clock_out_at: null,
+    new_clock_in_at: open.clock_in_at,
+    new_clock_out_at: leftAt,
+    reason,
+    corrected_by_user_id: null
+  });
+  try {
+    await closeChecklistRuns({
+      restaurantId: staff.restaurantId,
+      staffId: staff.staffId,
+      sessionId: open.id,
+      workDate: open.work_date,
+      clockInAt: open.clock_in_at,
+      skipReason: "Forgot to clock out",
+      closedBy: "staff",
+      closedAt: leftAt
+    });
+  } catch {
+    // Never fails the clock-out.
+  }
+  await admin
+    .from("staff_clock_requests")
+    .update({ status: "cancelled" })
+    .eq("restaurant_id", staff.restaurantId)
+    .eq("staff_id", staff.staffId)
+    .eq("status", "pending");
+
+  const restaurantId = staff.restaurantId;
+  const subjectStaffId = staff.staffId;
+  const staffName = staff.fullName;
+  const sessionId = open.id;
+  const leftTime = formatRestaurantTime(leftAt, restaurant);
+  const day = shortDate(isoToLocal(leftAt, utcOffset).date);
+  const message = selfReportedClockOutMessage({
+    restaurantName: restaurant?.name ?? "Staff",
+    staffName,
+    day: shortDate(open.work_date),
+    clockIn: formatRestaurantTime(open.clock_in_at, restaurant),
+    leftAt: `${leftTime} (${day})`
+  });
+  after(async () => {
+    try {
+      const rules = await getLateRules(restaurantId);
+      await sendStaffAlert({
+        restaurantId,
+        rules,
+        phoneCountryCode: restaurant?.phone_country_code,
+        message,
+        team: {
+          kind: "punch",
+          title: `⏰ ${staffName} forgot to clock out`,
+          subjectStaffId,
+          restaurantName: restaurant?.name,
+          dedupeKey: `self_reported_clock_out:${sessionId}`
+        }
+      });
+    } catch {
+      // Best effort: the change is on the attendance page either way.
+    }
+  });
+
+  revalidatePath(`/staff/${token}`);
+  revalidatePath("/admin/staff/attendance");
+  return { success: `Clocked out at ${leftTime} on ${day}. Your manager has been told. You can clock in for today now.` };
 }
 
 /** Withdraw this person's waiting clock request. */

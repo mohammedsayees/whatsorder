@@ -21,7 +21,7 @@ import {
   type TeamClockItem,
   type TeamLeaveItem
 } from "@/components/staff/TeamRequestsCard";
-import { LOCATION_STATUS_LABELS, type LocationStatus } from "@/lib/staff-attendance";
+import { LOCATION_STATUS_LABELS, isStaleOpenSession, toLocalInputValue, type LocationStatus } from "@/lib/staff-attendance";
 import { hasStaffPagePin } from "@/lib/staff-page-pin";
 import {
   getOpenTeamFeedback,
@@ -363,7 +363,24 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
       <ClockCard
         checklists={checklists.views}
         coveredByOthers={checklists.coveredByOthers}
-        clockedInSince={openSession ? formatRestaurantTime(openSession.clock_in_at, restaurant) : null}
+        clockedInSince={
+          openSession
+            ? openSession.work_date === today
+              ? formatRestaurantTime(openSession.clock_in_at, restaurant)
+              : `${shortDate(openSession.work_date)}, ${formatRestaurantTime(openSession.clock_in_at, restaurant)}`
+            : null
+        }
+        openShift={
+          openSession
+            ? {
+                clockInAt: openSession.clock_in_at,
+                otherDay: openSession.work_date !== today,
+                stale: isStaleOpenSession(openSession, new Date().toISOString()),
+                leftEarliest: toLocalInputValue(openSession.clock_in_at, getRestaurantLocalization(restaurant).utcOffset),
+                leftLatest: toLocalInputValue(new Date().toISOString(), getRestaurantLocalization(restaurant).utcOffset)
+              }
+            : null
+        }
         locationRequired={locationRequired}
         pendingRequest={
           pendingClock

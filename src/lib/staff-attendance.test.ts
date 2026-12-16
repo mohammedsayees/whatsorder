@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  selfReportedClockOutMessage,
   isOverlongSession,
   overlapMessage,
   blockedClockMessage,
@@ -338,7 +339,7 @@ describe("autoMissedClockOutMessage", () => {
     expect(
       autoMissedClockOutMessage({ restaurantName: "Chai Xpress", staffName: "Firoz", clockIn: "4:05 PM", shiftEnd: "4:00 AM" })
     ).toBe(
-      "⏰ Chai Xpress: Firoz hasn't clocked out (in at 4:05 PM, shift ended 4:00 AM).\nFiroz, if you've left, clock out on your staff page now. Managers can fix the time on the Attendance page."
+      "⏰ Chai Xpress: Firoz hasn't clocked out (in at 4:05 PM, shift ended 4:00 AM).\nFiroz, if you've left, open your staff page, tap Clock out and choose \"I left earlier\". Managers can fix the time on the Attendance page."
     );
     expect(
       autoMissedClockOutMessage({ restaurantName: "Chai Xpress", staffName: "Firoz", clockIn: "4:05 PM", shiftEnd: null })
@@ -360,6 +361,16 @@ describe("forgotten clock-outs", () => {
     ).toBe("This overlaps their 14 Dec shift (2026-12-14T07:03 to 2026-12-16T08:40). Fix that shift first: open 14 Dec and use Fix.");
     expect(overlapMessage({ work_date: "2026-12-14", clock_in_at: "2026-12-14T07:03", clock_out_at: null }, fmt)).toContain(
       "still clocked in"
+    );
+  });
+});
+
+describe("selfReportedClockOutMessage", () => {
+  it("names the shift and the time they say they left", () => {
+    expect(
+      selfReportedClockOutMessage({ restaurantName: "Chai Xpress", staffName: "Sahil", day: "14 Dec", clockIn: "11:03 AM", leftAt: "11:00 PM (14 Dec)" })
+    ).toBe(
+      "⏰ Chai Xpress: Sahil forgot to clock out (14 Dec, in at 11:03 AM).\nThey entered that they left at 11:00 PM (14 Dec). Check it on the Attendance page and use Fix if it's wrong."
     );
   });
 });

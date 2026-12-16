@@ -218,6 +218,24 @@ export function missedClockOutMessage(input: {
   ].join("\n");
 }
 
+/**
+ * Group alert when someone who forgot to clock out enters, on their staff
+ * page, the time they left. Names and times only.
+ */
+export function selfReportedClockOutMessage(input: {
+  restaurantName: string;
+  staffName: string;
+  /** e.g. "14 Dec" */
+  day: string;
+  clockIn: string;
+  leftAt: string;
+}): string {
+  return [
+    `⏰ ${input.restaurantName}: ${input.staffName} forgot to clock out (${input.day}, in at ${input.clockIn}).`,
+    `They entered that they left at ${input.leftAt}. Check it on the Attendance page and use Fix if it's wrong.`
+  ].join("\n");
+}
+
 /** Automatic reminder: this long after the rostered shift ends with no clock-out. */
 export const MISSED_CLOCK_OUT_GRACE_MINUTES = 60;
 /** With no shift rostered that day: this long after clocking in. */
@@ -288,7 +306,7 @@ export function autoMissedClockOutMessage(input: {
     `⏰ ${input.restaurantName}: ${input.staffName} hasn't clocked out (in at ${input.clockIn}${
       input.shiftEnd ? `, shift ended ${input.shiftEnd}` : ""
     }).`,
-    `${input.staffName}, if you've left, clock out on your staff page now. Managers can fix the time on the Attendance page.`
+    `${input.staffName}, if you've left, open your staff page, tap Clock out and choose "I left earlier". Managers can fix the time on the Attendance page.`
   ].join("\n");
 }
 
