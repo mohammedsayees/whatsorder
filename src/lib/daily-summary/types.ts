@@ -3,9 +3,9 @@
 // computed in SQL; the TypeScript layer treats these as opaque and never
 // recomputes or rounds them — the LLM narration must not alter them either.
 
-// Sales the restaurant took outside app orders, entered on the shift (see
+// Sales the restaurant took outside billed orders, entered on the shift (see
 // daily_coach_insights). Absent on payloads that predate the all-sales
-// migration; then gross_revenue is app orders only.
+// migration; then gross_revenue is billed orders only.
 export type DailyMarketplaceSales = {
   total: number;
   orders: number;
@@ -36,11 +36,11 @@ export type DailyBusinessHours = {
 export type DailyNumbers = {
   summary_date: string; // ISO date in the restaurant's timezone, e.g. "2026-06-25"
   order_count: number;
-  // All sales for the day: app orders + delivery-app totals + no-bill sales
+  // All sales for the day: billed orders + delivery-app totals + no-bill sales
   // (business-day payloads from the all-sales migration on). Older payloads:
-  // app orders only.
+  // billed orders only.
   gross_revenue: number;
-  // Completed app orders only; avg_order_value is based on these.
+  // Completed billed orders only; avg_order_value is based on these.
   order_sales?: number;
   marketplace_sales?: DailyMarketplaceSales;
   unbilled_sales?: DailyUnbilledSales;

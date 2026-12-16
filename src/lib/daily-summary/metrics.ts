@@ -103,7 +103,7 @@ export async function computeDailyNumbers(
     summary_date: coach.summary_date,
     order_count: coach.completed_order_count,
     // All-source total when the payload has it, so the coach matches the
-    // shift close report; app orders alone on older payloads.
+    // shift close report; billed orders alone on older payloads.
     gross_revenue: optionalNumber(coach.total_sales) ?? coach.completed_sales,
     order_sales: optionalNumber(coach.order_sales) ?? optionalNumber(coach.completed_sales),
     marketplace_sales: coach.marketplace_sales,

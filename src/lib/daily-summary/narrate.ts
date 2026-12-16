@@ -431,9 +431,9 @@ function paymentMixLine(
         )})`
     );
   if (mix.length === 0) return null;
-  // With delivery-app or no-bill sales in the total, say these are app orders
+  // With delivery-app or no-bill sales in the total, say these are billed orders
   // only, so card here is not read against the card-terminal total.
-  const scope = extraSalesTotal(numbers) > 0 ? " (app orders)" : "";
+  const scope = extraSalesTotal(numbers) > 0 ? " (billed orders)" : "";
   return `Payment mix${scope}: ${mix.join(" • ")}.`;
 }
 
@@ -462,7 +462,7 @@ function extraSalesTotal(numbers: DailyNumbers) {
 
 /**
  * Where the day's money came from, when anything came from outside app
- * orders, e.g. "Sales breakdown: App orders AED 579 (51) • Keeta AED 64 (2) •
+ * orders, e.g. "Sales breakdown: Billed orders AED 579 (51) • Keeta AED 64 (2) •
  * No-bill AED 142.25 (cash AED 59.75, card AED 82.50)."
  */
 function salesBreakdownLine(
@@ -475,7 +475,7 @@ function salesBreakdownLine(
   }
   const orderSales = Number(numbers.order_sales ?? numbers.gross_revenue) || 0;
   const parts = [
-    `App orders ${formatCurrency(orderSales, restaurant)} (${numbers.order_count})`
+    `Billed orders ${formatCurrency(orderSales, restaurant)} (${numbers.order_count})`
   ];
   for (const channel of numbers.marketplace_sales?.channels ?? []) {
     parts.push(
@@ -675,7 +675,7 @@ function buildDailyCoachMessage(
     const breakdown = salesBreakdownLine(numbers, restaurant);
     if (breakdown) lines.push(breakdown);
     lines.push(
-      `Orders: ${numbers.order_count} completed in the app • Average order: ${formatCurrency(
+      `Orders: ${numbers.order_count} billed • Average order: ${formatCurrency(
         numbers.avg_order_value,
         restaurant
       )}.`
@@ -701,7 +701,7 @@ function buildDailyCoachMessage(
   if (numbers.order_count === 0) {
     lines.push(
       extraSalesTotal(numbers) > 0
-        ? "Alert: no app orders were completed; the sales above came only from delivery apps and no-bill entries. Ring counter sales up as orders so items and busy times are counted."
+        ? "Alert: no billed orders were completed; the sales above came only from delivery apps and no-bill entries. Ring counter sales up as orders so items and busy times are counted."
         : "Alert: no completed sales were recorded. Confirm ordering was enabled, opening hours were correct, and feature one available item during the first open period today."
     );
     const unfinished = unfinishedLine(numbers);

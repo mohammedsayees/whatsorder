@@ -13,7 +13,7 @@
 -- + unvoided shift_other_income_entries with category 'unbilled_sale'.
 -- Each shift's extras belong to its business day (no business day: its
 -- opening time minus 4 hours, the rule orders without a shift already use).
--- Order counts, average order, items, periods and customers stay app-order
+-- Order counts, average order, items, periods and customers stay billed-order
 -- based: delivery-app and no-bill money has no items or times.
 --
 -- Problem 2: the "usual Tuesday" was AED 933.38 because the business day

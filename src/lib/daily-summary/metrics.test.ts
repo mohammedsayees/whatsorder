@@ -194,7 +194,7 @@ describe("computeDailyNumbers", () => {
     });
   });
 
-  it("uses the all-source total as sales and keeps app-order sales apart", async () => {
+  it("uses the all-source total as sales and keeps billed-order sales apart", async () => {
     const rpc = vi.fn(async (name: string) => {
       if (name === "daily_summary_numbers") {
         return { data: legacyNumbers, error: null };

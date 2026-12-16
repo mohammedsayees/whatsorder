@@ -334,7 +334,7 @@ describe("business-day sales line", () => {
       "Sales: AED 843.50 — 12% less than a usual Thursday (AED 958)."
     );
     expect(message).toContain(
-      "Orders: 82 completed in the app • Average order: AED 10.29."
+      "Orders: 82 billed • Average order: AED 10.29."
     );
     expect(message).toContain("including sales after midnight");
     expect(message).not.toContain("Performance:");
@@ -365,7 +365,7 @@ describe("business-day sales line", () => {
     expect(message).toContain("Sales: AED 843.50.\n");
   });
 
-  // Chai Xpress, Tuesday 15 Dec 2026: 51 app orders (AED 579), Keeta AED 64,
+  // Chai Xpress, Tuesday 15 Dec 2026: 51 billed orders (AED 579), Keeta AED 64,
   // no-bill AED 142.25 — the shift close total of AED 785.25.
   const allSales = (overrides: Partial<DailyNumbers> = {}) =>
     businessDay({
@@ -405,19 +405,19 @@ describe("business-day sales line", () => {
       "Sales: AED 785.25 — 11% more than a usual Tuesday (AED 708.63)."
     );
     expect(message).toContain(
-      "Sales breakdown: App orders AED 579 (51) • Keeta AED 64 (2) • No-bill AED 142.25 (Card AED 82.50, Cash AED 59.75)."
+      "Sales breakdown: Billed orders AED 579 (51) • Keeta AED 64 (2) • No-bill AED 142.25 (Card AED 82.50, Cash AED 59.75)."
     );
-    expect(message).toContain("Orders: 51 completed in the app • Average order: AED 11.35.");
+    expect(message).toContain("Orders: 51 billed • Average order: AED 11.35.");
     expect(message).toContain("delivery apps and no-bill sales");
     expect(message).not.toContain("Customer credit:");
   });
 
-  it("labels the payment mix as app orders when other sales are in the total", () => {
+  it("labels the payment mix as billed orders when other sales are in the total", () => {
     const message = plain(buildTemplateMessage(
       allSales({ payment_breakdown: { "Card on Delivery": { orders: 14, sales: 335 } } }),
       "Chai Xpress"
     ));
-    expect(message).toContain("Payment mix (app orders): Card: 14 (AED 335).");
+    expect(message).toContain("Payment mix (billed orders): Card: 14 (AED 335).");
   });
 
   it("shows when the business day opened and closed", () => {
@@ -495,11 +495,11 @@ describe("business-day sales line", () => {
       allSales({ order_count: 0, order_sales: 0, gross_revenue: 206.25, avg_order_value: 0 }),
       "Chai Xpress"
     ));
-    expect(message).toContain("no app orders were completed");
+    expect(message).toContain("no billed orders were completed");
     expect(message).not.toContain("no completed sales were recorded");
   });
 
-  it("leaves the breakdown out when all sales were app orders", () => {
+  it("leaves the breakdown out when all sales were billed orders", () => {
     const message = plain(buildTemplateMessage(
       allSales({
         gross_revenue: 579,
