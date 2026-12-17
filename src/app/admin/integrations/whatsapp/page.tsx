@@ -32,7 +32,6 @@ export default async function WhatsAppIntegrationPage() {
         <div>
           <h1 className="text-2xl font-black">Operations group</h1>
           <p className="mt-2">Link the restaurant number, then choose a private group under <Link href="/admin/staff/attendance" className="underline">Attendance → Late &amp; no-show rules</Link>. Staff can use their private links without WhatsApp.</p>
-          <p className="mt-2 text-sm text-amber-900">This unofficial connector may disconnect or lead to account restrictions. Use a group restricted to authorised managers. Alerts may name employees.</p>
         </div>
       ) : <WhatsAppSectionNav
         active="automation"
