@@ -20,7 +20,7 @@ export async function selectActiveRestaurantAction(formData: FormData) {
   // it for a restaurant the user does not belong to.
   const { data: membership } = await admin
     .from("restaurant_users")
-    .select("restaurant_id")
+    .select("restaurant_id,restaurants!inner(staff_only)")
     .eq("user_id", user.id)
     .eq("restaurant_id", restaurantId)
     .not("accepted_at", "is", null)
@@ -40,5 +40,6 @@ export async function selectActiveRestaurantAction(formData: FormData) {
     maxAge: 60 * 60 * 24 * 30
   });
 
-  redirect("/admin");
+  const tenant = Array.isArray(membership.restaurants) ? membership.restaurants[0] : membership.restaurants;
+  redirect(tenant?.staff_only ? "/admin/staff" : "/admin");
 }

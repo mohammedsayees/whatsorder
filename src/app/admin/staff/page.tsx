@@ -104,7 +104,7 @@ export default async function AdminStaffPage({
               </div>
             ))}
           </dl> : <p>Attendance totals are temporarily unavailable.</p>}
-          {staff.length === 0 && <p className="mt-3 text-sm">Add your first employee, share their private link and set the café location under Attendance. WhatsApp is optional.</p>}
+          {staff.length === 0 && <p className="mt-3 text-sm">Add your first employee, share their private link and set the cafe location under Attendance. WhatsApp is optional.</p>}
           {canSeePay && <Link href="/admin/integrations/whatsapp" className="mt-3 inline-block text-sm font-bold text-leaf">Set up WhatsApp alerts →</Link>}
         </section>
       )}

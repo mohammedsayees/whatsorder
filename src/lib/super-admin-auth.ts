@@ -226,7 +226,7 @@ export async function getRestaurantAdminSession() {
   return resolution.session;
 }
 
-type RestaurantAccessOptions = { allowJobsOnly?: boolean; area?: "layout" | "staff" | "billing" | "connection" };
+type RestaurantAccessOptions = { allowJobsOnly?: boolean; area?: "layout" | "staff" | "billing" | "connection" | "password" };
 
 export async function requireRestaurantAdmin(options: RestaurantAccessOptions = {}) {
   const resolution = await resolveRestaurantAdminSession();

@@ -85,3 +85,23 @@ export function getSupabaseAdmin() {
 
   return getCachedClient(url, serviceRoleKey);
 }
+
+// Request-local PKCE client. Only the verifier survives the email round trip.
+// Never write a session or refresh token to this storage adapter.
+export function createEmailTrialClient(verifier: { value: string }) {
+  const config = getAnonConfig();
+  if (!config) return null;
+  return createClient(config.url, config.anonKey, {
+    auth: {
+      flowType: "pkce",
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      persistSession: true,
+      storage: {
+        getItem: key => key.endsWith("-code-verifier") ? verifier.value || null : null,
+        setItem: (key, value) => { if (key.endsWith("-code-verifier")) verifier.value = value; },
+        removeItem: key => { if (key.endsWith("-code-verifier")) verifier.value = ""; }
+      }
+    }
+  });
+}
