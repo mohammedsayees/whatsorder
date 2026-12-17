@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { startGoogleLogin } from "@/app/staff/start/actions";
 import { loginRestaurantAdminAction } from "@/app/admin-login/actions";
 import { WhatsAppCodeForm, WhatsAppPhoneForm } from "@/components/admin-login/WhatsAppCodeLogin";
 import { WhatsOrderBrand } from "@/components/shared/WhatsOrderBrand";
@@ -84,6 +85,10 @@ export default async function RestaurantAdminLoginPage({
             <p className="mt-2 text-sm leading-6 text-stone-600">
               Sign in with the account assigned to your WhatsOrder restaurant.
             </p>
+            <form action={startGoogleLogin} className="mt-5">
+              <button className="focus-ring w-full rounded-lg border border-stone-300 bg-white py-3 font-bold">Continue with Google</button>
+            </form>
+            <p className="mt-4 text-center text-sm text-stone-500">or sign in with email</p>
             <form action={loginRestaurantAdminAction} className="mt-6 space-y-4">
               <label className="block">
                 <span className="text-sm font-bold">Email</span>
