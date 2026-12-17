@@ -194,6 +194,21 @@ export type OpenSessionOption = {
   suggestedClockOut: string;
 };
 
+export function ClockOutNow({ sessionId, name }: { sessionId: string; name: string }) {
+  const [state, action, pending] = useActionState(editAttendanceSessionAction, initialState);
+  return (
+    <form action={action} className="mt-1">
+      <input type="hidden" name="session_id" value={sessionId} />
+      <input type="hidden" name="clock_out_now" value="yes" />
+      <button type="submit" disabled={pending || Boolean(state.success)} aria-label={`Clock out ${name} now`}
+        className="focus-ring min-h-11 rounded-lg border border-stone-300 bg-white px-4 text-sm font-bold text-ink disabled:opacity-60">
+        {pending ? "Saving…" : state.success ? "Clocked out" : "Clock out now"}
+      </button>
+      {state.error && <p role="alert" className="max-w-xs text-sm text-rose-700">{state.error}</p>}
+    </form>
+  );
+}
+
 /**
  * Clock out someone who left without clocking out, straight from the
  * "clocked in" card (no need to find the day in the table). Optionally posts

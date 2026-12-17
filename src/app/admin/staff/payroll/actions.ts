@@ -92,7 +92,7 @@ export async function preparePayrollAction(_previous: PayrollFormState, formData
 
   const { utcOffset } = getRestaurantLocalization(session.restaurant);
   const { candidates } = await buildPayrollCandidates(session.restaurantId, month, utcOffset);
-  if (candidates.length === 0) return { error: "Nobody employed that month has a salary set. Add salaries on each staff page first." };
+  if (candidates.length === 0) return { error: "No eligible salaries for this month. Check payroll inclusion and salaries on staff profiles." };
 
   const { data: run, error } = await admin
     .from("staff_payroll_runs")
@@ -159,7 +159,8 @@ export async function recalculatePayrollAction(_previous: PayrollFormState, form
   const keep = new Set(candidates.map((candidate) => candidate.member.id));
   const stale = existing.filter((slip) => !keep.has(slip.staff_id)).map((slip) => slip.id);
   if (stale.length > 0) {
-    await admin.from("staff_payslips").delete().eq("restaurant_id", session.restaurantId).eq("run_id", run.id).in("id", stale);
+    const { error } = await admin.from("staff_payslips").delete().eq("restaurant_id", session.restaurantId).eq("run_id", run.id).in("id", stale);
+    if (error) return { error: "Some outdated payslips could not be removed. Recalculate again before finalizing." };
   }
   revalidatePayroll();
   return { success: "Payroll recalculated from the latest salaries, leave and attendance." };
@@ -226,6 +227,17 @@ export async function finalizePayrollAction(_previous: PayrollFormState, formDat
   if (!run) return { error: "This payroll is not a draft." };
   const payslips = await getPayslipsForRun(session.restaurantId, run.id);
   if (payslips.length === 0) return { error: "There are no payslips to finalise." };
+
+  // A draft can predate an owner's payroll change. Check before recording repayments.
+  const { data: members, error: membershipError } = await admin.from("staff_members")
+    .select("id,on_payroll")
+    .eq("restaurant_id", session.restaurantId)
+    .in("id", payslips.map(slip => slip.staff_id));
+  if (membershipError || !members) return { error: "Could not verify payroll eligibility. Please try again." };
+  const eligible = new Set(members.filter(member => member.on_payroll === true).map(member => member.id));
+  if (payslips.some(slip => !eligible.has(slip.staff_id))) {
+    return { error: "A staff member is no longer on payroll. Recalculate the draft before finalizing." };
+  }
 
   // Salary advance deductions become repayments when the payroll is final.
   const repayments = payslips

@@ -8,6 +8,7 @@ import {
   linkStaffDashboardLoginAction,
   saveStaffPagePinAction,
   saveStaffCompensationAction,
+  setStaffOnPayrollAction,
   sendStaffLinkAction,
   updateStaffMemberAction,
   type StaffFormState,
@@ -224,6 +225,25 @@ export function AddStaffDocumentForm({ staffId }: { staffId: string }) {
         <SubmitButton pending={pending}>Add document</SubmitButton>
         <Feedback state={state} />
       </div>
+    </form>
+  );
+}
+
+export function StaffPayrollSwitch({ staffId, onPayroll }: { staffId: string; onPayroll: boolean }) {
+  const [state, formAction, pending] = useActionState(setStaffOnPayrollAction, initialState);
+  return (
+    <form action={formAction} className="flex flex-wrap items-center gap-3">
+      <input name="staff_id" type="hidden" value={staffId} />
+      <input name="on_payroll" type="hidden" value={onPayroll ? "off" : "on"} />
+      <button className="focus-ring inline-flex items-center gap-2 text-sm font-bold" type="submit"
+        role="switch" aria-checked={onPayroll} disabled={pending}>
+        <span className={`flex w-10 rounded-full p-1 ${onPayroll ? "justify-end bg-leaf" : "bg-stone-400"}`}>
+          <span className="h-4 w-4 rounded-full bg-white" />
+        </span>
+        On payroll
+      </button>
+      <span className="text-xs text-stone-600">Turn off for unpaid partners. Recalculate open drafts after changing this setting. Finalized payslips stay unchanged.</span>
+      {pending ? <Loader2 className="animate-spin text-stone-400" size={16} /> : <Feedback state={state} />}
     </form>
   );
 }

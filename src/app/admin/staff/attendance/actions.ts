@@ -351,11 +351,10 @@ export async function editAttendanceSessionAction(
   const { utcOffset } = getRestaurantLocalization(session.restaurant);
 
   const sessionId = field(formData, "session_id", 80);
-  const reason = field(formData, "reason", 300);
+  const quick = formData.get("clock_out_now") === "yes";
+  const reason = quick ? "Clocked out by manager" : field(formData, "reason", 300);
   if (!UUID_PATTERN.test(sessionId)) return { error: "Refresh and try again." };
   if (!reason) return { error: "Give a reason for the change." };
-  const times = readTimes(formData, utcOffset);
-  if ("error" in times) return { error: times.error };
 
   const { data: current } = await admin
     .from("staff_attendance_sessions")
@@ -365,6 +364,15 @@ export async function editAttendanceSessionAction(
     .maybeSingle();
   const before = current as AttendanceSession | null;
   if (!before) return { error: "That attendance record no longer exists." };
+  if (quick && before.clock_out_at) return { error: "Already clocked out. Refresh to see the latest attendance." };
+  // A shortcut must use the stored punch (including seconds) and the server time.
+  const times = quick
+    ? { clockIn: before.clock_in_at, clockOut: new Date().toISOString() }
+    : readTimes(formData, utcOffset);
+  if ("error" in times) return { error: times.error };
+  if (quick && Date.parse(times.clockIn) >= Date.parse(times.clockOut!)) {
+    return { error: "Check the clock-in time before clocking out." };
+  }
   if (before.clock_out_at && !times.clockOut) {
     return { error: "Enter the clock-out time. A finished session can't be reopened." };
   }
@@ -383,7 +391,7 @@ export async function editAttendanceSessionAction(
   }
 
   const clockingOut = !before.clock_out_at && Boolean(times.clockOut);
-  const { error } = await admin
+  const update = admin
     .from("staff_attendance_sessions")
     .update({
       clock_in_at: times.clockIn,
@@ -392,8 +400,13 @@ export async function editAttendanceSessionAction(
       out_source: times.clockOut ? (before.clock_out_at === times.clockOut ? before.out_source : "manager") : null
     })
     .eq("id", sessionId)
-    .eq("restaurant_id", session.restaurantId);
+    .eq("restaurant_id", session.restaurantId)
+    .eq("clock_in_at", before.clock_in_at);
+  // A simultaneous employee punch or auto clock-out wins over a stale screen.
+  const guarded = before.clock_out_at ? update.eq("clock_out_at", before.clock_out_at) : update.is("clock_out_at", null);
+  const { data: saved, error } = await guarded.select("id").maybeSingle();
   if (error) return { error: "Couldn't save. Please try again." };
+  if (!saved) return { error: "Attendance changed. Refresh and check the latest times." };
 
   await admin.from("staff_attendance_corrections").insert({
     restaurant_id: session.restaurantId,

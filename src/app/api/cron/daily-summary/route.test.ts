@@ -1,3 +1,4 @@
+import config from "../../../../../vercel.json";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const runDailySummary = vi.fn(async () => ({ processed: 1 }));
@@ -35,6 +36,14 @@ describe("daily-summary cron jobs", () => {
     const response = await call("?job=staff");
     expect(response.status).toBe(200);
     expect(runStaffSummaries).toHaveBeenCalledTimes(1);
+    expect(runDailySummary).not.toHaveBeenCalled();
+  });
+
+  it("runs three Staff passes without running Daily Coach", async () => {
+    const jobs = config.crons.filter(job => job.path.startsWith("/api/cron/daily-summary?job=staff"));
+    expect(jobs.map(job => job.schedule)).toEqual(["0 3 * * *", "20 3 * * *", "40 3 * * *"]);
+    for (const job of jobs) await call(job.path.slice(job.path.indexOf("?")));
+    expect(runStaffSummaries).toHaveBeenCalledTimes(3);
     expect(runDailySummary).not.toHaveBeenCalled();
   });
 

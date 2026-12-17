@@ -9,7 +9,7 @@ import { runDailySummary } from "@/lib/daily-summary/run";
 //   runs claim only the restaurants not yet summarised for the day (claims are
 //   idempotent). Noon, not early morning, so late-closing business days are
 //   closed and their delivery-app and no-bill sales are entered first.
-// - ?job=staff at 03:00 UTC = 07:00 GST: the staff attendance summary.
+// - ?job=staff at 03:00 UTC = 07:00 GST, with catch-up runs at 07:20 and 07:40 GST.
 // With no job parameter both run (manual / operator use). Guarded by
 // CRON_SECRET so only the scheduler (or an operator holding the secret) can
 // run it. Fails closed if the secret is unset.

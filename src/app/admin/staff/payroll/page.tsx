@@ -107,6 +107,11 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
                   get a payslip until you add one on their staff page.
                 </p>
               ) : null}
+              {preview?.notOnPayroll?.length ? (
+                <p className="mt-2 text-sm text-stone-500">
+                  Not on payroll: {preview.notOnPayroll.map((member) => member.full_name).join(", ")}.
+                </p>
+              ) : null}
               <div className="mt-4">
                 <PreparePayrollForm label={monthLabel(month.key)} month={month.key} />
               </div>

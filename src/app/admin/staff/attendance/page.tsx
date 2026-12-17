@@ -8,6 +8,7 @@ import {
   BreakSettingsForm,
   CafeLocationForm,
   ClockRequestDecisionForm,
+  ClockOutNow,
   LateRulesForm,
   ManagerClockOutForm,
   type OpenSessionOption
@@ -264,7 +265,7 @@ export default async function StaffAttendancePage({
               const over = away ? overrunMinutes(away, nowIso) : 0;
               return (
                 <li
-                  className={`rounded-full px-3 py-1 text-sm font-bold ${
+                  className={`rounded-xl px-3 py-2 text-sm font-bold ${
                     away ? (over > 0 ? "bg-rose-50 text-rose-700" : "bg-amber-100 text-amber-900") : "bg-mint text-leaf"
                   }`}
                   key={s.id}
@@ -282,6 +283,7 @@ export default async function StaffAttendancePage({
                       {over > 0 ? ` (${over} min over)` : ""}
                     </span>
                   ) : null}
+                  <ClockOutNow sessionId={s.id} name={names.get(s.staff_id) ?? "staff member"} />
                 </li>
               );
             })}
