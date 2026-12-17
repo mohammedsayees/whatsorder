@@ -2,6 +2,7 @@ import { runStaffSummaries } from "@/lib/staff-summary";
 import { NextResponse } from "next/server";
 
 import { runDailySummary } from "@/lib/daily-summary/run";
+import { deleteOldStaffAlerts } from "@/lib/staff-team-alerts-data";
 
 // Daily Insight Job (BOH). Triggered by the Vercel cron schedule in vercel.json:
 // - ?job=coach at 08:00 UTC = 12:00 GST, with catch-up runs at 08:20 and
@@ -10,6 +11,7 @@ import { runDailySummary } from "@/lib/daily-summary/run";
 //   idempotent). Noon, not early morning, so late-closing business days are
 //   closed and their delivery-app and no-bill sales are entered first.
 // - ?job=staff at 03:00 UTC = 07:00 GST, with catch-up runs at 07:20 and 07:40 GST.
+//   It also deletes team alerts older than 48 hours.
 // With no job parameter both run (manual / operator use). Guarded by
 // CRON_SECRET so only the scheduler (or an operator holding the secret) can
 // run it. Fails closed if the secret is unset.
@@ -41,6 +43,9 @@ async function handle(request: Request) {
       runCoach ? runDailySummary() : Promise.resolve(null),
       runStaff
         ? runStaffSummaries().catch(() => console.error("Staff summary queue unavailable"))
+        : Promise.resolve(),
+      runStaff
+        ? deleteOldStaffAlerts().catch(() => console.error("Team alert clean-up failed"))
         : Promise.resolve()
     ]);
     return NextResponse.json({ ok: true, summary });

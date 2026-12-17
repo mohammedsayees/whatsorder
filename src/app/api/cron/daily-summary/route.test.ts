@@ -3,9 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const runDailySummary = vi.fn(async () => ({ processed: 1 }));
 const runStaffSummaries = vi.fn(async () => undefined);
+const deleteOldStaffAlerts = vi.fn(async () => 0);
 
 vi.mock("@/lib/daily-summary/run", () => ({ runDailySummary }));
 vi.mock("@/lib/staff-summary", () => ({ runStaffSummaries }));
+vi.mock("@/lib/staff-team-alerts-data", () => ({ deleteOldStaffAlerts }));
 
 const { GET } = await import("./route");
 
@@ -22,6 +24,7 @@ describe("daily-summary cron jobs", () => {
     vi.stubEnv("CRON_SECRET", "secret");
     runDailySummary.mockClear();
     runStaffSummaries.mockClear();
+    deleteOldStaffAlerts.mockClear();
   });
   afterEach(() => vi.unstubAllEnvs());
 
@@ -30,13 +33,21 @@ describe("daily-summary cron jobs", () => {
     expect(response.status).toBe(200);
     expect(runDailySummary).toHaveBeenCalledTimes(1);
     expect(runStaffSummaries).not.toHaveBeenCalled();
+    expect(deleteOldStaffAlerts).not.toHaveBeenCalled();
   });
 
   it("runs only the staff attendance summary for job=staff (07:00 GST)", async () => {
     const response = await call("?job=staff");
     expect(response.status).toBe(200);
     expect(runStaffSummaries).toHaveBeenCalledTimes(1);
+    expect(deleteOldStaffAlerts).toHaveBeenCalledTimes(1);
     expect(runDailySummary).not.toHaveBeenCalled();
+  });
+
+  it("still answers ok when the alert clean-up fails", async () => {
+    deleteOldStaffAlerts.mockRejectedValueOnce(new Error("down"));
+    const response = await call("?job=staff");
+    expect(response.status).toBe(200);
   });
 
   it("runs three Staff passes without running Daily Coach", async () => {
