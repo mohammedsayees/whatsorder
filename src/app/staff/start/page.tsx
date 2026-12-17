@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { STAFF_PENDING, parseStaffRegistration, signupErrors, type StaffSignupError } from "@/lib/staff-registration";
-import { requestStaffTrial, finishStaffTrial } from "./actions";
+import { STAFF_PENDING, parseStaffContact, parseStaffRegistration, signupErrors, type StaffSignupError } from "@/lib/staff-registration";
+import { GoogleReturn } from "./GoogleReturn";
+import { requestStaffTrial, finishStaffTrial, startGoogleTrial } from "./actions";
 
 export const metadata = { title: "Start a free trial | WhatsOrder Staff", robots: { index: false }, referrer: "no-referrer" as const };
 const field = "focus-ring mt-1 w-full rounded-lg border border-stone-300 px-3 py-3 font-normal";
@@ -12,11 +13,15 @@ export default async function StaffStart({ searchParams }: {
 }) {
   const query = await searchParams;
   const saved = (await cookies()).get(STAFF_PENDING)?.value;
-  let pending = null;
-  try { pending = parseStaffRegistration(JSON.parse(saved ?? "null")); } catch { /* Restart setup. */ }
+  let savedData;
+  try { savedData = JSON.parse(saved ?? "null"); } catch { /* Restart setup. */ }
+  const google = savedData?.mode === "google-trial" || savedData?.mode === "google-login";
+  const pending = parseStaffRegistration(savedData);
+  const contact = parseStaffContact(savedData);
   const code = typeof query.code === "string" ? query.code : "";
-  const error = query.error_description ? "This link expired. Request a new verification email."
-    : code && !pending ? "Open the email in the browser where you started, or request a new link below."
+  const error = google && (query.error_description || query.error === "access_denied") ? signupErrors.google
+    : query.error_description ? "This link expired. Request a new verification email."
+    : code && !pending && !google ? "Open the email in the browser where you started, or request a new link below."
     : typeof query.error === "string" && Object.hasOwn(signupErrors, query.error)
       ? signupErrors[query.error as StaffSignupError] : undefined;
   return (
@@ -27,7 +32,7 @@ export default async function StaffStart({ searchParams }: {
           <Link href="/admin-login?method=email" className="underline">Sign in</Link>
         </header>
         <section className="mt-8 space-y-5 rounded-3xl border bg-white p-6">
-          {code && pending ? (
+          {code && google && !error ? <GoogleReturn code={code} /> : code && pending && !error ? (
             <form action={finishStaffTrial} className="space-y-5">
               <h1 className="text-2xl font-black">Ready to start?</h1>
               <p className="break-words">Continue as {pending.email} for {pending.business}. Your free trial lasts 14 days. No card required.</p>
@@ -46,13 +51,17 @@ export default async function StaffStart({ searchParams }: {
               <h1 className="text-2xl font-black">Start your free 14-day trial</h1>
               <p className="text-sm">One UAE location, up to 25 employees. No card required. Continue for AED 49 a month or AED 490 a year.</p>
               {error && <p className="break-words text-sm text-rose-800" role="alert">{error}</p>}
-              <form action={requestStaffTrial} className="space-y-4 font-semibold">
-                <label className="block">Restaurant name<input className={field} name="business" autoComplete="organization" defaultValue={pending?.business} minLength={2} maxLength={100} required /></label>
-                <label className="block">Owner name<input className={field} name="owner" autoComplete="name" defaultValue={pending?.owner} minLength={2} maxLength={100} required /></label>
-                <label className="block">UAE mobile number<input className={field} name="mobile" type="tel" autoComplete="tel" placeholder="050 123 4567" defaultValue={pending?.mobile} maxLength={25} required /></label>
-                <label className="block">Owner email<input className={field} name="email" type="email" autoComplete="email" defaultValue={pending?.email} maxLength={254} required /></label>
-                <p className="text-sm font-normal">We will email you a verification link. Your trial starts after you confirm. Access pauses after 14 days unless you choose to continue.</p>
-                <button className={button}>Send verification email</button>
+              <form action={startGoogleTrial} className="space-y-4 font-semibold">
+                <label className="block">Restaurant name<input className={field} name="business" autoComplete="organization" defaultValue={contact?.business} minLength={2} maxLength={100} required /></label>
+                <label className="block">Owner name<input className={field} name="owner" autoComplete="name" defaultValue={contact?.owner} minLength={2} maxLength={100} required /></label>
+                <label className="block">UAE mobile number<input className={field} name="mobile" type="tel" autoComplete="tel" placeholder="050 123 4567" defaultValue={contact?.mobile} maxLength={25} required /></label>
+                <p className="text-sm font-normal">Your trial starts when you confirm your account. Access pauses after 14 days unless you continue.</p>
+                <button type="submit" className={button}>Continue with Google</button>
+                <details open={Boolean(error && !google)} className="space-y-3">
+                  <summary className="cursor-pointer text-center text-leaf">Use email instead</summary>
+                  <label className="block">Owner email<input className={field} name="email" type="email" autoComplete="email" defaultValue={pending?.email} maxLength={254} /></label>
+                  <button type="submit" formAction={requestStaffTrial} className="focus-ring w-full rounded-xl border border-leaf py-3 font-bold text-leaf">Send verification email</button>
+                </details>
               </form>
             </>
           )}

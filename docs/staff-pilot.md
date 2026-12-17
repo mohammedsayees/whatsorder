@@ -10,6 +10,14 @@ The pilot is for a UAE café, cafeteria or restaurant operating one location. AE
 4. The owner signs in through `/admin-login`, adds employees under `/admin/staff`, sets the location and radius under Attendance, and prepares the roster. Share each activation link privately with its intended employee. The link binds to the first browser that activates it. Regenerate it after a lost device. Test access to pay details separately from manager tools.
 5. To continue after the trial, confirm the customer's choice and any commercial requirements. Set the interval in Super Admin Billing before changing status to Active. Activation starts a fresh billing cycle. Issue the first invoice manually for that cycle and verify it. Subsequent cycles use the existing billing engine. At expiry the app blocks team and employee link access immediately. The billing job records suspension without issuing a trial invoice. Owner billing stays accessible.
 
+## Google signup and returning owners
+
+Enable Google in Supabase Auth with the Google web client configured for the project callback. Use the same canonical origin and exact `/staff/start` redirect described above. Check Google consent screen publication and audience before inviting customers. Use a full browser if an embedded browser blocks Google.
+
+On `/staff/start`, enter the owner, business and UAE mobile, then choose Google or expand **Use email instead**. Google supplies the verified email. The PKCE exchange runs on return in the same browser. New Google owners go directly to the Staff dashboard without setting a password. Verify that a second signup leaves the original trial expiry unchanged.
+
+For returning users, choose **Sign in** on `/staff` then **Continue with Google**. This checks accepted memberships without opening a trial. Test an unassigned account, a user with several restaurants, cancellation, and a fresh browser without the pending cookie. Confirm the separate email flow still offers password setup.
+
 ## Optional operations alerts
 
 Use the existing WhatsApp Web connector and server secrets. This unofficial connection carries disconnection and account restriction risks. Obtain permission before linking the number. In the owner’s WhatsApp screen scan the QR code, then select a restricted management group under Attendance → Late and no-show rules. Check membership before enabling alerts and after reconnecting. Individual alerts can name employees. Never share activation links, documents, salaries or exact GPS positions in a group.
