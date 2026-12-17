@@ -11,6 +11,7 @@ import {
   AddStaffDocumentForm,
   SendStaffLinkForm,
   StaffCompensationForm,
+  StaffPayrollSwitch,
   StaffProfileForm,
   StaffPagePinForm,
   StaffTeamLoginForm
@@ -300,6 +301,9 @@ export default async function AdminStaffMemberPage({
               <Lock size={16} /> Salary
             </h2>
             <p className="text-xs font-bold text-stone-500">Only owners can see this</p>
+          </div>
+          <div className="mt-3">
+            <StaffPayrollSwitch onPayroll={member.on_payroll !== false} staffId={member.id} />
           </div>
           {compensation ? (
             <p className="mt-2 text-sm">

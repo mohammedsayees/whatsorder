@@ -173,6 +173,7 @@ describe("editAttendanceSessionAction", () => {
   it("clocks out a forgotten session and logs old and new times", async () => {
     const { admin, calls } = fakeAdmin({
       "staff_attendance_sessions.select": { data: existing },
+      "staff_attendance_sessions.update": { data: { id: sessionId } },
       "staff_attendance_sessions.list": { data: [existing] }
     });
     vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
@@ -208,6 +209,7 @@ describe("editAttendanceSessionAction", () => {
   it("can remind the alert group after clocking someone out", async () => {
     const { admin } = fakeAdmin({
       "staff_attendance_sessions.select": { data: existing },
+      "staff_attendance_sessions.update": { data: { id: sessionId } },
       "staff_attendance_sessions.list": { data: [existing] },
       "staff_members.select": {
         data: { id: staffId, full_name: "Shahul", phone: "", status: "active", joining_date: "2025-01-01", leaving_date: null }
@@ -239,6 +241,7 @@ describe("editAttendanceSessionAction", () => {
   it("says so when no alert group is set up", async () => {
     const { admin } = fakeAdmin({
       "staff_attendance_sessions.select": { data: existing },
+      "staff_attendance_sessions.update": { data: { id: sessionId } },
       "staff_attendance_sessions.list": { data: [existing] }
     });
     vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
@@ -250,6 +253,41 @@ describe("editAttendanceSessionAction", () => {
       form({ session_id: sessionId, clock_in: "2026-12-01T07:00", clock_out: "2026-12-01T15:00", reason: "x", notify_group: "on" })
     );
     expect(result.success).toContain("No WhatsApp alert group is set up");
+  });
+
+  it("uses the server time and original clock-in for one-tap clock-out", async () => {
+    const current = { ...existing, clock_in_at: new Date(Date.now() - 3600000).toISOString() };
+    const { admin, calls } = fakeAdmin({
+      "staff_attendance_sessions.select": { data: current },
+      "staff_attendance_sessions.update": { data: { id: sessionId } },
+      "staff_attendance_sessions.list": { data: [current] }
+    });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    const start = Date.now();
+    const result = await editAttendanceSessionAction({}, form({
+      session_id: sessionId, clock_out_now: "yes", clock_in: "2000-01-01T00:00", clock_out: "2000-01-01T01:00"
+    }));
+    expect(result.success).toBe("Clocked out.");
+    const write = calls.find(c => c.op === "update")!;
+    const values = write.args[0] as { clock_in_at: string; clock_out_at: string };
+    expect(values.clock_in_at).toBe(current.clock_in_at);
+    expect(Date.parse(values.clock_out_at)).toBeGreaterThanOrEqual(start);
+    expect(write.filters).toContainEqual(["restaurant_id", restaurantId]);
+    expect(sendStaffAlert).not.toHaveBeenCalled();
+  });
+
+  it("does not audit or notify twice if the employee clocks out first", async () => {
+    const current = { ...existing, clock_in_at: new Date(Date.now() - 3600000).toISOString() };
+    const { admin, calls } = fakeAdmin({
+      "staff_attendance_sessions.select": { data: current },
+      "staff_attendance_sessions.list": { data: [current] },
+      "staff_attendance_sessions.update": { data: null }
+    });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    const result = await editAttendanceSessionAction({}, form({ session_id: sessionId, clock_out_now: "yes" }));
+    expect(result.error).toContain("Attendance changed");
+    expect(calls.some(c => c.table === "staff_attendance_corrections")).toBe(false);
+    expect(closeChecklistRuns).not.toHaveBeenCalled();
   });
 
   it("won't reopen a finished session", async () => {

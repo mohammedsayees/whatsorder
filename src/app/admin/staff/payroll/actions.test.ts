@@ -45,7 +45,8 @@ function fakeAdmin(results: Record<string, { data?: unknown; error?: unknown }> 
   const from = vi.fn((table: string) => {
     const call: Call = { table, op: "select", args: [], filters: [] };
     calls.push(call);
-    const result = () => results[`${table}.${call.op}`] ?? { data: null, error: null };
+    const result = () => results[`${table}.${call.op}`] ??
+      (table === "staff_members" ? { data: [{ id: staffId, on_payroll: true }] } : { data: null, error: null });
     const builder: Record<string, unknown> = {};
     for (const op of ["insert", "update", "upsert", "delete"]) {
       builder[op] = (...args: unknown[]) => {
@@ -203,10 +204,20 @@ describe("draft-only changes", () => {
 });
 
 describe("finalise and pay", () => {
+  it("blocks outdated drafts before writing repayments or sending payslips", async () => {
+    const { admin, calls } = fakeAdmin({ "staff_members.select": { data: [{ id: staffId, on_payroll: false }] } });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    vi.mocked(getPayrollRunById).mockResolvedValue(draftRun as never);
+    vi.mocked(getPayslipsForRun).mockResolvedValue([payslip] as never);
+    expect((await finalizePayrollAction({}, form({ run_id: runId, notify: "on" }))).error).toContain("Recalculate");
+    expect(calls.every(call => call.op === "select")).toBe(true);
+    expect(sendRiderWhatsApp).not.toHaveBeenCalled();
+  });
+
   it("finalises a draft and tells staff, with manual links when WhatsApp fails", async () => {
     const { admin, calls } = fakeAdmin({
       "staff_payroll_runs.update": { data: [{ id: runId }] },
-      "staff_members.select": { data: [{ id: staffId, phone: "+971501234567" }] }
+      "staff_members.select": { data: [{ id: staffId, phone: "+971501234567", on_payroll: true }] }
     });
     vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
     vi.mocked(getPayrollRunById).mockResolvedValue(draftRun as never);
