@@ -29,7 +29,7 @@ const WHATSAPP_NOTE_CLASS: Record<StaffAlertWhatsAppStatus, string> = {
 
 /**
  * Staff page of a linked owner or manager: the team's alerts of the last
- * week. Acting on them (approving leave, advances, …) stays on the dashboard.
+ * 2 days (older ones are deleted daily). Acting on them (approving leave, advances, …) stays on the dashboard.
  */
 export function TeamAlertsCard({ token, alerts, unread }: { token: string; alerts: TeamAlertItem[]; unread: number }) {
   const whatsappDown = alerts
@@ -60,7 +60,7 @@ export function TeamAlertsCard({ token, alerts, unread }: { token: string; alert
         </p>
       ) : null}
       {alerts.length === 0 ? (
-        <p className="mt-2 text-sm text-stone-600">No staff alerts in the last 7 days.</p>
+        <p className="mt-2 text-sm text-stone-600">No staff alerts in the last 2 days.</p>
       ) : (
         <ul className="mt-2 divide-y divide-stone-100 text-sm">
           {alerts.map((alert) => (

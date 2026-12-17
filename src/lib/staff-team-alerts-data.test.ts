@@ -6,6 +6,7 @@ vi.mock("@/lib/staff-push", () => ({ sendStaffPush: vi.fn() }));
 
 import { sendStaffPush } from "@/lib/staff-push";
 import {
+  deleteOldStaffAlerts,
   getTeamAlertReceivers,
   getTeamAlertsView,
   getTeamLoginOptions,
@@ -37,7 +38,7 @@ function fakeAdmin(results: Record<string, { data?: unknown; error?: unknown }> 
         return builder;
       };
     }
-    for (const filter of ["eq", "neq", "not", "in", "gte", "is"]) {
+    for (const filter of ["eq", "neq", "not", "in", "gte", "lt", "is"]) {
       builder[filter] = (column: string, ...rest: unknown[]) => {
         call.filters.push([filter, column, rest.length === 1 ? rest[0] : rest]);
         return builder;
@@ -192,7 +193,7 @@ describe("getTeamAlertsView", () => {
     expect(await getTeamAlertsView(restaurantId, manager)).toBeNull();
   });
 
-  it("lists the week's alerts without the viewer's own, counting unread since last seen", async () => {
+  it("lists the last 48 hours of alerts without the viewer's own, counting unread since last seen", async () => {
     const { admin, calls } = fakeAdmin({
       "staff_members.select": { data: { user_id: "u-manager", status: "active" } },
       "restaurant_users.select": { data: [{ role: "manager" }] },
@@ -208,7 +209,7 @@ describe("getTeamAlertsView", () => {
     // Managers never get owner-only (salary) alerts.
     expect(query.filters).toContainEqual(["in", "audience", ["managers"]]);
     expect(query.filters).toContainEqual(["eq", "restaurant_id", restaurantId]);
-    expect(query.filters).toContainEqual(["gte", "created_at", "2026-12-06T12:00:00.000Z"]);
+    expect(query.filters).toContainEqual(["gte", "created_at", "2026-12-11T12:00:00.000Z"]);
   });
 
   it("includes owner-only alerts for owners", async () => {
@@ -242,5 +243,22 @@ describe("getTeamLoginOptions", () => {
       { userId: "u2", label: "sara@example.com", role: "owner" }
     ]);
     expect(calls[0].filters).toContainEqual(["eq", "restaurant_id", restaurantId]);
+  });
+});
+
+describe("deleteOldStaffAlerts", () => {
+  it("deletes alerts older than 48 hours and reports how many", async () => {
+    const { admin, calls } = fakeAdmin({ "staff_alerts.delete": { data: null, error: null, count: 12 } as never });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    expect(await deleteOldStaffAlerts(new Date("2026-12-17T03:00:00Z"))).toBe(12);
+    const call = calls.find((c) => c.table === "staff_alerts") as Call;
+    expect(call.op).toBe("delete");
+    expect(call.filters).toEqual([["lt", "created_at", "2026-12-15T03:00:00.000Z"]]);
+  });
+
+  it("throws when the delete fails, so the cron logs it", async () => {
+    const { admin } = fakeAdmin({ "staff_alerts.delete": { error: { message: "boom" } } });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(admin as never);
+    await expect(deleteOldStaffAlerts()).rejects.toThrow("could not be deleted");
   });
 });

@@ -41,7 +41,14 @@ export type TeamAlertsView = {
   unread: number;
 };
 
-const FEED_DAYS = 7;
+/**
+ * Team alerts are short-lived notices: the feed shows the last 48 hours and
+ * the daily staff job deletes older ones. The real records (attendance,
+ * breaks, checklists, leave, advances, feedback) live in their own tables,
+ * and every alert also went out on WhatsApp. Every dedupe key in use is
+ * scoped to a day or a shift, so deleting after 48 hours never re-sends one.
+ */
+export const TEAM_ALERT_RETENTION_HOURS = 48;
 const FEED_LIMIT = 40;
 
 /** Stored form of a dedupe key (fixed length, no ids in the clear). */
@@ -237,7 +244,7 @@ export async function getTeamAlertsView(restaurantId: string, staffId: string, n
   if (!role) return null;
   const admin = getSupabaseAdmin();
   if (!admin) return null;
-  const since = new Date(now.getTime() - FEED_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  const since = new Date(now.getTime() - TEAM_ALERT_RETENTION_HOURS * 60 * 60 * 1000).toISOString();
   const audiences: StaffAlertAudience[] = roleSeesAudience(role, "owners") ? ["managers", "owners"] : ["managers"];
   const [alertsResult, readResult] = await Promise.all([
     admin
@@ -511,4 +518,18 @@ export async function getOpenTeamFeedback(
     createdAt: row.created_at,
     senderName: row.anonymous || !row.staff_id ? null : (names.get(row.staff_id) ?? "A staff member")
   }));
+}
+
+/**
+ * Daily retention job: delete team alerts older than 48 hours, for every
+ * restaurant. Deletes by age only and reads nothing back. Returns how many
+ * were deleted.
+ */
+export async function deleteOldStaffAlerts(now = new Date()): Promise<number> {
+  const admin = getSupabaseAdmin();
+  if (!admin) return 0;
+  const cutoff = new Date(now.getTime() - TEAM_ALERT_RETENTION_HOURS * 60 * 60 * 1000).toISOString();
+  const { count, error } = await admin.from("staff_alerts").delete({ count: "exact" }).lt("created_at", cutoff);
+  if (error) throw new Error("Old team alerts could not be deleted.");
+  return count ?? 0;
 }
