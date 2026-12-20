@@ -109,6 +109,16 @@ export function billNumber(orderId: string | null) {
   return orderId ? `#${orderId.slice(-8).toUpperCase()}` : "";
 }
 
+/** The entry's note, minus the automatic "Order #XXXXXXXX" that repeats a bill's number. */
+export function statementNote(entry: Pick<StatementEntry, "note" | "order_id" | "entry_type">) {
+  const note = entry.note?.trim();
+  if (!note) return null;
+  if (entry.entry_type === "charge" && entry.order_id && note === `Order ${billNumber(entry.order_id)}`) {
+    return null;
+  }
+  return note;
+}
+
 export function billItemsSummary(items: OrderItem[] | null | undefined) {
   if (!Array.isArray(items)) return "";
   return items
@@ -304,7 +314,7 @@ export function creditStatementsToCsv(
         line.bill ? Number(line.bill.total).toFixed(2) : "",
         line.due_date ?? "",
         statementPaymentLabel(line.payment_method),
-        line.note ?? "",
+        statementNote(line) ?? "",
         line.debit ? line.debit.toFixed(2) : "",
         line.credit ? line.credit.toFixed(2) : "",
         line.runningBalance.toFixed(2),
