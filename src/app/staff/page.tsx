@@ -2,15 +2,10 @@ import Link from "next/link";
 import {
   BellRing,
   CalendarDays,
-  Camera,
   CheckCircle2,
-  ClipboardCheck,
-  ClipboardList,
   FileBadge,
-  MapPin,
   MessageSquareText,
   Smartphone,
-  Umbrella,
   Wallet,
   type LucideIcon
 } from "lucide-react";
@@ -28,19 +23,49 @@ export const metadata = {
   openGraph: { title: "WhatsOrder Staff", description, url: "/staff", siteName: "WhatsOrder", type: "website" as const }
 };
 
-const features: { icon: LucideIcon; title: string; text: string }[] = [
-  { icon: CalendarDays, title: "Shift planning", text: "Plan the week's roster. Each person sees their own shifts on their phone." },
-  { icon: MapPin, title: "GPS clock-in and breaks", text: "Staff clock in at the shop, not from home. See who is late or on a break." },
-  { icon: Umbrella, title: "Leave requests", text: "Staff ask for leave from their phone. Approve or decline in one tap." },
-  { icon: ClipboardList, title: "Daily checklists", text: "Opening, closing and cleaning lists, ticked off by the person on shift." },
-  { icon: Wallet, title: "Payroll, advances and payslips", text: "Add overtime or bonuses, and advances are deducted for you. Staff see their payslip on their phone." },
-  { icon: FileBadge, title: "Staff documents", text: "Emirates ID, visa, labour card and health card, with reminders before they expire." },
-  { icon: Camera, title: "Staff send their own documents", text: "Staff upload a photo of a renewed card. You check it and approve it." },
-  { icon: ClipboardCheck, title: "Inspection pack", text: "Every health card and food safety certificate on one printable page for the inspector." },
-  { icon: CheckCircle2, title: "Approve from your phone", text: "Managers approve leave, advances and missed clock-ins wherever they are." },
-  { icon: MessageSquareText, title: "Staff feedback", text: "Staff share ideas or problems privately. You reply and keep track." },
-  { icon: BellRing, title: "WhatsApp alerts", text: "Optional alerts to you or your manager's WhatsApp group when something needs attention." },
-  { icon: Smartphone, title: "An app on every phone", text: "Staff add their private page to the home screen. No app store or password." }
+const featureGroups: { icon: LucideIcon; title: string; items: string[] }[] = [
+  {
+    icon: CalendarDays,
+    title: "Shifts & attendance",
+    items: [
+      "Weekly roster each person sees on their phone",
+      "GPS clock-in at the shop, not from home",
+      "Breaks, late arrivals and who is on shift now"
+    ]
+  },
+  {
+    icon: CheckCircle2,
+    title: "Leave & approvals",
+    items: [
+      "Staff request leave from their phone",
+      "Managers approve leave, advances and missed clock-ins anywhere",
+      "Daily opening, closing and cleaning checklists"
+    ]
+  },
+  {
+    icon: Wallet,
+    title: "Pay",
+    items: [
+      "Monthly payroll with overtime and bonuses",
+      "Salary advances deducted for you",
+      "Payslips on each person's phone"
+    ]
+  },
+  {
+    icon: FileBadge,
+    title: "Documents",
+    items: [
+      "Emirates ID, visa, labour and health card, with expiry reminders",
+      "Staff send photos of renewed cards for you to approve",
+      "Inspection pack: every health card on one printable page"
+    ]
+  }
+];
+
+const extras: { icon: LucideIcon; label: string }[] = [
+  { icon: BellRing, label: "WhatsApp alerts" },
+  { icon: MessageSquareText, label: "Staff feedback" },
+  { icon: Smartphone, label: "Home-screen app, no password" }
 ];
 
 const steps = [
@@ -117,7 +142,10 @@ export default function StaffPilotPage() {
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <Link className="focus-ring rounded-xl bg-leaf px-6 py-4 font-bold text-white shadow" href="/staff/start">Start free trial</Link>
-              <span className="text-sm font-semibold text-stone-600">14 days free · No card required</span>
+              <p className="text-sm text-stone-600">
+                <strong className="text-base text-ink">From AED 49 a month</strong>
+                <span className="block">14 days free · No card required</span>
+              </p>
             </div>
           </section>
           <TodayPreview />
@@ -128,19 +156,35 @@ export default function StaffPilotPage() {
         <div className="mx-auto max-w-6xl px-5 sm:px-10">
           <h2 className="text-3xl font-black sm:text-4xl">Everything to run your team</h2>
           <p className="mt-3 max-w-2xl text-stone-600">Made for small UAE food businesses. Simple enough for every member of your team.</p>
-          <ul className="mt-8 grid gap-3 sm:mt-10 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
-            {features.map(({ icon: Icon, title: name, text }) => (
-              <li className="flex gap-4 rounded-2xl border border-stone-200 bg-stone-50 p-4 sm:block sm:p-5" key={name}>
-                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-mint text-leaf">
-                  <Icon aria-hidden size={20} />
-                </span>
-                <div>
-                  <h3 className="font-black sm:mt-4">{name}</h3>
-                  <p className="mt-1 text-sm text-stone-600">{text}</p>
-                </div>
+          <ul className="mt-8 grid gap-4 sm:mt-10 sm:grid-cols-2">
+            {featureGroups.map(({ icon: Icon, title: name, items }) => (
+              <li className="rounded-2xl border border-stone-200 bg-stone-50 p-5 sm:p-6" key={name}>
+                <h3 className="flex items-center gap-3 text-lg font-black">
+                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-mint text-leaf">
+                    <Icon aria-hidden size={20} />
+                  </span>
+                  {name}
+                </h3>
+                <ul className="mt-4 space-y-2 text-sm text-stone-700">
+                  {items.map((item) => (
+                    <li className="flex gap-2" key={item}>
+                      <span aria-hidden className="font-black text-leaf">✓</span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
               </li>
             ))}
           </ul>
+          <p className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-stone-600">
+            <span className="text-stone-500">Also included:</span>
+            {extras.map(({ icon: Icon, label }) => (
+              <span className="inline-flex items-center gap-1.5" key={label}>
+                <Icon aria-hidden className="text-leaf" size={16} />
+                {label}
+              </span>
+            ))}
+          </p>
         </div>
       </section>
 
