@@ -94,9 +94,14 @@ describe("staff team alerts migration", () => {
     const phase2 = kindsIn(read("20270115090000_staff_decisions_from_staff_page.sql"), marker);
     const phase3Sql = read("20270116090000_staff_page_pin_and_advances.sql");
     expect(phase3Sql).toContain("drop constraint if exists staff_alerts_kind_check");
-    const latest = kindsIn(phase3Sql, marker);
+    const phase3 = kindsIn(phase3Sql, marker);
+    const latestSql = read("20270124090000_staff_document_submissions.sql");
+    expect(latestSql).toContain("drop constraint if exists staff_alerts_kind_check");
+    const latest = kindsIn(latestSql, marker);
     expect([...latest].sort()).toEqual([...STAFF_ALERT_KINDS].sort());
-    for (const kind of [...kindsIn(migration, "kind text not null check (kind in ("), ...phase2]) expect(latest).toContain(kind);
+    for (const kind of [...kindsIn(migration, "kind text not null check (kind in ("), ...phase2, ...phase3]) {
+      expect(latest).toContain(kind);
+    }
   });
 
   it("keeps both tables tenant-scoped and service-role only", () => {

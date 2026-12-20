@@ -3,7 +3,7 @@ import { STAFF_CAPACITY } from "@/lib/staff-product";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment } from "react";
-import { Banknote, CalendarDays, ChevronRight, Clock, ListChecks, MessageSquareText, Plane, Plus, Wallet } from "lucide-react";
+import { Banknote, CalendarDays, ChevronRight, Clock, FileText, ListChecks, MessageSquareText, Plane, Plus, Wallet } from "lucide-react";
 import { formatRestaurantDate } from "@/lib/date-time";
 import {
   STAFF_MANAGEMENT_ROLES,
@@ -19,7 +19,7 @@ import {
   serviceLengthLabel,
   type StaffStatus
 } from "@/lib/staff";
-import { getStaffDirectory, staffToday, type StaffLinkStatus } from "@/lib/staff-data";
+import { getPendingDocumentSubmissions, getStaffDirectory, staffToday, type StaffLinkStatus } from "@/lib/staff-data";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 
 export const dynamic = "force-dynamic";
@@ -55,9 +55,12 @@ export default async function AdminStaffPage({
   ]);
   const restaurant = session.restaurant;
   const today = staffToday(restaurant);
-  const [{ staff, documents, linkFor }, counts] = await Promise.all([
+  const [{ staff, documents, linkFor }, counts, uploadsWaiting] = await Promise.all([
     getStaffDirectory(session.restaurantId),
-    restaurant.staff_only ? staffDayCounts(session.restaurantId, today).catch(() => null) : null
+    restaurant.staff_only ? staffDayCounts(session.restaurantId, today).catch(() => null) : null,
+    getPendingDocumentSubmissions(session.restaurantId)
+      .then((rows) => rows.length)
+      .catch(() => 0)
   ]);
   const alerts = documentAlerts(staff, documents, today);
   const urgentAlerts = alerts.some((alert) => isUrgentStage(alert.stage));
@@ -78,6 +81,7 @@ export default async function AdminStaffPage({
     { href: "/admin/staff/roster", label: "Duty roster", Icon: CalendarDays },
     { href: "/admin/staff/attendance", label: "Attendance", Icon: Clock },
     { href: "/admin/staff/checklists", label: "Checklists", Icon: ListChecks },
+    { href: "/admin/staff/documents", label: "Documents", Icon: FileText, badge: uploadsWaiting },
     { href: "/admin/staff/leave", label: "Leave", Icon: Plane },
     { href: "/admin/staff/feedback", label: "Feedback", Icon: MessageSquareText },
     ...(canSeePay
@@ -125,13 +129,18 @@ export default async function AdminStaffPage({
         aria-label="Staff tools"
         className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
       >
-        {sections.map(({ href, label, Icon }) => (
+        {sections.map(({ href, label, Icon, badge }: { href: string; label: string; Icon: typeof FileText; badge?: number }) => (
           <Link
             className="focus-ring inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm font-black hover:bg-stone-50"
             href={href}
             key={href}
           >
             <Icon size={16} /> {label}
+            {badge ? (
+              <span className="rounded-full bg-sky-600 px-2 py-0.5 text-[11px] font-black text-white" title="Uploads to check">
+                {badge}
+              </span>
+            ) : null}
           </Link>
         ))}
       </nav>

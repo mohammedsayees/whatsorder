@@ -18,6 +18,7 @@ import {
   StaffPagePinForm,
   StaffTeamLoginForm
 } from "@/components/admin/StaffForms";
+import { StaffSubmissionCard } from "@/components/admin/StaffSubmissionCard";
 import { formatCurrency } from "@/lib/currency";
 import { formatRestaurantDate, formatRestaurantShortDateTime } from "@/lib/date-time";
 import {
@@ -95,7 +96,7 @@ export default async function AdminStaffMemberPage({
     }
   }
 
-  const { member, documents, files, link, compensation } = detail;
+  const { member, documents, files, pendingSubmissions, link, compensation } = detail;
   const filesVisible = canViewStaffDocumentFiles(session.role);
   const filesByDocument = new Map<string, typeof files>();
   for (const file of files) {
@@ -286,6 +287,23 @@ export default async function AdminStaffMemberPage({
             ? `Scans are private: only owners can open them, every view is logged, and they are deleted ${STAFF_DOCUMENT_FILE_RETENTION_DAYS} days after someone leaves.`
             : "Only owners can see document scans and full ID numbers."}
         </p>
+        {pendingSubmissions.length > 0 ? (
+          <div className="mt-3">
+            <h3 className="text-sm font-black text-sky-900">
+              Sent by {member.full_name.split(/\s+/)[0]} for review ({pendingSubmissions.length})
+            </h3>
+            <ul className="mt-2 grid gap-2">
+              {pendingSubmissions.map((submission) => (
+                <StaffSubmissionCard
+                  canReview={filesVisible}
+                  key={submission.id}
+                  sentLabel={formatRestaurantShortDateTime(submission.created_at, restaurant)}
+                  submission={submission}
+                />
+              ))}
+            </ul>
+          </div>
+        ) : null}
         {checklist.length > 0 ? (
           <ul aria-label="Required documents" className="mt-3 grid gap-2 sm:grid-cols-2">
             {checklist.map((item) => (

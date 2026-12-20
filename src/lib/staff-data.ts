@@ -9,6 +9,7 @@ import {
   type StaffDocumentFile,
   type StaffMember
 } from "@/lib/staff";
+import { SUBMISSION_COLUMNS, type StaffDocumentSubmission } from "@/lib/staff-document-submissions";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import type { RestaurantLocalization } from "@/lib/types";
 
@@ -98,7 +99,7 @@ export async function getStaffMemberDetail(
   options: { includeCompensation: boolean }
 ) {
   const admin = requireAdmin();
-  const [memberResult, documentResult, linkResult, compensationResult, fileResult] = await Promise.all([
+  const [memberResult, documentResult, linkResult, compensationResult, fileResult, submissionResult] = await Promise.all([
     admin
       .from("staff_members")
       .select(STAFF_COLUMNS)
@@ -133,14 +134,23 @@ export async function getStaffMemberDetail(
       .eq("restaurant_id", restaurantId)
       .eq("staff_id", staffId)
       .order("created_at", { ascending: true })
-      .limit(200)
+      .limit(200),
+    admin
+      .from("staff_document_submissions")
+      .select(SUBMISSION_COLUMNS)
+      .eq("restaurant_id", restaurantId)
+      .eq("staff_id", staffId)
+      .eq("status", "pending")
+      .order("created_at", { ascending: true })
+      .limit(20)
   ]);
   if (
     memberResult.error ||
     documentResult.error ||
     linkResult.error ||
     compensationResult.error ||
-    fileResult.error
+    fileResult.error ||
+    submissionResult.error
   ) {
     throw new Error("Staff record could not be loaded.");
   }
@@ -150,6 +160,7 @@ export async function getStaffMemberDetail(
     member: memberResult.data as StaffMember,
     documents: (documentResult.data ?? []) as StaffDocument[],
     files: (fileResult.data ?? []) as StaffDocumentFile[],
+    pendingSubmissions: (submissionResult.data ?? []) as StaffDocumentSubmission[],
     link: toLinkInfo((linkResult.data ?? undefined) as LinkRow | undefined),
     compensation: compensation
       ? {
@@ -193,4 +204,33 @@ export async function getStaffDocumentAlerts(
     (documentResult.data ?? []) as StaffDocument[],
     today
   );
+}
+
+export type PendingSubmissionRow = StaffDocumentSubmission & { staff_name: string };
+
+/** Uploads from staff waiting for an owner, oldest first, for current staff. */
+export async function getPendingDocumentSubmissions(restaurantId: string): Promise<PendingSubmissionRow[]> {
+  const admin = requireAdmin();
+  const [submissionResult, staffResult] = await Promise.all([
+    admin
+      .from("staff_document_submissions")
+      .select(SUBMISSION_COLUMNS)
+      .eq("restaurant_id", restaurantId)
+      .eq("status", "pending")
+      .order("created_at", { ascending: true })
+      .limit(200),
+    admin
+      .from("staff_members")
+      .select("id,full_name,status")
+      .eq("restaurant_id", restaurantId)
+      .neq("status", "left")
+      .limit(500)
+  ]);
+  if (submissionResult.error || staffResult.error) throw new Error("Staff uploads could not be loaded.");
+  const names = new Map(
+    ((staffResult.data ?? []) as Pick<StaffMember, "id" | "full_name">[]).map((member) => [member.id, member.full_name])
+  );
+  return ((submissionResult.data ?? []) as StaffDocumentSubmission[])
+    .filter((submission) => names.has(submission.staff_id))
+    .map((submission) => ({ ...submission, staff_name: names.get(submission.staff_id) as string }));
 }

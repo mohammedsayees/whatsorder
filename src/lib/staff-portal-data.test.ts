@@ -54,7 +54,12 @@ function fakeAdmin(tables: Tables) {
         filters.push([column, value]);
         return builder;
       },
+      neq: (column: string, value: unknown) => {
+        filters.push([column, value]);
+        return builder;
+      },
       order: () => builder,
+      limit: () => builder,
       maybeSingle: () => Promise.resolve(result()),
       then: (resolve: (value: unknown) => unknown) => Promise.resolve(result()).then(resolve)
     };
@@ -135,7 +140,12 @@ describe("getStaffPortalView", () => {
     );
 
     const other = await getStaffPortalView(token, newStaffDeviceSecret().secret);
-    expect(other).toMatchObject({ access: "other_device", staff: { full_name: "Ali", job_title: null }, documents: [] });
+    expect(other).toMatchObject({
+      access: "other_device",
+      staff: { full_name: "Ali", job_title: null },
+      documents: [],
+      submissions: []
+    });
 
     const mine = await getStaffPortalView(token, device.secret);
     expect(mine).toMatchObject({ access: "this_device", staff: { full_name: "Ali Khan" } });
