@@ -20,10 +20,13 @@ import {
   PAY_BASES,
   PAY_BASIS_LABELS,
   STAFF_DOCUMENT_LABELS,
+  STAFF_DOCUMENT_PROFILES,
+  STAFF_DOCUMENT_PROFILE_LABELS,
   STAFF_DOCUMENT_TYPES,
   STAFF_STATUSES,
   STAFF_STATUS_LABELS,
   type StaffCompensation,
+  type StaffDocumentType,
   type StaffMember
 } from "@/lib/staff";
 import { WEEKDAY_NAMES } from "@/lib/staff-roster";
@@ -127,6 +130,15 @@ function ProfileFields({ member, defaultJoiningDate }: { member?: StaffMember; d
           ))}
         </select>
       </Field>
+      <Field label="Documents checklist" hint="Which UAE documents we remind you to keep on file.">
+        <select className={staffInputClass} defaultValue={member?.document_profile ?? "food_handler"} name="document_profile">
+          {STAFF_DOCUMENT_PROFILES.map((profile) => (
+            <option key={profile} value={profile}>
+              {STAFF_DOCUMENT_PROFILE_LABELS[profile]}
+            </option>
+          ))}
+        </select>
+      </Field>
       <Field label="Probation ends (optional)">
         <input
           className={staffInputClass}
@@ -186,9 +198,15 @@ export function StaffProfileForm({ member }: { member: StaffMember }) {
   );
 }
 
-export function AddStaffDocumentForm({ staffId }: { staffId: string }) {
+export function AddStaffDocumentForm({
+  staffId,
+  defaultType = "emirates_id"
+}: {
+  staffId: string;
+  defaultType?: StaffDocumentType;
+}) {
   const [state, formAction, pending] = useActionState(addStaffDocumentAction, initialState);
-  const [type, setType] = useState<string>("emirates_id");
+  const [type, setType] = useState<string>(defaultType);
   return (
     <form action={formAction} className="grid gap-3 rounded-lg bg-stone-50 p-3 sm:grid-cols-2" key={state.success}>
       <input name="staff_id" type="hidden" value={staffId} />
@@ -218,7 +236,7 @@ export function AddStaffDocumentForm({ staffId }: { staffId: string }) {
       <Field label="Issued on (optional)">
         <input className={staffInputClass} name="issued_on" type="date" />
       </Field>
-      <Field label="Expires on" hint="You'll be alerted 30 days before.">
+      <Field label="Expires on" hint="You'll be reminded 60, 30 and 7 days before. Renewed? Add the new copy; the old one is marked replaced.">
         <input className={staffInputClass} name="expires_on" type="date" />
       </Field>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, BellRing, KeyRound, Lock } from "lucide-react";
+import { AlertCircle, ArrowLeft, BellRing, CheckCircle2, CircleDashed, KeyRound, Lock } from "lucide-react";
 import {
   deleteStaffDocumentAction,
   resetStaffLinkDeviceAction,
@@ -20,12 +20,20 @@ import { formatCurrency } from "@/lib/currency";
 import { formatRestaurantDate, formatRestaurantShortDateTime } from "@/lib/date-time";
 import {
   PAY_BASIS_LABELS,
+  STAFF_DOCUMENT_LABELS,
+  STAFF_DOCUMENT_PROFILE_LABELS,
   STAFF_MANAGEMENT_ROLES,
   STAFF_STATUS_LABELS,
   canViewStaffSalaries,
+  currentDocumentIds,
+  daysUntil,
+  documentChecklist,
   documentDisplayName,
+  documentExpiryStage,
   documentExpiryState,
   expiryPhrase,
+  isUrgentStage,
+  summarizeChecklist,
   maskIban,
   monthlyGross,
   serviceLengthLabel
@@ -92,6 +100,9 @@ export default async function AdminStaffMemberPage({
     }
   }
   const today = staffToday(restaurant);
+  const checklist = documentChecklist(member.document_profile, documents, today);
+  const checklistSummary = summarizeChecklist(checklist);
+  const currentIds = currentDocumentIds(documents);
   const dateLabel = (value: string) => formatRestaurantDate(`${value}T12:00:00Z`, restaurant);
   const money = (value: number) => formatCurrency(value, restaurant);
   const currency = restaurant.currency_code ?? "AED";
@@ -240,17 +251,66 @@ export default async function AdminStaffMemberPage({
         ) : null}
       </section>
 
-      <section aria-label="Documents" className={cardClass}>
-        <h2 className="text-lg font-black">Documents</h2>
+      <section aria-label="Documents" className={cardClass} id="documents">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-black">Documents</h2>
+          {checklistSummary.required > 0 ? (
+            <p
+              className={`text-sm font-black ${
+                checklistSummary.onFile === checklistSummary.required ? "text-leaf" : "text-amber-800"
+              }`}
+            >
+              {checklistSummary.onFile} of {checklistSummary.required} required on file
+            </p>
+          ) : null}
+        </div>
+        <p className="mt-1 text-xs text-stone-500">
+          Checklist: {STAFF_DOCUMENT_PROFILE_LABELS[member.document_profile]}. Change it under Profile. Keep copies only:
+          UAE law does not let employers hold an employee&apos;s original passport.
+        </p>
+        {checklist.length > 0 ? (
+          <ul aria-label="Required documents" className="mt-3 grid gap-2 sm:grid-cols-2">
+            {checklist.map((item) => (
+              <li
+                className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${
+                  item.status === "ok"
+                    ? "border-emerald-100 bg-emerald-50/60"
+                    : item.status === "expired"
+                      ? "border-rose-200 bg-rose-50"
+                      : "border-amber-200 bg-amber-50"
+                }`}
+                key={item.type}
+              >
+                {item.status === "ok" ? (
+                  <CheckCircle2 aria-hidden className="shrink-0 text-leaf" size={16} />
+                ) : item.status === "expired" ? (
+                  <AlertCircle aria-hidden className="shrink-0 text-rose-700" size={16} />
+                ) : (
+                  <CircleDashed aria-hidden className="shrink-0 text-amber-700" size={16} />
+                )}
+                <span className="min-w-0 flex-1 font-bold">{STAFF_DOCUMENT_LABELS[item.type]}</span>
+                <span
+                  className={`shrink-0 text-xs font-black ${
+                    item.status === "ok" ? "text-leaf" : item.status === "expired" ? "text-rose-700" : "text-amber-800"
+                  }`}
+                >
+                  {item.status === "ok" ? "On file" : item.status === "expired" ? "Expired" : "Missing"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {documents.length === 0 ? (
-          <p className="mt-2 text-sm text-stone-600">No documents yet.</p>
+          <p className="mt-3 text-sm text-stone-600">No documents yet.</p>
         ) : (
           <ul className="mt-3 divide-y divide-stone-100">
             {documents.map((doc) => {
+              const replaced = !currentIds.has(doc.id);
               const state = documentExpiryState(doc.expires_on, today);
+              const stage = doc.expires_on ? documentExpiryStage(daysUntil(doc.expires_on, today)) : null;
               return (
                 <li className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm" key={doc.id}>
-                  <div className="min-w-0">
+                  <div className={`min-w-0 ${replaced ? "opacity-60" : ""}`}>
                     <p className="font-black">{documentDisplayName(doc)}</p>
                     <p className="text-xs text-stone-500">
                       {[
@@ -263,10 +323,12 @@ export default async function AdminStaffMemberPage({
                     </p>
                   </div>
                   <div className="flex items-center gap-3">
-                    {doc.expires_on ? (
+                    {replaced ? (
+                      <span className="rounded-full bg-stone-100 px-3 py-1 text-xs font-black text-stone-600">Replaced</span>
+                    ) : doc.expires_on ? (
                       <span
                         className={`rounded-full px-3 py-1 text-xs font-black ${
-                          state === "expired"
+                          isUrgentStage(stage)
                             ? "bg-rose-50 text-rose-700"
                             : state === "expiring"
                               ? "bg-amber-100 text-amber-900"
@@ -290,7 +352,11 @@ export default async function AdminStaffMemberPage({
           </ul>
         )}
         <div className="mt-4">
-          <AddStaffDocumentForm staffId={member.id} />
+          <AddStaffDocumentForm
+            defaultType={checklistSummary.missing[0]}
+            key={checklistSummary.missing[0] ?? "all"}
+            staffId={member.id}
+          />
         </div>
       </section>
 

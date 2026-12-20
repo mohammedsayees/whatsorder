@@ -63,7 +63,8 @@ function profileFields(formData: FormData, phoneCountryCode: string | undefined)
     status: field(formData, "status", 20),
     leaving_date: field(formData, "leaving_date", 20),
     notes: field(formData, "notes", 1200),
-    weekly_day_off: field(formData, "weekly_day_off", 2)
+    weekly_day_off: field(formData, "weekly_day_off", 2),
+    document_profile: field(formData, "document_profile", 20)
   };
 }
 

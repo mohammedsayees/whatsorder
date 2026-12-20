@@ -4,9 +4,15 @@ import {
   canManageStaff,
   canViewStaffSalaries,
   daysUntil,
+  REQUIRED_STAFF_DOCUMENTS,
+  currentDocumentIds,
   documentAlerts,
+  documentChecklist,
   documentDisplayName,
+  documentExpiryStage,
   documentExpiryState,
+  parseDocumentProfile,
+  summarizeChecklist,
   expiryPhrase,
   maskIban,
   monthlyGross,
@@ -82,7 +88,8 @@ describe("document expiry", () => {
     expect(documentExpiryState("2026-12-05", today)).toBe("expired");
     expect(documentExpiryState("2026-12-06", today)).toBe("expiring");
     expect(documentExpiryState("2027-01-05", today)).toBe("expiring");
-    expect(documentExpiryState("2027-01-06", today)).toBe("valid");
+    expect(documentExpiryState("2027-02-04", today)).toBe("expiring");
+    expect(documentExpiryState("2027-02-05", today)).toBe("valid");
   });
 
   it("phrases expiry in plain words", () => {
@@ -112,15 +119,90 @@ describe("document expiry", () => {
         doc({ id: "a", staff_id: "s1", expires_on: "2026-12-20" }),
         doc({ id: "b", staff_id: "s2", expires_on: "2026-11-01" }),
         doc({ id: "c", staff_id: "s3", expires_on: "2026-12-01" }),
-        doc({ id: "d", staff_id: "s1", expires_on: "2027-06-01" }),
+        doc({ id: "d", staff_id: "s1", document_type: "passport", expires_on: "2027-06-01" }),
         doc({ id: "e", staff_id: "s1", expires_on: null })
       ],
       today
     );
-    expect(alerts.map((alert) => [alert.document.id, alert.state, alert.days])).toEqual([
-      ["c", "expired", -5],
-      ["a", "expiring", 14]
+    expect(alerts.map((alert) => [alert.document.id, alert.state, alert.stage, alert.days])).toEqual([
+      ["c", "expired", "expired", -5],
+      ["a", "expiring", 30, 14]
     ]);
+  });
+
+  it("puts documents into 7, 30 and 60 day reminder stages", () => {
+    expect(documentExpiryStage(-1)).toBe("expired");
+    expect(documentExpiryStage(0)).toBe(7);
+    expect(documentExpiryStage(7)).toBe(7);
+    expect(documentExpiryStage(8)).toBe(30);
+    expect(documentExpiryStage(30)).toBe(30);
+    expect(documentExpiryStage(60)).toBe(60);
+    expect(documentExpiryStage(61)).toBeNull();
+  });
+
+  it("stops alerting on a copy that has been renewed", () => {
+    const staff = [{ id: "s1", full_name: "Ali", status: "active" as const }];
+    const documents = [
+      doc({ id: "old", document_type: "health_card", expires_on: "2026-12-01" }),
+      doc({ id: "new", document_type: "health_card", expires_on: "2028-12-01" }),
+      doc({ id: "x1", document_type: "other", document_label: "Gym pass", expires_on: "2026-12-02" }),
+      doc({ id: "x2", document_type: "other", document_label: "Locker key", expires_on: "2027-12-01" })
+    ];
+    expect([...currentDocumentIds(documents)].sort()).toEqual(["new", "x1", "x2"]);
+    expect(documentAlerts(staff, documents, today).map((alert) => alert.document.id)).toEqual(["x1"]);
+  });
+
+  it("never lets a copy without an expiry date hide a dated one", () => {
+    const documents = [
+      doc({ id: "a", document_type: "passport", expires_on: "2026-12-10" }),
+      doc({ id: "b", document_type: "passport", expires_on: null })
+    ];
+    expect([...currentDocumentIds(documents)]).toEqual(["a"]);
+  });
+});
+
+describe("document checklist", () => {
+  const today = "2026-12-06";
+
+  it("requires food safety documents for food handlers and licences for riders", () => {
+    expect(REQUIRED_STAFF_DOCUMENTS.food_handler).toEqual(
+      expect.arrayContaining(["emirates_id", "passport", "health_card", "food_safety_cert", "health_insurance"])
+    );
+    expect(REQUIRED_STAFF_DOCUMENTS.rider).toEqual(expect.arrayContaining(["driving_licence", "rider_permit"]));
+    expect(REQUIRED_STAFF_DOCUMENTS.rider).not.toContain("food_safety_cert");
+    expect(REQUIRED_STAFF_DOCUMENTS.none).toEqual([]);
+  });
+
+  it("marks each required document on file, expired or missing", () => {
+    const items = documentChecklist(
+      "office",
+      [
+        doc({ id: "e", document_type: "emirates_id", expires_on: "2028-01-01" }),
+        doc({ id: "p-old", document_type: "passport", expires_on: "2026-01-01" }),
+        doc({ id: "p-new", document_type: "passport", expires_on: "2026-11-01" }),
+        doc({ id: "c", document_type: "labour_contract", expires_on: null }),
+        doc({ id: "o", document_type: "other", document_label: "Labour card" })
+      ],
+      today
+    );
+    expect(items.map((item) => [item.type, item.status, item.document?.id ?? null])).toEqual([
+      ["emirates_id", "ok", "e"],
+      ["passport", "expired", "p-new"],
+      ["labour_card", "missing", null],
+      ["labour_contract", "ok", "c"],
+      ["health_insurance", "missing", null]
+    ]);
+    expect(summarizeChecklist(items)).toEqual({
+      required: 5,
+      onFile: 2,
+      missing: ["labour_card", "health_insurance"]
+    });
+  });
+
+  it("falls back to the food handler checklist for unknown profiles", () => {
+    expect(parseDocumentProfile("rider")).toBe("rider");
+    expect(parseDocumentProfile("chef")).toBe("food_handler");
+    expect(parseDocumentProfile(null)).toBe("food_handler");
   });
 });
 
@@ -174,6 +256,14 @@ describe("validateStaffProfile", () => {
         notes: null
       })
     });
+  });
+
+  it("keeps a valid documents checklist and defaults the rest", () => {
+    expect(validateStaffProfile({ ...baseProfile, document_profile: "rider" })).toMatchObject({
+      ok: true,
+      value: { document_profile: "rider" }
+    });
+    expect(validateStaffProfile(baseProfile)).toMatchObject({ ok: true, value: { document_profile: "food_handler" } });
   });
 
   it("rejects bad input", () => {

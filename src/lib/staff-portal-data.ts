@@ -54,8 +54,8 @@ export type StaffPortalAccess = "unbound" | "this_device" | "other_device";
 export type StaffPortalView = {
   access: StaffPortalAccess;
   restaurant: Partial<RestaurantLocalization> & { id: string; name: string };
-  staff: Pick<StaffMember, "id" | "full_name" | "job_title" | "joining_date" | "employment_type" | "status" | "rider_id">;
-  documents: Pick<StaffDocument, "id" | "document_type" | "document_label" | "expires_on">[];
+  staff: Pick<StaffMember, "id" | "full_name" | "job_title" | "joining_date" | "employment_type" | "status" | "rider_id" | "document_profile">;
+  documents: Pick<StaffDocument, "id" | "staff_id" | "document_type" | "document_label" | "expires_on">[];
 };
 
 type LinkRow = {
@@ -95,7 +95,7 @@ export async function getStaffPortalView(
   const [staffResult, restaurantResult] = await Promise.all([
     admin
       .from("staff_members")
-      .select("id,full_name,job_title,joining_date,employment_type,status,rider_id")
+      .select("id,full_name,job_title,joining_date,employment_type,status,rider_id,document_profile")
       .eq("id", link.staff_id)
       .eq("restaurant_id", link.restaurant_id)
       .maybeSingle(),
@@ -130,7 +130,7 @@ export async function getStaffPortalView(
   const [documentResult] = await Promise.all([
     admin
       .from("staff_documents")
-      .select("id,document_type,document_label,expires_on")
+      .select("id,staff_id,document_type,document_label,expires_on")
       .eq("restaurant_id", link.restaurant_id)
       .eq("staff_id", link.staff_id)
       .order("expires_on", { ascending: true, nullsFirst: false }),

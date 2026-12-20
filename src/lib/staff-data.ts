@@ -2,7 +2,6 @@ import "server-only";
 
 import { getRestaurantDateKey } from "@/lib/date-time";
 import {
-  DOCUMENT_EXPIRY_WARNING_DAYS,
   documentAlerts,
   type DocumentAlert,
   type StaffCompensation,
@@ -16,7 +15,7 @@ import type { RestaurantLocalization } from "@/lib/types";
 // the session's role; every query is scoped by the session's restaurant_id.
 
 const STAFF_COLUMNS =
-  "id,restaurant_id,full_name,phone,job_title,employment_type,joining_date,probation_end_date,status,leaving_date,notes,weekly_day_off,on_payroll,user_id,rider_id,created_at";
+  "id,restaurant_id,full_name,phone,job_title,employment_type,joining_date,probation_end_date,status,leaving_date,notes,weekly_day_off,on_payroll,document_profile,user_id,rider_id,created_at";
 const DOCUMENT_COLUMNS =
   "id,restaurant_id,staff_id,document_type,document_label,document_number,issued_on,expires_on,note";
 const COMPENSATION_COLUMNS =
@@ -148,39 +147,32 @@ export async function getStaffMemberDetail(
 
 /**
  * Documents expiring within the warning window (or already expired) for staff
- * who still work here. Used by the dashboard notice; reads only documents
- * whose expiry date is near, so it stays cheap.
+ * who still work here. Used by the dashboard notice. Reads every document so
+ * an older copy replaced by a renewal does not raise an alert.
  */
 export async function getStaffDocumentAlerts(
   restaurant: Partial<RestaurantLocalization> & { id: string }
 ): Promise<DocumentAlert[]> {
   const admin = requireAdmin();
   const today = staffToday(restaurant);
-  const [y, m, d] = today.split("-").map(Number);
-  const horizon = new Date(Date.UTC(y, m - 1, d + DOCUMENT_EXPIRY_WARNING_DAYS))
-    .toISOString()
-    .slice(0, 10);
-  const documentResult = await admin
-    .from("staff_documents")
-    .select(DOCUMENT_COLUMNS)
-    .eq("restaurant_id", restaurant.id)
-    .not("expires_on", "is", null)
-    .lte("expires_on", horizon)
-    .limit(200);
+  const [documentResult, staffResult] = await Promise.all([
+    admin
+      .from("staff_documents")
+      .select(DOCUMENT_COLUMNS)
+      .eq("restaurant_id", restaurant.id)
+      .limit(3000),
+    admin
+      .from("staff_members")
+      .select("id,full_name,status")
+      .eq("restaurant_id", restaurant.id)
+      .neq("status", "left")
+      .limit(500)
+  ]);
   if (documentResult.error) throw new Error("Staff documents could not be loaded.");
-  const documents = (documentResult.data ?? []) as StaffDocument[];
-  if (documents.length === 0) return [];
-
-  const staffIds = [...new Set(documents.map((doc) => doc.staff_id))];
-  const staffResult = await admin
-    .from("staff_members")
-    .select("id,full_name,status")
-    .eq("restaurant_id", restaurant.id)
-    .in("id", staffIds);
   if (staffResult.error) throw new Error("Staff records could not be loaded.");
   return documentAlerts(
     (staffResult.data ?? []) as Pick<StaffMember, "id" | "full_name" | "status">[],
-    documents,
+    (documentResult.data ?? []) as StaffDocument[],
     today
   );
 }

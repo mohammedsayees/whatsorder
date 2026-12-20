@@ -47,11 +47,15 @@ import {
 } from "@/lib/date-time";
 import {
   EMPLOYMENT_TYPE_LABELS,
+  STAFF_DOCUMENT_LABELS,
   canViewStaffSalaries,
+  currentDocumentIds,
+  documentChecklist,
   documentDisplayName,
   documentExpiryState,
   expiryPhrase,
-  serviceLengthLabel
+  serviceLengthLabel,
+  summarizeChecklist
 } from "@/lib/staff";
 import { STAFF_DEVICE_COOKIE, getStaffPortalView } from "@/lib/staff-portal-data";
 import { WEEKDAY_LABELS, addDays, dayLines, isoWeekday, mondayOf, shortDate, weekRangeLabel } from "@/lib/staff-roster";
@@ -137,6 +141,10 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
   }
 
   const today = getRestaurantDateKey(new Date(), restaurant);
+  const currentDocs = currentDocumentIds(view.documents);
+  const missingDocs = summarizeChecklist(
+    documentChecklist(view.staff.document_profile ?? "food_handler", view.documents, today)
+  ).missing;
   const thisWeek = mondayOf(today);
   let roster: Awaited<ReturnType<typeof getPublishedRosterForStaff>> = [];
   let openSession: Awaited<ReturnType<typeof getOpenSession>> = null;
@@ -675,23 +683,35 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
           <p className="mt-2 text-sm text-stone-600">No documents recorded yet.</p>
         ) : (
           <ul className="mt-2 divide-y divide-stone-100 text-sm">
-            {view.documents.map((doc) => {
-              const state = documentExpiryState(doc.expires_on, today);
-              return (
-                <li className="flex items-center justify-between gap-3 py-2" key={doc.id}>
-                  <span className="font-bold">{documentDisplayName(doc)}</span>
-                  <span
-                    className={`text-xs font-black ${
-                      state === "expired" ? "text-rose-700" : state === "expiring" ? "text-amber-700" : "text-stone-500"
-                    }`}
-                  >
-                    {doc.expires_on ? expiryPhrase(doc.expires_on, today) : "No expiry date"}
-                  </span>
-                </li>
-              );
-            })}
+            {view.documents
+              .filter((doc) => currentDocs.has(doc.id))
+              .map((doc) => {
+                const state = documentExpiryState(doc.expires_on, today);
+                return (
+                  <li className="flex items-center justify-between gap-3 py-2" key={doc.id}>
+                    <span className="font-bold">{documentDisplayName(doc)}</span>
+                    <span
+                      className={`text-xs font-black ${
+                        state === "expired" ? "text-rose-700" : state === "expiring" ? "text-amber-700" : "text-stone-500"
+                      }`}
+                    >
+                      {doc.expires_on ? expiryPhrase(doc.expires_on, today) : "No expiry date"}
+                    </span>
+                  </li>
+                );
+              })}
           </ul>
         )}
+        {missingDocs.length > 0 ? (
+          <div className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+            <p className="font-black">Please give your manager a copy of:</p>
+            <ul className="mt-1 list-inside list-disc">
+              {missingDocs.map((type) => (
+                <li key={type}>{STAFF_DOCUMENT_LABELS[type]}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         <p className="mt-2 text-xs text-stone-500">If a document is about to expire, please renew it and tell your manager.</p>
       </section>
 

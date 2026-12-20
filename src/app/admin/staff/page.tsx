@@ -10,8 +10,12 @@ import {
   STAFF_STATUS_LABELS,
   canViewStaffSalaries,
   documentAlerts,
+  documentChecklist,
   documentDisplayName,
+  documentExpiryStageLabel,
   expiryPhrase,
+  isUrgentStage,
+  summarizeChecklist,
   serviceLengthLabel,
   type StaffStatus
 } from "@/lib/staff";
@@ -56,6 +60,15 @@ export default async function AdminStaffPage({
     restaurant.staff_only ? staffDayCounts(session.restaurantId, today).catch(() => null) : null
   ]);
   const alerts = documentAlerts(staff, documents, today);
+  const urgentAlerts = alerts.some((alert) => isUrgentStage(alert.stage));
+  const documentsByStaff = new Map<string, typeof documents>();
+  for (const doc of documents) {
+    documentsByStaff.set(doc.staff_id, [...(documentsByStaff.get(doc.staff_id) ?? []), doc]);
+  }
+  const missingFor = (member: (typeof staff)[number]) =>
+    summarizeChecklist(documentChecklist(member.document_profile, documentsByStaff.get(member.id) ?? [], today))
+      .missing.length;
+  const staffMissingDocuments = staff.filter((member) => member.status !== "left" && missingFor(member) > 0).length;
   const showLeft = query.show === "all";
   const visible = showLeft ? staff : staff.filter((member) => member.status !== "left");
   const leftCount = staff.length - staff.filter((member) => member.status !== "left").length;
@@ -123,25 +136,46 @@ export default async function AdminStaffPage({
         ))}
       </nav>
 
-      {alerts.length > 0 ? (
+      {alerts.length > 0 || staffMissingDocuments > 0 ? (
         <section
           aria-label="Documents to renew"
-          className="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-5"
+          className={`mt-6 rounded-lg border p-5 ${
+            urgentAlerts ? "border-rose-200 bg-rose-50" : "border-amber-200 bg-amber-50"
+          }`}
           id="documents"
         >
-          <h2 className="text-lg font-black text-amber-950">Documents to renew</h2>
-          <ul className="mt-3 divide-y divide-amber-200">
-            {alerts.map((alert) => (
-              <li className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm" key={alert.document.id}>
-                <Link className="font-bold underline-offset-2 hover:underline" href={`/admin/staff/${alert.staff.id}`}>
-                  {alert.staff.full_name} · {documentDisplayName(alert.document)}
-                </Link>
-                <span className={`font-black ${alert.state === "expired" ? "text-rose-700" : "text-amber-800"}`}>
-                  {expiryPhrase(alert.document.expires_on as string, today)}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <h2 className={`text-lg font-black ${urgentAlerts ? "text-rose-950" : "text-amber-950"}`}>
+            {alerts.length > 0 ? "Documents to renew" : "Staff documents"}
+          </h2>
+          {alerts.length > 0 ? (
+            <ul className="mt-3 divide-y divide-amber-200">
+              {alerts.map((alert) => (
+                <li className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm" key={alert.document.id}>
+                  <Link className="font-bold underline-offset-2 hover:underline" href={`/admin/staff/${alert.staff.id}#documents`}>
+                    {alert.staff.full_name} · {documentDisplayName(alert.document)}
+                  </Link>
+                  <span className="flex items-center gap-2">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-black ${
+                        isUrgentStage(alert.stage) ? "bg-rose-100 text-rose-800" : "bg-amber-100 text-amber-900"
+                      }`}
+                    >
+                      {documentExpiryStageLabel(alert.stage)}
+                    </span>
+                    <span className={`font-black ${isUrgentStage(alert.stage) ? "text-rose-700" : "text-amber-800"}`}>
+                      {expiryPhrase(alert.document.expires_on as string, today)}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {staffMissingDocuments > 0 ? (
+            <p className="mt-3 text-sm font-bold text-amber-900">
+              {staffMissingDocuments} staff member{staffMissingDocuments === 1 ? " is" : "s are"} missing required
+              documents. Open a profile to see which.
+            </p>
+          ) : null}
         </section>
       ) : null}
 
@@ -168,6 +202,7 @@ export default async function AdminStaffPage({
           <ul className="mt-3 divide-y divide-stone-100">
             {visible.map((member) => {
               const link = linkFor(member.id);
+              const missing = member.status === "left" ? 0 : missingFor(member);
               return (
                 <li key={member.id}>
                   <Link
@@ -188,6 +223,11 @@ export default async function AdminStaffPage({
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
+                      {missing > 0 ? (
+                        <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-black text-amber-900">
+                          {missing} doc{missing === 1 ? "" : "s"} missing
+                        </span>
+                      ) : null}
                       {member.status === "active" ? (
                         <span className={`rounded-full px-3 py-1 text-xs font-black ${linkTone[link.status]}`}>
                           {linkLabel[link.status]}
