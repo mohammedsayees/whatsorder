@@ -1,9 +1,11 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Check, Copy, Loader2, Send } from "lucide-react";
+import { Check, Copy, Loader2, Paperclip, Send } from "lucide-react";
 import {
   addStaffDocumentAction,
+  approveStaffDocumentSubmissionAction,
+  rejectStaffDocumentSubmissionAction,
   createStaffMemberAction,
   linkStaffDashboardLoginAction,
   saveStaffPagePinAction,
@@ -11,6 +13,7 @@ import {
   setStaffOnPayrollAction,
   sendStaffLinkAction,
   updateStaffMemberAction,
+  uploadStaffDocumentFileAction,
   type StaffFormState,
   type StaffLinkState
 } from "@/app/admin/staff/actions";
@@ -20,12 +23,16 @@ import {
   PAY_BASES,
   PAY_BASIS_LABELS,
   STAFF_DOCUMENT_LABELS,
+  STAFF_DOCUMENT_PROFILES,
+  STAFF_DOCUMENT_PROFILE_LABELS,
   STAFF_DOCUMENT_TYPES,
   STAFF_STATUSES,
   STAFF_STATUS_LABELS,
   type StaffCompensation,
+  type StaffDocumentType,
   type StaffMember
 } from "@/lib/staff";
+import { COMMON_REJECTION_REASONS, type StaffDocumentSubmission } from "@/lib/staff-document-submissions";
 import { WEEKDAY_NAMES } from "@/lib/staff-roster";
 
 const initialState: StaffFormState = {};
@@ -127,6 +134,15 @@ function ProfileFields({ member, defaultJoiningDate }: { member?: StaffMember; d
           ))}
         </select>
       </Field>
+      <Field label="Documents checklist" hint="Which UAE documents we remind you to keep on file.">
+        <select className={staffInputClass} defaultValue={member?.document_profile ?? "food_handler"} name="document_profile">
+          {STAFF_DOCUMENT_PROFILES.map((profile) => (
+            <option key={profile} value={profile}>
+              {STAFF_DOCUMENT_PROFILE_LABELS[profile]}
+            </option>
+          ))}
+        </select>
+      </Field>
       <Field label="Probation ends (optional)">
         <input
           className={staffInputClass}
@@ -186,9 +202,15 @@ export function StaffProfileForm({ member }: { member: StaffMember }) {
   );
 }
 
-export function AddStaffDocumentForm({ staffId }: { staffId: string }) {
+export function AddStaffDocumentForm({
+  staffId,
+  defaultType = "emirates_id"
+}: {
+  staffId: string;
+  defaultType?: StaffDocumentType;
+}) {
   const [state, formAction, pending] = useActionState(addStaffDocumentAction, initialState);
-  const [type, setType] = useState<string>("emirates_id");
+  const [type, setType] = useState<string>(defaultType);
   return (
     <form action={formAction} className="grid gap-3 rounded-lg bg-stone-50 p-3 sm:grid-cols-2" key={state.success}>
       <input name="staff_id" type="hidden" value={staffId} />
@@ -218,7 +240,7 @@ export function AddStaffDocumentForm({ staffId }: { staffId: string }) {
       <Field label="Issued on (optional)">
         <input className={staffInputClass} name="issued_on" type="date" />
       </Field>
-      <Field label="Expires on" hint="You'll be alerted 30 days before.">
+      <Field label="Expires on" hint="You'll be reminded 60, 30 and 7 days before. Renewed? Add the new copy; the old one is marked replaced.">
         <input className={staffInputClass} name="expires_on" type="date" />
       </Field>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
@@ -226,6 +248,177 @@ export function AddStaffDocumentForm({ staffId }: { staffId: string }) {
         <Feedback state={state} />
       </div>
     </form>
+  );
+}
+
+/**
+ * Review a document a staff member sent: confirm the details and add it, or
+ * send it back with a reason. Owners only (the actions check again).
+ */
+export function ReviewStaffSubmission({
+  submission,
+  staffId
+}: {
+  submission: Pick<StaffDocumentSubmission, "id" | "document_type" | "document_label">;
+  staffId: string;
+}) {
+  const [approveState, approveAction, approving] = useActionState(approveStaffDocumentSubmissionAction, initialState);
+  const [rejectState, rejectAction, rejecting] = useActionState(rejectStaffDocumentSubmissionAction, initialState);
+  const [type, setType] = useState<string>(submission.document_type);
+  const [mode, setMode] = useState<"approve" | "reject">("approve");
+  const [reason, setReason] = useState("");
+
+  if (approveState.success || rejectState.success) {
+    return <Feedback state={approveState.success ? approveState : rejectState} />;
+  }
+
+  return (
+    <div className="mt-2 grid gap-2">
+      <div className="flex gap-2">
+        <button
+          aria-pressed={mode === "approve"}
+          className={`${buttonClass} ${mode === "approve" ? "bg-leaf text-white" : "border border-stone-200 bg-white"}`}
+          onClick={() => setMode("approve")}
+          type="button"
+        >
+          Add to documents
+        </button>
+        <button
+          aria-pressed={mode === "reject"}
+          className={`${buttonClass} ${mode === "reject" ? "bg-rose-700 text-white" : "border border-stone-200 bg-white"}`}
+          onClick={() => setMode("reject")}
+          type="button"
+        >
+          Send back
+        </button>
+      </div>
+      {mode === "approve" ? (
+        <form action={approveAction} className="grid gap-3 sm:grid-cols-2">
+          <input name="staff_id" type="hidden" value={staffId} />
+          <input name="submission_id" type="hidden" value={submission.id} />
+          <Field label="Document" hint="Check it matches the photo.">
+            <select className={staffInputClass} name="document_type" onChange={(event) => setType(event.target.value)} value={type}>
+              {STAFF_DOCUMENT_TYPES.map((docType) => (
+                <option key={docType} value={docType}>
+                  {STAFF_DOCUMENT_LABELS[docType]}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {type === "other" ? (
+            <Field label="Document name">
+              <input
+                className={staffInputClass}
+                defaultValue={submission.document_label ?? ""}
+                maxLength={80}
+                name="document_label"
+                required
+              />
+            </Field>
+          ) : null}
+          <Field label="Number (optional)">
+            <input autoComplete="off" className={staffInputClass} maxLength={60} name="document_number" />
+          </Field>
+          <Field label="Issued on (optional)">
+            <input className={staffInputClass} name="issued_on" type="date" />
+          </Field>
+          <Field label="Expires on" hint="Read it from the photo, so renewal reminders work.">
+            <input className={staffInputClass} name="expires_on" type="date" />
+          </Field>
+          <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+            <SubmitButton pending={approving}>Add to documents</SubmitButton>
+            <Feedback state={approveState} />
+          </div>
+        </form>
+      ) : (
+        <form action={rejectAction} className="grid gap-2">
+          <input name="staff_id" type="hidden" value={staffId} />
+          <input name="submission_id" type="hidden" value={submission.id} />
+          <div className="flex flex-wrap gap-2">
+            {COMMON_REJECTION_REASONS.map((text) => (
+              <button
+                className={`rounded-full border px-3 py-1 text-xs font-bold ${
+                  reason === text ? "border-rose-300 bg-rose-50 text-rose-800" : "border-stone-200 bg-white text-stone-700"
+                }`}
+                key={text}
+                onClick={() => setReason(text)}
+                type="button"
+              >
+                {text.split(".")[0]}
+              </button>
+            ))}
+          </div>
+          <Field label="Reason (sent to them on WhatsApp)">
+            <input
+              className={staffInputClass}
+              maxLength={200}
+              name="review_note"
+              onChange={(event) => setReason(event.target.value)}
+              required
+              value={reason}
+            />
+          </Field>
+          <div className="flex flex-wrap items-center gap-3">
+            <button className={`${buttonClass} bg-rose-700 text-white`} disabled={rejecting} type="submit">
+              {rejecting ? <Loader2 className="animate-spin" size={16} /> : null}
+              Send back
+            </button>
+            <Feedback state={rejectState} />
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
+type UploadState = StaffFormState & { uploads: number };
+
+/** Attach a photo or PDF scan to one document (owners only). */
+export function StaffDocumentFileUploadForm({ staffId, documentId }: { staffId: string; documentId: string }) {
+  const [state, formAction, pending] = useActionState(
+    async (previous: UploadState, formData: FormData): Promise<UploadState> => {
+      const result = await uploadStaffDocumentFileAction(previous, formData);
+      return { ...result, uploads: previous.uploads + (result.success ? 1 : 0) };
+    },
+    { uploads: 0 }
+  );
+  return (
+    <form action={formAction} className="flex flex-wrap items-center gap-2">
+      <input name="staff_id" type="hidden" value={staffId} />
+      <input name="document_id" type="hidden" value={documentId} />
+      {/* Remounts after each successful upload so the picker is empty again. */}
+      <FilePicker key={state.uploads} pending={pending} />
+      <Feedback state={state} />
+    </form>
+  );
+}
+
+function FilePicker({ pending }: { pending: boolean }) {
+  const [picked, setPicked] = useState(false);
+  return (
+    <>
+      <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-dashed border-stone-300 bg-white px-3 py-1.5 text-xs font-black text-stone-700 focus-within:ring-2 focus-within:ring-leaf hover:bg-stone-50">
+        <Paperclip size={14} /> {picked ? "File chosen" : "Attach photo or PDF"}
+        <input
+          accept="image/jpeg,image/png,image/webp,application/pdf"
+          className="sr-only"
+          name="file"
+          onChange={(event) => setPicked(Boolean(event.target.files?.length))}
+          required
+          type="file"
+        />
+      </label>
+      {picked ? (
+        <button
+          className="focus-ring inline-flex items-center gap-1 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-black text-white disabled:opacity-60"
+          disabled={pending}
+          type="submit"
+        >
+          {pending ? <Loader2 className="animate-spin" size={14} /> : null}
+          Upload
+        </button>
+      ) : null}
+    </>
   );
 }
 

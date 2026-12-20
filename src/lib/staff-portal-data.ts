@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHash, randomBytes } from "node:crypto";
 import type { StaffDocument, StaffMember } from "@/lib/staff";
+import type { StaffDocumentSubmission } from "@/lib/staff-document-submissions";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import type { RestaurantLocalization } from "@/lib/types";
 
@@ -54,8 +55,13 @@ export type StaffPortalAccess = "unbound" | "this_device" | "other_device";
 export type StaffPortalView = {
   access: StaffPortalAccess;
   restaurant: Partial<RestaurantLocalization> & { id: string; name: string };
-  staff: Pick<StaffMember, "id" | "full_name" | "job_title" | "joining_date" | "employment_type" | "status" | "rider_id">;
-  documents: Pick<StaffDocument, "id" | "document_type" | "document_label" | "expires_on">[];
+  staff: Pick<StaffMember, "id" | "full_name" | "job_title" | "joining_date" | "employment_type" | "status" | "rider_id" | "document_profile">;
+  documents: Pick<StaffDocument, "id" | "staff_id" | "document_type" | "document_label" | "expires_on">[];
+  /** Their recent uploads and what the owner decided. */
+  submissions: Pick<
+    StaffDocumentSubmission,
+    "id" | "document_type" | "document_label" | "status" | "review_note" | "created_at"
+  >[];
 };
 
 type LinkRow = {
@@ -95,7 +101,7 @@ export async function getStaffPortalView(
   const [staffResult, restaurantResult] = await Promise.all([
     admin
       .from("staff_members")
-      .select("id,full_name,job_title,joining_date,employment_type,status,rider_id")
+      .select("id,full_name,job_title,joining_date,employment_type,status,rider_id,document_profile")
       .eq("id", link.staff_id)
       .eq("restaurant_id", link.restaurant_id)
       .maybeSingle(),
@@ -123,17 +129,26 @@ export async function getStaffPortalView(
       access,
       restaurant: { id: restaurant.id, name: restaurant.name },
       staff: { ...staff, full_name: staff.full_name.trim().split(/\s+/)[0] ?? "", job_title: null },
-      documents: []
+      documents: [],
+      submissions: []
     };
   }
 
-  const [documentResult] = await Promise.all([
+  const [documentResult, submissionResult] = await Promise.all([
     admin
       .from("staff_documents")
-      .select("id,document_type,document_label,expires_on")
+      .select("id,staff_id,document_type,document_label,expires_on")
       .eq("restaurant_id", link.restaurant_id)
       .eq("staff_id", link.staff_id)
       .order("expires_on", { ascending: true, nullsFirst: false }),
+    admin
+      .from("staff_document_submissions")
+      .select("id,document_type,document_label,status,review_note,created_at")
+      .eq("restaurant_id", link.restaurant_id)
+      .eq("staff_id", link.staff_id)
+      .neq("status", "cancelled")
+      .order("created_at", { ascending: false })
+      .limit(10),
     !link.last_seen_at || Date.now() - Date.parse(link.last_seen_at) > LAST_SEEN_GAP_MS
       ? admin
           .from("staff_portal_links")
@@ -142,13 +157,14 @@ export async function getStaffPortalView(
           .eq("restaurant_id", link.restaurant_id)
       : Promise.resolve(null)
   ]);
-  if (documentResult.error) throw new Error("lookup failed");
+  if (documentResult.error || submissionResult.error) throw new Error("lookup failed");
 
   return {
     access,
     restaurant,
     staff,
-    documents: (documentResult.data ?? []) as StaffPortalView["documents"]
+    documents: (documentResult.data ?? []) as StaffPortalView["documents"],
+    submissions: (submissionResult.data ?? []) as StaffPortalView["submissions"]
   };
 }
 

@@ -9,6 +9,7 @@ import { AdvanceRequestForm } from "@/components/staff/AdvanceRequestForm";
 import { ActivateStaffLink } from "@/components/staff/ActivateStaffLink";
 import { BreakCard } from "@/components/staff/BreakCard";
 import { ClockCard } from "@/components/staff/ClockCard";
+import { DocumentUploadForm } from "@/components/staff/DocumentUploadForm";
 import { FeedbackForm } from "@/components/staff/FeedbackForm";
 import { LeaveRequestForm } from "@/components/staff/LeaveRequestForm";
 import { InstallStaffAppCard } from "@/components/staff/InstallStaffAppCard";
@@ -47,13 +48,19 @@ import {
 } from "@/lib/date-time";
 import {
   EMPLOYMENT_TYPE_LABELS,
+  STAFF_DOCUMENT_LABELS,
   canViewStaffSalaries,
+  currentDocumentIds,
+  documentChecklist,
   documentDisplayName,
   documentExpiryState,
   expiryPhrase,
-  serviceLengthLabel
+  serviceLengthLabel,
+  summarizeChecklist
 } from "@/lib/staff";
+import { SUBMISSION_STATUS_LABELS, submissionDisplayName } from "@/lib/staff-document-submissions";
 import { STAFF_DEVICE_COOKIE, getStaffPortalView } from "@/lib/staff-portal-data";
+import { cancelStaffDocumentSubmissionAction } from "./document-actions";
 import { WEEKDAY_LABELS, addDays, dayLines, isoWeekday, mondayOf, shortDate, weekRangeLabel } from "@/lib/staff-roster";
 import {
   DEFAULT_SHIFT_REMINDER_SETTINGS,
@@ -137,6 +144,14 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
   }
 
   const today = getRestaurantDateKey(new Date(), restaurant);
+  const currentDocs = currentDocumentIds(view.documents);
+  const waitingTypes = new Set(
+    view.submissions.filter((submission) => submission.status === "pending").map((submission) => submission.document_type)
+  );
+  // Still needed, leaving out documents already sent and waiting for the owner.
+  const missingDocs = summarizeChecklist(
+    documentChecklist(view.staff.document_profile ?? "food_handler", view.documents, today)
+  ).missing.filter((type) => !waitingTypes.has(type));
   const thisWeek = mondayOf(today);
   let roster: Awaited<ReturnType<typeof getPublishedRosterForStaff>> = [];
   let openSession: Awaited<ReturnType<typeof getOpenSession>> = null;
@@ -675,24 +690,77 @@ export default async function StaffPortalPage({ params }: { params: Promise<{ to
           <p className="mt-2 text-sm text-stone-600">No documents recorded yet.</p>
         ) : (
           <ul className="mt-2 divide-y divide-stone-100 text-sm">
-            {view.documents.map((doc) => {
-              const state = documentExpiryState(doc.expires_on, today);
-              return (
-                <li className="flex items-center justify-between gap-3 py-2" key={doc.id}>
-                  <span className="font-bold">{documentDisplayName(doc)}</span>
-                  <span
-                    className={`text-xs font-black ${
-                      state === "expired" ? "text-rose-700" : state === "expiring" ? "text-amber-700" : "text-stone-500"
-                    }`}
-                  >
-                    {doc.expires_on ? expiryPhrase(doc.expires_on, today) : "No expiry date"}
-                  </span>
-                </li>
-              );
-            })}
+            {view.documents
+              .filter((doc) => currentDocs.has(doc.id))
+              .map((doc) => {
+                const state = documentExpiryState(doc.expires_on, today);
+                return (
+                  <li className="flex items-center justify-between gap-3 py-2" key={doc.id}>
+                    <span className="font-bold">{documentDisplayName(doc)}</span>
+                    <span
+                      className={`text-xs font-black ${
+                        state === "expired" ? "text-rose-700" : state === "expiring" ? "text-amber-700" : "text-stone-500"
+                      }`}
+                    >
+                      {doc.expires_on ? expiryPhrase(doc.expires_on, today) : "No expiry date"}
+                    </span>
+                  </li>
+                );
+              })}
           </ul>
         )}
-        <p className="mt-2 text-xs text-stone-500">If a document is about to expire, please renew it and tell your manager.</p>
+        {view.submissions.length > 0 ? (
+          <div className="mt-3">
+            <h3 className="text-xs font-black uppercase text-stone-500">Sent by you</h3>
+            <ul className="mt-1 divide-y divide-stone-100 text-sm">
+              {view.submissions.map((submission) => (
+                <li className="flex flex-wrap items-center justify-between gap-2 py-2" key={submission.id}>
+                  <div className="min-w-0">
+                    <p className="font-bold">{submissionDisplayName(submission)}</p>
+                    <p
+                      className={`text-xs font-black ${
+                        submission.status === "rejected"
+                          ? "text-rose-700"
+                          : submission.status === "approved"
+                            ? "text-leaf"
+                            : "text-amber-700"
+                      }`}
+                    >
+                      {SUBMISSION_STATUS_LABELS[submission.status]}
+                      {submission.status === "rejected" && submission.review_note ? `: ${submission.review_note}` : ""}
+                    </p>
+                  </div>
+                  {submission.status === "pending" ? (
+                    <form action={cancelStaffDocumentSubmissionAction}>
+                      <input name="token" type="hidden" value={token} />
+                      <input name="submission_id" type="hidden" value={submission.id} />
+                      <button
+                        className="focus-ring rounded-lg border border-stone-200 px-3 py-1 text-xs font-black text-stone-700"
+                        type="submit"
+                      >
+                        Cancel
+                      </button>
+                    </form>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {missingDocs.length > 0 ? (
+          <div className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+            <p className="font-black">Please send a photo of, or give your manager a copy of:</p>
+            <ul className="mt-1 list-inside list-disc">
+              {missingDocs.map((type) => (
+                <li key={type}>{STAFF_DOCUMENT_LABELS[type]}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        <DocumentUploadForm missing={missingDocs} token={token} />
+        <p className="mt-2 text-xs text-stone-500">
+          If a document is about to expire, please renew it and send a photo of the new one.
+        </p>
       </section>
 
       <section className="mt-4 rounded-lg border border-stone-200 bg-white p-4 shadow-sm">

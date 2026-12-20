@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, BellRing, KeyRound, Lock } from "lucide-react";
+import { AlertCircle, ArrowLeft, BellRing, CheckCircle2, CircleDashed, FileText, Image as ImageIcon, KeyRound, Lock } from "lucide-react";
 import {
   deleteStaffDocumentAction,
+  deleteStaffDocumentFileAction,
   resetStaffLinkDeviceAction,
   revokeStaffLinkAction
 } from "@/app/admin/staff/actions";
 import {
   AddStaffDocumentForm,
+  StaffDocumentFileUploadForm,
   SendStaffLinkForm,
   StaffCompensationForm,
   StaffPayrollSwitch,
@@ -16,16 +18,30 @@ import {
   StaffPagePinForm,
   StaffTeamLoginForm
 } from "@/components/admin/StaffForms";
+import { StaffSubmissionCard } from "@/components/admin/StaffSubmissionCard";
 import { formatCurrency } from "@/lib/currency";
 import { formatRestaurantDate, formatRestaurantShortDateTime } from "@/lib/date-time";
 import {
+  MAX_FILES_PER_STAFF_DOCUMENT,
   PAY_BASIS_LABELS,
+  STAFF_DOCUMENT_FILE_RETENTION_DAYS,
+  STAFF_DOCUMENT_LABELS,
+  STAFF_DOCUMENT_PROFILE_LABELS,
   STAFF_MANAGEMENT_ROLES,
   STAFF_STATUS_LABELS,
+  canViewStaffDocumentFiles,
   canViewStaffSalaries,
+  currentDocumentIds,
+  daysUntil,
+  documentChecklist,
   documentDisplayName,
+  documentExpiryStage,
   documentExpiryState,
   expiryPhrase,
+  fileSizeLabel,
+  isUrgentStage,
+  maskDocumentNumber,
+  summarizeChecklist,
   maskIban,
   monthlyGross,
   serviceLengthLabel
@@ -80,7 +96,12 @@ export default async function AdminStaffMemberPage({
     }
   }
 
-  const { member, documents, link, compensation } = detail;
+  const { member, documents, files, pendingSubmissions, link, compensation } = detail;
+  const filesVisible = canViewStaffDocumentFiles(session.role);
+  const filesByDocument = new Map<string, typeof files>();
+  for (const file of files) {
+    filesByDocument.set(file.document_id, [...(filesByDocument.get(file.document_id) ?? []), file]);
+  }
   // An owner viewing their own profile can set the PIN for deciding advances on their staff page.
   const ownPinProfile = salaryVisible && member.user_id === session.userId && member.status !== "left";
   let hasPin = false;
@@ -92,6 +113,9 @@ export default async function AdminStaffMemberPage({
     }
   }
   const today = staffToday(restaurant);
+  const checklist = documentChecklist(member.document_profile, documents, today);
+  const checklistSummary = summarizeChecklist(checklist);
+  const currentIds = currentDocumentIds(documents);
   const dateLabel = (value: string) => formatRestaurantDate(`${value}T12:00:00Z`, restaurant);
   const money = (value: number) => formatCurrency(value, restaurant);
   const currency = restaurant.currency_code ?? "AED";
@@ -240,57 +264,185 @@ export default async function AdminStaffMemberPage({
         ) : null}
       </section>
 
-      <section aria-label="Documents" className={cardClass}>
-        <h2 className="text-lg font-black">Documents</h2>
+      <section aria-label="Documents" className={cardClass} id="documents">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-black">Documents</h2>
+          {checklistSummary.required > 0 ? (
+            <p
+              className={`text-sm font-black ${
+                checklistSummary.onFile === checklistSummary.required ? "text-leaf" : "text-amber-800"
+              }`}
+            >
+              {checklistSummary.onFile} of {checklistSummary.required} required on file
+            </p>
+          ) : null}
+        </div>
+        <p className="mt-1 text-xs text-stone-500">
+          Checklist: {STAFF_DOCUMENT_PROFILE_LABELS[member.document_profile]}. Change it under Profile. Keep copies only:
+          UAE law does not let employers hold an employee&apos;s original passport.
+        </p>
+        <p className="mt-1 flex items-center gap-1 text-xs text-stone-500">
+          <Lock aria-hidden size={12} />
+          {filesVisible
+            ? `Scans are private: only owners can open them, every view is logged, and they are deleted ${STAFF_DOCUMENT_FILE_RETENTION_DAYS} days after someone leaves.`
+            : "Only owners can see document scans and full ID numbers."}
+        </p>
+        {pendingSubmissions.length > 0 ? (
+          <div className="mt-3">
+            <h3 className="text-sm font-black text-sky-900">
+              Sent by {member.full_name.split(/\s+/)[0]} for review ({pendingSubmissions.length})
+            </h3>
+            <ul className="mt-2 grid gap-2">
+              {pendingSubmissions.map((submission) => (
+                <StaffSubmissionCard
+                  canReview={filesVisible}
+                  key={submission.id}
+                  sentLabel={formatRestaurantShortDateTime(submission.created_at, restaurant)}
+                  submission={submission}
+                />
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {checklist.length > 0 ? (
+          <ul aria-label="Required documents" className="mt-3 grid gap-2 sm:grid-cols-2">
+            {checklist.map((item) => (
+              <li
+                className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${
+                  item.status === "ok"
+                    ? "border-emerald-100 bg-emerald-50/60"
+                    : item.status === "expired"
+                      ? "border-rose-200 bg-rose-50"
+                      : "border-amber-200 bg-amber-50"
+                }`}
+                key={item.type}
+              >
+                {item.status === "ok" ? (
+                  <CheckCircle2 aria-hidden className="shrink-0 text-leaf" size={16} />
+                ) : item.status === "expired" ? (
+                  <AlertCircle aria-hidden className="shrink-0 text-rose-700" size={16} />
+                ) : (
+                  <CircleDashed aria-hidden className="shrink-0 text-amber-700" size={16} />
+                )}
+                <span className="min-w-0 flex-1 font-bold">{STAFF_DOCUMENT_LABELS[item.type]}</span>
+                <span
+                  className={`shrink-0 text-xs font-black ${
+                    item.status === "ok" ? "text-leaf" : item.status === "expired" ? "text-rose-700" : "text-amber-800"
+                  }`}
+                >
+                  {item.status === "ok" ? "On file" : item.status === "expired" ? "Expired" : "Missing"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {documents.length === 0 ? (
-          <p className="mt-2 text-sm text-stone-600">No documents yet.</p>
+          <p className="mt-3 text-sm text-stone-600">No documents yet.</p>
         ) : (
           <ul className="mt-3 divide-y divide-stone-100">
             {documents.map((doc) => {
+              const replaced = !currentIds.has(doc.id);
               const state = documentExpiryState(doc.expires_on, today);
+              const stage = doc.expires_on ? documentExpiryStage(daysUntil(doc.expires_on, today)) : null;
+              const docFiles = filesByDocument.get(doc.id) ?? [];
+              const number = filesVisible ? doc.document_number : maskDocumentNumber(doc.document_number);
               return (
-                <li className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm" key={doc.id}>
-                  <div className="min-w-0">
-                    <p className="font-black">{documentDisplayName(doc)}</p>
-                    <p className="text-xs text-stone-500">
-                      {[
-                        doc.document_number ? `No. ${doc.document_number}` : null,
-                        doc.issued_on ? `Issued ${dateLabel(doc.issued_on)}` : null,
-                        doc.expires_on ? `Expires ${dateLabel(doc.expires_on)}` : "No expiry date"
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
+                <li className="py-2 text-sm" key={doc.id}>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className={`min-w-0 ${replaced ? "opacity-60" : ""}`}>
+                      <p className="font-black">{documentDisplayName(doc)}</p>
+                      <p className="text-xs text-stone-500">
+                        {[
+                          number ? `No. ${number}` : null,
+                          doc.issued_on ? `Issued ${dateLabel(doc.issued_on)}` : null,
+                          doc.expires_on ? `Expires ${dateLabel(doc.expires_on)}` : "No expiry date",
+                          !filesVisible && docFiles.length > 0
+                            ? `${docFiles.length} scan${docFiles.length === 1 ? "" : "s"} (owners only)`
+                            : null
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {replaced ? (
+                        <span className="rounded-full bg-stone-100 px-3 py-1 text-xs font-black text-stone-600">Replaced</span>
+                      ) : doc.expires_on ? (
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-black ${
+                            isUrgentStage(stage)
+                              ? "bg-rose-50 text-rose-700"
+                              : state === "expiring"
+                                ? "bg-amber-100 text-amber-900"
+                                : "bg-emerald-50 text-emerald-800"
+                          }`}
+                        >
+                          {state === "valid" ? "Valid" : expiryPhrase(doc.expires_on, today)}
+                        </span>
+                      ) : null}
+                      {filesVisible || docFiles.length === 0 ? (
+                        <form action={deleteStaffDocumentAction}>
+                          <input name="staff_id" type="hidden" value={member.id} />
+                          <input name="document_id" type="hidden" value={doc.id} />
+                          <button className={`${smallButton} text-rose-700`} type="submit">
+                            Remove
+                          </button>
+                        </form>
+                      ) : null}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    {doc.expires_on ? (
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-black ${
-                          state === "expired"
-                            ? "bg-rose-50 text-rose-700"
-                            : state === "expiring"
-                              ? "bg-amber-100 text-amber-900"
-                              : "bg-emerald-50 text-emerald-800"
-                        }`}
-                      >
-                        {state === "valid" ? "Valid" : expiryPhrase(doc.expires_on, today)}
-                      </span>
-                    ) : null}
-                    <form action={deleteStaffDocumentAction}>
-                      <input name="staff_id" type="hidden" value={member.id} />
-                      <input name="document_id" type="hidden" value={doc.id} />
-                      <button className={`${smallButton} text-rose-700`} type="submit">
-                        Remove
-                      </button>
-                    </form>
-                  </div>
+                  {filesVisible ? (
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      {docFiles.map((file, index) => (
+                        <span
+                          className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-stone-50 py-1 pl-2 pr-1 text-xs"
+                          key={file.id}
+                        >
+                          {file.mime_type === "application/pdf" ? (
+                            <FileText aria-hidden size={14} />
+                          ) : (
+                            <ImageIcon aria-hidden size={14} />
+                          )}
+                          <a
+                            className="font-bold text-leaf underline-offset-2 hover:underline"
+                            href={`/admin/staff/${member.id}/files/${file.id}`}
+                            rel="noopener noreferrer"
+                            target="_blank"
+                          >
+                            {file.mime_type === "application/pdf"
+                              ? `PDF ${index + 1}${file.page_count > 1 ? ` (${file.page_count} pages)` : ""}`
+                              : `Photo ${index + 1}`}
+                          </a>
+                          <span className="text-stone-500">{fileSizeLabel(file.byte_size)}</span>
+                          <form action={deleteStaffDocumentFileAction}>
+                            <input name="staff_id" type="hidden" value={member.id} />
+                            <input name="file_id" type="hidden" value={file.id} />
+                            <button
+                              aria-label="Delete this scan"
+                              className="focus-ring rounded px-1 font-black text-rose-700 hover:bg-rose-50"
+                              type="submit"
+                            >
+                              ×
+                            </button>
+                          </form>
+                        </span>
+                      ))}
+                      {docFiles.length < MAX_FILES_PER_STAFF_DOCUMENT ? (
+                        <StaffDocumentFileUploadForm documentId={doc.id} staffId={member.id} />
+                      ) : null}
+                    </div>
+                  ) : null}
                 </li>
               );
             })}
           </ul>
         )}
         <div className="mt-4">
-          <AddStaffDocumentForm staffId={member.id} />
+          <AddStaffDocumentForm
+            defaultType={checklistSummary.missing[0]}
+            key={checklistSummary.missing[0] ?? "all"}
+            staffId={member.id}
+          />
         </div>
       </section>
 

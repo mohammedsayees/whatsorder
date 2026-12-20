@@ -46,6 +46,10 @@
     {
       "path": "/api/cron/eats",
       "schedule": "10 2 * * *"
+    },
+    {
+      "path": "/api/cron/staff-document-retention",
+      "schedule": "50 2 * * *"
     }
   ]
 }
