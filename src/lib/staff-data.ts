@@ -234,3 +234,20 @@ export async function getPendingDocumentSubmissions(restaurantId: string): Promi
     .filter((submission) => names.has(submission.staff_id))
     .map((submission) => ({ ...submission, staff_name: names.get(submission.staff_id) as string }));
 }
+
+/** For each document with scans, the id of its first scan (metadata only, no paths). */
+export async function getFirstScanByDocument(restaurantId: string): Promise<Map<string, string>> {
+  const admin = requireAdmin();
+  const { data, error } = await admin
+    .from("staff_document_files")
+    .select("id,document_id")
+    .eq("restaurant_id", restaurantId)
+    .order("created_at", { ascending: true })
+    .limit(3000);
+  if (error) throw new Error("Document scans could not be loaded.");
+  const first = new Map<string, string>();
+  for (const row of (data ?? []) as { id: string; document_id: string }[]) {
+    if (!first.has(row.document_id)) first.set(row.document_id, row.id);
+  }
+  return first;
+}

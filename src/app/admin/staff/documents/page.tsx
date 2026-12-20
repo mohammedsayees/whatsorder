@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ClipboardCheck } from "lucide-react";
 import { StaffSubmissionCard } from "@/components/admin/StaffSubmissionCard";
 import { formatRestaurantShortDateTime } from "@/lib/date-time";
 import {
@@ -58,6 +58,15 @@ export default async function StaffDocumentsPage() {
       <p className="mt-1 text-sm text-stone-600">
         Documents staff sent from their staff page, renewals coming up, and what is still missing.
       </p>
+      <Link
+        className="focus-ring mt-4 flex items-center justify-between gap-3 rounded-lg border border-leaf/30 bg-mint px-4 py-3 text-sm font-black text-leaf"
+        href="/admin/staff/documents/inspection"
+      >
+        <span className="flex items-center gap-2">
+          <ClipboardCheck aria-hidden size={18} /> Inspection pack: health cards and food safety certificates
+        </span>
+        <span className="underline">Open</span>
+      </Link>
 
       <section aria-label="Uploads to review" className={cardClass}>
         <h2 className="text-lg font-black">Sent by staff ({submissions.length})</h2>
