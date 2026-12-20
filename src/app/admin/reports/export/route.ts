@@ -23,6 +23,15 @@ import {
   getCustomerCreditReportInputs
 } from "@/lib/customer-credit-data";
 import { buildCustomerCreditReport, creditReportToCsv } from "@/lib/customer-credit-report";
+import { getCustomerCreditStatementInputs } from "@/lib/customer-credit-data";
+import {
+  buildCustomerCreditStatement,
+  creditStatementsToCsv,
+  resolveStatementPeriod
+} from "@/lib/customer-credit-statement";
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const exportableTabs: ReportTab[] = [
   "overview",
@@ -68,6 +77,51 @@ export async function GET(request: Request) {
     const csv = onlinePaymentsToCsv(report, (value) => formatRestaurantShortDateTime(value, restaurant));
     const suffix = filter === "all" ? "" : `-${filter}`;
     return csvResponse(csv, `whatsorder-${restaurant.slug}-online-payments${suffix}-${range.startDate}-to-${range.endDate}.csv`);
+  }
+
+  if (tab === "credit" && url.searchParams.get("view") === "statement") {
+    // Every bill, payment and running balance; scoped to the session's restaurant.
+    const customerId = url.searchParams.get("customer");
+    if (customerId && !UUID_PATTERN.test(customerId)) {
+      return new Response("Not found", { status: 404 });
+    }
+    const period = resolveStatementPeriod(
+      {
+        preset: url.searchParams.get("preset"),
+        start: url.searchParams.get("start"),
+        end: url.searchParams.get("end")
+      },
+      restaurant
+    );
+    const today = customerCreditLocalDateString(restaurant.time_zone ?? "Asia/Dubai");
+    const inputs = await getCustomerCreditStatementInputs(restaurant.id, {
+      customerId: customerId ?? undefined,
+      startIso: period.startIso,
+      endExclusiveIso: period.endExclusiveIso
+    });
+    if (customerId && inputs.length === 0) {
+      return new Response("Not found", { status: 404 });
+    }
+    const statements = inputs
+      .map((input) => ({
+        input,
+        statement: buildCustomerCreditStatement(input.entries, period, today)
+      }))
+      // Skip accounts with nothing to show in the period.
+      .filter(
+        ({ statement }) =>
+          customerId ||
+          statement.lines.length > 0 ||
+          statement.openingBalance !== 0
+      );
+    const csv = creditStatementsToCsv(statements, (value) =>
+      formatRestaurantShortDateTime(value, restaurant)
+    );
+    const who = customerId
+      ? `-${(inputs[0].customer.name || "customer").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "customer"}`
+      : "";
+    const span = period.startDate ? `${period.startDate}-to-${period.endDate}` : `all-to-${period.endDate}`;
+    return csvResponse(csv, `whatsorder-${restaurant.slug}-credit-statement${who}-${span}.csv`);
   }
 
   if (tab === "credit") {

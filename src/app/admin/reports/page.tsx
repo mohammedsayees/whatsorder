@@ -647,6 +647,31 @@ export default async function AdminReportsPage({
               </div>
             </section>
 
+            <section className="flex flex-col gap-3 rounded-lg border border-blue-200 bg-blue-50/60 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-black text-blue-950">Every bill, every customer</h2>
+                <p className="mt-1 text-sm text-blue-900">
+                  One CSV with each credit customer&apos;s bills (items, due date, paid or unpaid), payments and running balance.
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <a
+                  className="focus-ring inline-flex items-center gap-2 rounded-lg bg-ink px-3 py-2 text-sm font-black text-white"
+                  href="/admin/reports/export?tab=credit&view=statement&preset=all"
+                >
+                  <Download size={15} />
+                  All bills, all time
+                </a>
+                <a
+                  className="focus-ring inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-black"
+                  href={`/admin/reports/export?tab=credit&view=statement&preset=custom&start=${range.startDate}&end=${range.endDate}`}
+                >
+                  <Download size={15} />
+                  Selected period
+                </a>
+              </div>
+            </section>
+
             <section className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
               <h2 className="font-black">Aging of outstanding balance</h2>
               <p className="mt-1 text-sm text-stone-500">
@@ -702,6 +727,12 @@ export default async function AdminReportsPage({
                               {row.phone}
                               {row.isEnabled ? "" : " · credit disabled"}
                             </p>
+                            <Link
+                              className="mt-1 inline-block text-xs font-black text-leaf underline"
+                              href={`/admin/customers/${row.customerId}/credit-statement`}
+                            >
+                              All bills
+                            </Link>
                           </td>
                           <td className="px-4 py-3 font-black">{money(row.balance)}</td>
                           <td className={`px-4 py-3 font-black ${row.overdue > 0 ? "text-red-700" : "text-stone-500"}`}>
