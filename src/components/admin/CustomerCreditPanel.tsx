@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { BellRing, CreditCard, Loader2, ReceiptText, WalletCards } from "lucide-react";
 
 import {
@@ -422,6 +423,16 @@ export function CustomerCreditPanel({
           Last reminder: {formatRestaurantDateTime(summary.lastReminder.created_at, restaurant)} ·{" "}
           {summary.lastReminder.delivery_status.replace("_", " ")}
         </p>
+      ) : null}
+
+      {summary ? (
+        <Link
+          className="focus-ring mt-3 inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-white px-3 py-2 text-sm font-black text-blue-900"
+          href={`/admin/customers/${customer.id}/credit-statement`}
+        >
+          <ReceiptText size={15} />
+          Full statement · all bills
+        </Link>
       ) : null}
 
       {summary && summary.entries.length > 0 ? (

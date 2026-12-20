@@ -2,6 +2,7 @@ import "server-only";
 
 import { calculateCustomerCreditSummary } from "@/lib/customer-credit";
 import type { CreditReportInput } from "@/lib/customer-credit-report";
+import type { StatementBill, StatementEntry, StatementInput } from "@/lib/customer-credit-statement";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import type {
   Customer,
@@ -342,3 +343,119 @@ export async function getCustomerCreditReportInputs(
 }
 
 export { localDateString as customerCreditLocalDateString };
+
+const statementMaxEntries = 50_000;
+
+/**
+ * Full credit ledgers with bill details for statements: one customer
+ * (customerId) or every credit account of the restaurant. Every query is
+ * scoped by the session's restaurant_id (service-role client bypasses RLS).
+ * Bill details are loaded only for charges inside the statement period;
+ * earlier entries only feed the opening balance.
+ */
+export async function getCustomerCreditStatementInputs(
+  restaurantId: string,
+  options: { customerId?: string; startIso: string | null; endExclusiveIso: string }
+): Promise<StatementInput[]> {
+  const admin = getSupabaseAdmin();
+  if (!admin) return [];
+
+  let accountsQuery = admin
+    .from("customer_credit_accounts")
+    .select("id, customer_id, is_enabled, credit_limit, terms_days")
+    .eq("restaurant_id", restaurantId);
+  if (options.customerId) accountsQuery = accountsQuery.eq("customer_id", options.customerId);
+  const accountsResult = await accountsQuery.limit(5000);
+  if (accountsResult.error) {
+    throw new Error("Customer credit accounts could not be loaded.");
+  }
+  const accounts = (accountsResult.data ?? []) as Array<
+    Pick<CustomerCreditAccount, "id" | "customer_id" | "is_enabled" | "credit_limit" | "terms_days">
+  >;
+  if (accounts.length === 0) return [];
+
+  const customers = new Map<string, { id: string; name: string; phone: string }>();
+  const customerIds = accounts.map((account) => account.customer_id);
+  for (let index = 0; index < customerIds.length; index += 200) {
+    const { data, error } = await admin
+      .from("customers")
+      .select("id, name, phone")
+      .eq("restaurant_id", restaurantId)
+      .in("id", customerIds.slice(index, index + 200));
+    if (error) throw new Error("Credit customers could not be loaded.");
+    for (const row of (data ?? []) as Array<{ id: string; name: string; phone: string }>) {
+      customers.set(row.id, row);
+    }
+  }
+
+  type EntryRow = Omit<StatementEntry, "bill"> & { account_id: string };
+  const entries: EntryRow[] = [];
+  for (let from = 0; ; from += creditReportPageSize) {
+    if (from >= statementMaxEntries) {
+      throw new Error("Too many credit entries to build a statement.");
+    }
+    let query = admin
+      .from("customer_credit_entries")
+      .select("id, account_id, order_id, entry_type, amount, due_date, payment_method, note, created_at")
+      .eq("restaurant_id", restaurantId)
+      .lt("created_at", options.endExclusiveIso);
+    if (options.customerId) query = query.eq("account_id", accounts[0].id);
+    const { data, error } = await query
+      .order("account_id", { ascending: true })
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + creditReportPageSize - 1);
+    if (error) throw new Error("Customer credit history could not be loaded.");
+    const page = (data ?? []) as EntryRow[];
+    entries.push(...page.map((entry) => ({ ...entry, amount: Number(entry.amount) })));
+    if (page.length < creditReportPageSize) break;
+  }
+
+  const billIds = [
+    ...new Set(
+      entries
+        .filter(
+          (entry) =>
+            entry.entry_type === "charge" &&
+            entry.order_id &&
+            (!options.startIso || entry.created_at >= options.startIso)
+        )
+        .map((entry) => entry.order_id as string)
+    )
+  ];
+  const bills = new Map<string, StatementBill>();
+  for (let index = 0; index < billIds.length; index += 200) {
+    const { data, error } = await admin
+      .from("orders")
+      .select("id, items, total, created_at")
+      .eq("restaurant_id", restaurantId)
+      .in("id", billIds.slice(index, index + 200));
+    if (error) throw new Error("Credit bills could not be loaded.");
+    for (const row of (data ?? []) as StatementBill[]) {
+      bills.set(row.id, { ...row, total: Number(row.total) });
+    }
+  }
+
+  const entriesByAccount = new Map<string, StatementEntry[]>();
+  for (const { account_id: accountId, ...entry } of entries) {
+    const list = entriesByAccount.get(accountId) ?? [];
+    list.push({ ...entry, bill: entry.order_id ? bills.get(entry.order_id) ?? null : null });
+    entriesByAccount.set(accountId, list);
+  }
+
+  return accounts
+    .map((account) => ({
+      customer: customers.get(account.customer_id) ?? {
+        id: account.customer_id,
+        name: "Unknown customer",
+        phone: ""
+      },
+      account: {
+        is_enabled: account.is_enabled,
+        credit_limit: Number(account.credit_limit),
+        terms_days: Number(account.terms_days)
+      },
+      entries: entriesByAccount.get(account.id) ?? []
+    }))
+    .sort((first, second) => first.customer.name.localeCompare(second.customer.name));
+}
