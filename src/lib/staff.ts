@@ -12,12 +12,22 @@ export const STAFF_MANAGEMENT_ROLES = ["restaurant_admin", "owner", "manager"] a
 /** Who may see or change salary and bank details: the restaurant's owners only. */
 export const STAFF_SALARY_ROLES = ["restaurant_admin", "owner"] as const satisfies ReadonlyArray<Role>;
 
+/**
+ * Who may upload, view or delete scans of staff documents (Emirates ID,
+ * passport…): the restaurant's owners only, like salaries.
+ */
+export const STAFF_DOCUMENT_FILE_ROLES = STAFF_SALARY_ROLES;
+
 export function canManageStaff(role: string): boolean {
   return (STAFF_MANAGEMENT_ROLES as ReadonlyArray<string>).includes(role);
 }
 
 export function canViewStaffSalaries(role: string): boolean {
   return (STAFF_SALARY_ROLES as ReadonlyArray<string>).includes(role);
+}
+
+export function canViewStaffDocumentFiles(role: string): boolean {
+  return (STAFF_DOCUMENT_FILE_ROLES as ReadonlyArray<string>).includes(role);
 }
 
 export const STAFF_STATUSES = ["active", "on_notice", "left"] as const;
@@ -151,6 +161,36 @@ export type StaffDocument = {
   expires_on: string | null;
   note: string | null;
 };
+
+export type StaffDocumentFile = {
+  id: string;
+  restaurant_id: string;
+  staff_id: string;
+  document_id: string;
+  mime_type: "image/webp" | "application/pdf";
+  byte_size: number;
+  page_count: number;
+  created_at: string;
+};
+
+/** Front and back of a card, plus a couple of extra pages. */
+export const MAX_FILES_PER_STAFF_DOCUMENT = 4;
+
+/** Scans are deleted this many days after a staff member's last working day. */
+export const STAFF_DOCUMENT_FILE_RETENTION_DAYS = 90;
+
+/** Show only the last four characters of an ID or passport number. */
+export function maskDocumentNumber(value: string | null): string | null {
+  const compact = (value ?? "").replace(/\s+/g, "");
+  if (!compact) return null;
+  if (compact.length <= 4) return "••••";
+  return `•••• ${compact.slice(-4)}`;
+}
+
+export function fileSizeLabel(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
 
 export type StaffCompensation = {
   staff_id: string;

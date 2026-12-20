@@ -6,6 +6,7 @@ import {
   type DocumentAlert,
   type StaffCompensation,
   type StaffDocument,
+  type StaffDocumentFile,
   type StaffMember
 } from "@/lib/staff";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -18,6 +19,7 @@ const STAFF_COLUMNS =
   "id,restaurant_id,full_name,phone,job_title,employment_type,joining_date,probation_end_date,status,leaving_date,notes,weekly_day_off,on_payroll,document_profile,user_id,rider_id,created_at";
 const DOCUMENT_COLUMNS =
   "id,restaurant_id,staff_id,document_type,document_label,document_number,issued_on,expires_on,note";
+const FILE_COLUMNS = "id,restaurant_id,staff_id,document_id,mime_type,byte_size,page_count,created_at";
 const COMPENSATION_COLUMNS =
   "staff_id,restaurant_id,pay_basis,basic_amount,housing_allowance,transport_allowance,other_allowance,bank_name,iban,effective_from";
 
@@ -96,7 +98,7 @@ export async function getStaffMemberDetail(
   options: { includeCompensation: boolean }
 ) {
   const admin = requireAdmin();
-  const [memberResult, documentResult, linkResult, compensationResult] = await Promise.all([
+  const [memberResult, documentResult, linkResult, compensationResult, fileResult] = await Promise.all([
     admin
       .from("staff_members")
       .select(STAFF_COLUMNS)
@@ -122,9 +124,24 @@ export async function getStaffMemberDetail(
           .eq("restaurant_id", restaurantId)
           .eq("staff_id", staffId)
           .maybeSingle()
-      : Promise.resolve({ data: null, error: null })
+      : Promise.resolve({ data: null, error: null }),
+    // File metadata only (no paths). Callers show scans to owners and just a
+    // count to managers.
+    admin
+      .from("staff_document_files")
+      .select(FILE_COLUMNS)
+      .eq("restaurant_id", restaurantId)
+      .eq("staff_id", staffId)
+      .order("created_at", { ascending: true })
+      .limit(200)
   ]);
-  if (memberResult.error || documentResult.error || linkResult.error || compensationResult.error) {
+  if (
+    memberResult.error ||
+    documentResult.error ||
+    linkResult.error ||
+    compensationResult.error ||
+    fileResult.error
+  ) {
     throw new Error("Staff record could not be loaded.");
   }
   if (!memberResult.data) return null;
@@ -132,6 +149,7 @@ export async function getStaffMemberDetail(
   return {
     member: memberResult.data as StaffMember,
     documents: (documentResult.data ?? []) as StaffDocument[],
+    files: (fileResult.data ?? []) as StaffDocumentFile[],
     link: toLinkInfo((linkResult.data ?? undefined) as LinkRow | undefined),
     compensation: compensation
       ? {

@@ -1,14 +1,18 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { sendRiderWhatsApp } from "@/lib/rider-whatsapp";
 import {
+  MAX_FILES_PER_STAFF_DOCUMENT,
   PAY_BASES,
+  STAFF_DOCUMENT_FILE_ROLES,
   STAFF_DOCUMENT_TYPES,
   STAFF_MANAGEMENT_ROLES,
   STAFF_SALARY_ROLES,
   buildStaffLinkMessage,
+  canViewStaffDocumentFiles,
   normalizeIban,
   parseDateKey,
   parseStaffMoney,
@@ -17,6 +21,7 @@ import {
   type StaffDocumentType
 } from "@/lib/staff";
 import { clearStaffPagePin, newPinError, setStaffPagePin } from "@/lib/staff-page-pin";
+import { STAFF_DOCUMENT_BUCKET, inspectStaffDocumentUpload } from "@/lib/staff-document-upload";
 import { newStaffPortalToken } from "@/lib/staff-portal-data";
 import { isTeamLogin } from "@/lib/staff-team-alerts-data";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
@@ -203,12 +208,50 @@ export async function addStaffDocumentAction(
   return { success: "Document added." };
 }
 
+type FileEventAction = "uploaded" | "viewed" | "deleted";
+
+type FileEvent = {
+  restaurant_id: string;
+  staff_id: string;
+  document_id: string;
+  file_id: string;
+  action: FileEventAction;
+  actor_user_id: string;
+};
+
+/** Best-effort access log for uploads and deletions (views fail closed in the view route). */
+async function logFileEvents(admin: NonNullable<ReturnType<typeof getSupabaseAdmin>>, events: FileEvent[]) {
+  if (events.length === 0) return;
+  const { error } = await admin.from("staff_document_file_events").insert(events);
+  if (error) console.error("WhatsOrder staff document file log failed", { code: error.code });
+}
+
 export async function deleteStaffDocumentAction(formData: FormData) {
   const session = await managers();
   const admin = getSupabaseAdmin();
   const staffId = field(formData, "staff_id", 80);
   const documentId = field(formData, "document_id", 80);
   if (!admin || !UUID_PATTERN.test(staffId) || !UUID_PATTERN.test(documentId)) return;
+
+  // Scans are removed from storage first; the rows go with the document.
+  const filesResult = await admin
+    .from("staff_document_files")
+    .select("id,storage_path")
+    .eq("restaurant_id", session.restaurantId)
+    .eq("staff_id", staffId)
+    .eq("document_id", documentId);
+  if (filesResult.error) throw new Error("The document could not be removed.");
+  const files = (filesResult.data ?? []) as { id: string; storage_path: string }[];
+  if (files.length > 0) {
+    if (!canViewStaffDocumentFiles(session.role)) {
+      throw new Error("Only an owner can remove a document that has scans.");
+    }
+    const paths = files
+      .map((file) => file.storage_path)
+      .filter((path) => path.startsWith(`${session.restaurantId}/${staffId}/${documentId}/`));
+    const { error: removeError } = await admin.storage.from(STAFF_DOCUMENT_BUCKET).remove(paths);
+    if (removeError) throw new Error("The document scans could not be removed.");
+  }
 
   const { error } = await admin
     .from("staff_documents")
@@ -217,6 +260,140 @@ export async function deleteStaffDocumentAction(formData: FormData) {
     .eq("staff_id", staffId)
     .eq("restaurant_id", session.restaurantId);
   if (error) throw new Error("The document could not be removed.");
+  await logFileEvents(
+    admin,
+    files.map((file) => ({
+      restaurant_id: session.restaurantId,
+      staff_id: staffId,
+      document_id: documentId,
+      file_id: file.id,
+      action: "deleted" as const,
+      actor_user_id: session.userId
+    }))
+  );
+  revalidateStaff(staffId);
+}
+
+function documentFileOwners() {
+  return requireRestaurantRole([...STAFF_DOCUMENT_FILE_ROLES], { area: "staff" });
+}
+
+export async function uploadStaffDocumentFileAction(
+  _previous: StaffFormState,
+  formData: FormData
+): Promise<StaffFormState> {
+  // Owners only: scans of IDs and passports are as private as salaries.
+  const session = await documentFileOwners();
+  const admin = getSupabaseAdmin();
+  const staffId = field(formData, "staff_id", 80);
+  const documentId = field(formData, "document_id", 80);
+  const file = formData.get("file");
+  if (!admin) return { error: "Document storage is unavailable." };
+  if (!UUID_PATTERN.test(staffId) || !UUID_PATTERN.test(documentId)) return { error: "Document not found." };
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose a photo or PDF of the document." };
+
+  const document = await admin
+    .from("staff_documents")
+    .select("id")
+    .eq("id", documentId)
+    .eq("staff_id", staffId)
+    .eq("restaurant_id", session.restaurantId)
+    .maybeSingle();
+  if (document.error || !document.data) return { error: "Document not found." };
+
+  const existing = await admin
+    .from("staff_document_files")
+    .select("id", { count: "exact", head: true })
+    .eq("restaurant_id", session.restaurantId)
+    .eq("document_id", documentId);
+  if (existing.error) return { error: "The scan could not be saved. Please try again." };
+  if ((existing.count ?? 0) >= MAX_FILES_PER_STAFF_DOCUMENT) {
+    return { error: `Up to ${MAX_FILES_PER_STAFF_DOCUMENT} files per document. Remove one first.` };
+  }
+
+  let inspected;
+  try {
+    inspected = await inspectStaffDocumentUpload(file);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "That file could not be opened." };
+  }
+
+  const fileId = randomUUID();
+  const storagePath = `${session.restaurantId}/${staffId}/${documentId}/${fileId}.${inspected.extension}`;
+  const { error: uploadError } = await admin.storage
+    .from(STAFF_DOCUMENT_BUCKET)
+    .upload(storagePath, inspected.bytes, { contentType: inspected.contentType, upsert: false });
+  if (uploadError) return { error: "The private upload failed. Please try again." };
+
+  const { error: insertError } = await admin.from("staff_document_files").insert({
+    id: fileId,
+    restaurant_id: session.restaurantId,
+    staff_id: staffId,
+    document_id: documentId,
+    storage_path: storagePath,
+    mime_type: inspected.contentType,
+    byte_size: inspected.byteSize,
+    page_count: inspected.pageCount,
+    uploaded_by_user_id: session.userId
+  });
+  if (insertError) {
+    await admin.storage.from(STAFF_DOCUMENT_BUCKET).remove([storagePath]);
+    return { error: "The scan could not be saved. Please try again." };
+  }
+  await logFileEvents(admin, [
+    {
+      restaurant_id: session.restaurantId,
+      staff_id: staffId,
+      document_id: documentId,
+      file_id: fileId,
+      action: "uploaded",
+      actor_user_id: session.userId
+    }
+  ]);
+
+  revalidateStaff(staffId);
+  return { success: "Scan added." };
+}
+
+export async function deleteStaffDocumentFileAction(formData: FormData) {
+  const session = await documentFileOwners();
+  const admin = getSupabaseAdmin();
+  const staffId = field(formData, "staff_id", 80);
+  const fileId = field(formData, "file_id", 80);
+  if (!admin || !UUID_PATTERN.test(staffId) || !UUID_PATTERN.test(fileId)) return;
+
+  const { data, error } = await admin
+    .from("staff_document_files")
+    .select("id,document_id,storage_path")
+    .eq("id", fileId)
+    .eq("staff_id", staffId)
+    .eq("restaurant_id", session.restaurantId)
+    .maybeSingle();
+  if (error) throw new Error("The scan could not be removed.");
+  if (!data) return;
+  const row = data as { id: string; document_id: string; storage_path: string };
+  if (!row.storage_path.startsWith(`${session.restaurantId}/${staffId}/`)) {
+    throw new Error("The scan could not be removed.");
+  }
+
+  const { error: removeError } = await admin.storage.from(STAFF_DOCUMENT_BUCKET).remove([row.storage_path]);
+  if (removeError) throw new Error("The scan could not be removed.");
+  const { error: deleteError } = await admin
+    .from("staff_document_files")
+    .delete()
+    .eq("id", fileId)
+    .eq("restaurant_id", session.restaurantId);
+  if (deleteError) throw new Error("The scan could not be removed.");
+  await logFileEvents(admin, [
+    {
+      restaurant_id: session.restaurantId,
+      staff_id: staffId,
+      document_id: row.document_id,
+      file_id: fileId,
+      action: "deleted",
+      actor_user_id: session.userId
+    }
+  ]);
   revalidateStaff(staffId);
 }
 

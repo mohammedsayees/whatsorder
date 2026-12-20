@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   buildStaffLinkMessage,
   canManageStaff,
+  canViewStaffDocumentFiles,
   canViewStaffSalaries,
   daysUntil,
+  fileSizeLabel,
+  maskDocumentNumber,
   REQUIRED_STAFF_DOCUMENTS,
   currentDocumentIds,
   documentAlerts,
@@ -63,6 +66,29 @@ describe("staff roles", () => {
     expect(canViewStaffSalaries("restaurant_admin")).toBe(true);
     expect(canViewStaffSalaries("manager")).toBe(false);
     expect(canViewStaffSalaries("staff")).toBe(false);
+  });
+});
+
+describe("document scans", () => {
+  it("limits scans to the restaurant's owners", () => {
+    expect(canViewStaffDocumentFiles("owner")).toBe(true);
+    expect(canViewStaffDocumentFiles("restaurant_admin")).toBe(true);
+    expect(canViewStaffDocumentFiles("manager")).toBe(false);
+    expect(canViewStaffDocumentFiles("staff")).toBe(false);
+  });
+
+  it("masks ID numbers to the last four characters", () => {
+    expect(maskDocumentNumber("784-1990-1234567-1")).toBe("•••• 67-1");
+    expect(maskDocumentNumber("N 1234 567")).toBe("•••• 4567");
+    expect(maskDocumentNumber("123")).toBe("••••");
+    expect(maskDocumentNumber(null)).toBeNull();
+    expect(maskDocumentNumber("  ")).toBeNull();
+  });
+
+  it("labels file sizes", () => {
+    expect(fileSizeLabel(200)).toBe("1 KB");
+    expect(fileSizeLabel(250 * 1024)).toBe("250 KB");
+    expect(fileSizeLabel(3.4 * 1024 * 1024)).toBe("3.4 MB");
   });
 });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Check, Copy, Loader2, Send } from "lucide-react";
+import { Check, Copy, Loader2, Paperclip, Send } from "lucide-react";
 import {
   addStaffDocumentAction,
   createStaffMemberAction,
@@ -11,6 +11,7 @@ import {
   setStaffOnPayrollAction,
   sendStaffLinkAction,
   updateStaffMemberAction,
+  uploadStaffDocumentFileAction,
   type StaffFormState,
   type StaffLinkState
 } from "@/app/admin/staff/actions";
@@ -244,6 +245,57 @@ export function AddStaffDocumentForm({
         <Feedback state={state} />
       </div>
     </form>
+  );
+}
+
+type UploadState = StaffFormState & { uploads: number };
+
+/** Attach a photo or PDF scan to one document (owners only). */
+export function StaffDocumentFileUploadForm({ staffId, documentId }: { staffId: string; documentId: string }) {
+  const [state, formAction, pending] = useActionState(
+    async (previous: UploadState, formData: FormData): Promise<UploadState> => {
+      const result = await uploadStaffDocumentFileAction(previous, formData);
+      return { ...result, uploads: previous.uploads + (result.success ? 1 : 0) };
+    },
+    { uploads: 0 }
+  );
+  return (
+    <form action={formAction} className="flex flex-wrap items-center gap-2">
+      <input name="staff_id" type="hidden" value={staffId} />
+      <input name="document_id" type="hidden" value={documentId} />
+      {/* Remounts after each successful upload so the picker is empty again. */}
+      <FilePicker key={state.uploads} pending={pending} />
+      <Feedback state={state} />
+    </form>
+  );
+}
+
+function FilePicker({ pending }: { pending: boolean }) {
+  const [picked, setPicked] = useState(false);
+  return (
+    <>
+      <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-dashed border-stone-300 bg-white px-3 py-1.5 text-xs font-black text-stone-700 focus-within:ring-2 focus-within:ring-leaf hover:bg-stone-50">
+        <Paperclip size={14} /> {picked ? "File chosen" : "Attach photo or PDF"}
+        <input
+          accept="image/jpeg,image/png,image/webp,application/pdf"
+          className="sr-only"
+          name="file"
+          onChange={(event) => setPicked(Boolean(event.target.files?.length))}
+          required
+          type="file"
+        />
+      </label>
+      {picked ? (
+        <button
+          className="focus-ring inline-flex items-center gap-1 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-black text-white disabled:opacity-60"
+          disabled={pending}
+          type="submit"
+        >
+          {pending ? <Loader2 className="animate-spin" size={14} /> : null}
+          Upload
+        </button>
+      ) : null}
+    </>
   );
 }
 
