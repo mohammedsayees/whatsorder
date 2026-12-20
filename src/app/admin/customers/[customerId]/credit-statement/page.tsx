@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Download, MessageCircle } from "lucide-react";
-import { PrintPageButton } from "@/components/admin/PrintPageButton";
+import { CreditStatementPrintActions } from "@/components/admin/CreditStatementPrintActions";
 import { formatCurrency } from "@/lib/currency";
 import {
   formatRestaurantDate,
@@ -19,11 +19,13 @@ import {
   creditStatementWhatsAppText,
   resolveStatementPeriod,
   statementEntryLabels,
+  statementNote,
   statementPaymentLabel,
   statementPresets,
   statementQuery,
   type StatementLine
 } from "@/lib/customer-credit-statement";
+import { renderCreditStatementThermal } from "@/lib/customer-credit-statement-print";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 
@@ -86,6 +88,17 @@ export default async function CustomerCreditStatementPage({
     { money, date }
   );
 
+  const thermalHtml = renderCreditStatementThermal({
+    restaurantName: restaurant.name,
+    customer: input.customer,
+    account: input.account,
+    periodText,
+    printedText: dateTime(new Date().toISOString()),
+    showOpeningBalance: Boolean(period.startIso),
+    statement,
+    format: { money, dateTime, dueDate }
+  });
+
   return (
     <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 print:max-w-none print:p-0">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
@@ -119,7 +132,7 @@ export default async function CustomerCreditStatementPage({
             <Download size={16} />
             CSV
           </a>
-          <PrintPageButton />
+          <CreditStatementPrintActions thermalHtml={thermalHtml} />
         </div>
       </div>
 
@@ -281,7 +294,9 @@ export default async function CustomerCreditStatementPage({
                             : ""}
                         </p>
                       ) : null}
-                      {line.note ? <p className="mt-0.5 text-xs text-stone-500">{line.note}</p> : null}
+                      {statementNote(line) ? (
+                        <p className="mt-0.5 text-xs text-stone-500">{statementNote(line)}</p>
+                      ) : null}
                     </td>
                     <td className="whitespace-nowrap px-3 py-2">
                       {line.due_date ? dueDate(line.due_date) : ""}
