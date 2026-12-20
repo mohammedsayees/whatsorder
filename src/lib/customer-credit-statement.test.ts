@@ -165,6 +165,22 @@ describe("statement output", () => {
     expect(text).toContain("AED 10.00 of AED 20.00 (overdue)");
     expect(text.match(/^• /gm)).toHaveLength(2);
   });
+
+  it("lists every unpaid bill, not just the first 30", () => {
+    const many = Array.from({ length: 41 }, (_, index) =>
+      entry("charge", 2, `2026-11-${String(1 + (index % 28)).padStart(2, "0")}T08:${String(index).padStart(2, "0")}:00Z`)
+    );
+    const statement = buildCustomerCreditStatement(many, allTime, today);
+    const format = { money: (value: number) => `AED ${value.toFixed(2)}`, date: (iso: string) => iso.slice(0, 10) };
+    const input = { restaurantName: "Chai", customerName: "Ali", periodLabel: "All bills" };
+    const text = creditStatementWhatsAppText(input, statement, format);
+    expect(text.match(/^• /gm)).toHaveLength(41);
+    expect(text).not.toContain("more bills");
+
+    const capped = creditStatementWhatsAppText(input, statement, format, 40);
+    expect(capped.match(/^• /gm)).toHaveLength(40);
+    expect(capped).toContain("…and 1 more bill (AED 2.00)");
+  });
 });
 
 describe("resolveStatementPeriod", () => {

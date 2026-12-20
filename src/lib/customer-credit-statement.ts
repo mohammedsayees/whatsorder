@@ -336,14 +336,17 @@ export function creditStatementsToCsv(
 }
 
 /**
- * Plain-text statement for WhatsApp: totals plus each bill still owing, so
- * the customer can check their balance bill by bill.
+ * Plain-text statement for WhatsApp: totals plus every bill still owing, so
+ * the customer can check their balance bill by bill. maxBills is only a
+ * safety cap to keep the wa.me link a sane length (~300 short lines is well
+ * inside WhatsApp's message limit); anything beyond it is summed so the
+ * figures still add up.
  */
 export function creditStatementWhatsAppText(
   input: { restaurantName: string; customerName: string; periodLabel: string },
   statement: CustomerCreditStatement,
   format: { money: (value: number) => string; date: (iso: string) => string },
-  maxBills = 30
+  maxBills = 300
 ) {
   const owing = statement.lines.filter(
     (line) => line.entry_type === "charge" && (line.outstanding ?? 0) > 0
@@ -378,7 +381,11 @@ export function creditStatementWhatsAppText(
       );
     }
     if (owing.length > maxBills) {
-      lines.push(`…and ${owing.length - maxBills} more`);
+      const rest = owing.slice(maxBills);
+      const restOwed = rest.reduce((sum, line) => sum + (line.outstanding ?? 0), 0);
+      lines.push(
+        `…and ${rest.length} more bill${rest.length === 1 ? "" : "s"} (${format.money(roundMoney(restOwed))}) — see the printed statement`
+      );
     }
   }
   return lines.join("\n");
