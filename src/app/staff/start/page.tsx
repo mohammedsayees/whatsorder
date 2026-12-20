@@ -4,7 +4,23 @@ import { STAFF_PENDING, parseStaffContact, parseStaffRegistration, signupErrors,
 import { GoogleReturn } from "./GoogleReturn";
 import { requestStaffTrial, finishStaffTrial, startGoogleTrial } from "./actions";
 
-export const metadata = { title: "Start a free trial | WhatsOrder Staff", robots: { index: false }, referrer: "no-referrer" as const };
+const description = "Free 14-day trial. Shifts, attendance, leave and payroll for your cafe or restaurant team. No card required.";
+export const metadata = {
+  title: "Start a free trial | WhatsOrder Staff",
+  description,
+  // WhatsApp and other apps build the link preview from these tags.
+  openGraph: {
+    title: "Start your free trial | WhatsOrder Staff",
+    description,
+    url: "/staff/start",
+    // A page's own openGraph replaces the parent's, so name the /staff picture here.
+    images: [{ url: "/staff/opengraph-image", width: 1200, height: 630, alt: "WhatsOrder Staff" }],
+    siteName: "WhatsOrder",
+    type: "website" as const
+  },
+  robots: { index: false },
+  referrer: "no-referrer" as const
+};
 const field = "focus-ring mt-1 w-full rounded-lg border border-stone-300 px-3 py-3 font-normal";
 const button = "focus-ring w-full rounded-xl bg-emerald-950 px-4 py-4 font-bold text-white";
 

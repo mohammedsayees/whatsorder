@@ -3,9 +3,14 @@ import { FOUNDER_WHATSAPP_NUMBER } from "@/lib/demo-store";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import { STAFF_CAPACITY } from "@/lib/staff-product";
 
+const title = "WhatsOrder Staff | Team management for UAE cafes, cafeterias and restaurants";
+const description = "Manage shifts, attendance and pay for one location from AED 49 a month.";
+
 export const metadata = {
-  title: "WhatsOrder Staff | Team management for UAE cafes, cafeterias and restaurants",
-  description: "Manage shifts, attendance and pay for one location from AED 49 a month."
+  title,
+  description,
+  // WhatsApp and other apps build the link preview from these tags.
+  openGraph: { title: "WhatsOrder Staff", description, url: "/staff", siteName: "WhatsOrder", type: "website" as const }
 };
 
 export default function StaffPilotPage() {
