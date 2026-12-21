@@ -74,8 +74,9 @@ describe("renderCreditStatementThermal", () => {
     format
   });
 
-  it("is an 80 mm single-column slip", () => {
-    expect(html).toContain("@page { size: 80mm auto; margin: 0; }");
+  it("is an 80 mm single-column slip on fixed-height pages", () => {
+    // Fixed 297 mm pages: one content-length page gets shrunk by the browser.
+    expect(html).toContain("@page { size: 80mm 297mm; margin: 0; }");
     expect(html).toContain("width: 80mm");
     expect(html).not.toContain("<table");
   });

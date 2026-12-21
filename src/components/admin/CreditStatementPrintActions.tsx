@@ -16,7 +16,9 @@ export function CreditStatementPrintActions({ thermalHtml }: { thermalHtml: stri
         className="focus-ring inline-flex items-center gap-2 rounded-lg bg-ink px-4 py-2.5 text-sm font-black text-white"
         onClick={() => {
           setPrintError(null);
-          printHtmlDocument(thermalHtml, setPrintError, { singlePageWidthMm: 80 });
+          // Fixed 80 × 297 mm pages (set in the document), not one page fitted
+          // to the content: a long statement would be shrunk to fit the paper.
+          printHtmlDocument(thermalHtml, setPrintError);
         }}
         type="button"
       >
