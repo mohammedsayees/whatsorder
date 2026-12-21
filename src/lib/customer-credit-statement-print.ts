@@ -12,8 +12,13 @@ import {
 /**
  * 80 mm thermal-receipt version of a customer credit statement. One column,
  * so every figure fits the slip (the on-screen table is A4-wide and its
- * right-hand columns are cut off on a receipt printer). Printed through
- * printHtmlDocument with singlePageWidthMm: 80, like the shift report.
+ * right-hand columns are cut off on a receipt printer).
+ *
+ * Unlike the shift report it is NOT printed as one page fitted to its
+ * content: a statement with dozens of bills is ~1 m long, and the browser
+ * shrinks such a page to fit the driver's paper (often 80 × 297 mm), so the
+ * slip came out at a third of its size. Fixed 80 × 297 mm pages print at
+ * full size and run one after another on the roll.
  */
 
 function escapeHtml(value: unknown) {
@@ -100,10 +105,10 @@ export function renderCreditStatementThermal(input: CreditStatementPrintInput) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>${escapeHtml(input.customer.name)} credit statement</title>
     <style>
-      @page { size: 80mm auto; margin: 0; }
+      @page { size: 80mm 297mm; margin: 0; }
       * { box-sizing: border-box; }
       html, body { margin: 0; padding: 0; background: #fff; color: #000; }
-      body { width: 80mm; padding: 2mm 4mm; font-family: Arial, Helvetica, sans-serif; font-size: 11px; line-height: 1.25; }
+      body { width: 80mm; padding: 2mm 4mm; font-family: Arial, Helvetica, sans-serif; font-size: 12px; line-height: 1.3; }
       header { padding-bottom: 1.5mm; text-align: center; }
       h1 { margin: 0; font-size: 16px; line-height: 1.1; }
       .title { font-size: 12px; font-weight: 900; }
@@ -117,14 +122,15 @@ export function renderCreditStatementThermal(input: CreditStatementPrintInput) {
       .overdue, .overdue strong { font-weight: 900; }
       .entry { border-bottom: 1px dotted #000; padding: 1mm 0; break-inside: avoid; }
       .entry:last-child { border-bottom: 0; }
-      .when { font-size: 9.5px; }
+      .when { font-size: 10.5px; }
       .entry .row span { font-weight: 700; }
       .credit strong { font-weight: 900; }
-      .detail { padding-left: 2mm; font-size: 9.5px; overflow-wrap: anywhere; }
-      .balance { font-size: 10px; }
+      .detail { padding-left: 2mm; font-size: 10.5px; overflow-wrap: anywhere; }
+      .balance { font-size: 11px; }
       .balance span, .balance strong { font-weight: 400 !important; }
-      .explanation { margin-top: .8mm; font-size: 9px; }
-      footer { border-top: 2px dashed #000; padding-top: 1.5mm; text-align: center; font-size: 9px; }
+      .explanation { margin-top: .8mm; font-size: 10px; }
+      footer { border-top: 2px dashed #000; padding-top: 1.5mm; text-align: center; font-size: 10px; }
+      header, section h2, .row.grand { break-inside: avoid; break-after: avoid; }
       @media screen { body { margin: 12px auto; box-shadow: 0 0 16px rgba(0,0,0,.18); } }
     </style>
   </head>
