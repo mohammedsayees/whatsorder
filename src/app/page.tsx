@@ -113,7 +113,8 @@ button, input { font: inherit; }
 .lang-switch button:hover { color: var(--color-ink); }
 .lang-switch button.on { background: var(--color-paper); color: var(--color-ink); box-shadow: 0 1px 3px oklch(22% 0.012 160 / 0.12); }
 @media (max-width: 78rem) { .nav-links { gap: var(--space-lg); } .nav-cta .btn:not(.btn--primary) { display: none; } }
-@media (max-width: 64rem) { .nav-links { display: none; } .nav { grid-template-columns: 1fr auto; } }
+@media (max-width: 82rem) { .lang-ml .nav-links { gap: var(--space-sm); font-size: 0.875rem; } .nav-cta .btn { white-space: nowrap; } }
+@media (max-width: 75rem) { .nav-links { display: none; } .nav { grid-template-columns: 1fr auto; } }
 .cta-short, .menu-lang { display: none; }
 @media (max-width: 22.5rem) { body.lang-ml .nav-cta a.nav-start { padding-inline: var(--space-xs); } body.lang-ml .brand { font-size: 0.9375rem; } }
 @media (max-width: 40rem) { .nav-cta .lang-switch { display: none; } .nav-start { padding: 0 var(--space-sm); white-space: nowrap; } body.lang-ml .nav-cta .nav-start, body.lang-ar .nav-cta .nav-start { white-space: nowrap; line-height: 1; padding-block: 0; } body.lang-ml .nav-cta a.nav-start { font-size: var(--text-xs); } .nav-start .cta-long { display: none; } .nav-start .cta-short { display: inline; } .menu-lang { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); padding-block: var(--space-sm) var(--space-md); border-bottom: 1px solid var(--color-rule); } .menu-lang .lang-switch button { min-height: 44px; } .menu-lang-label { font-weight: 600; } .nav { gap: var(--space-sm); } .brand { font-size: var(--text-md); gap: var(--space-2xs); } .brand img { width: 28px; height: 28px; } .lang-switch button { padding: 0 var(--space-xs); } }
@@ -390,6 +391,13 @@ input[type=range]:focus-visible { outline: 2px solid var(--color-focus-on-dark);
 .tier-sub.offer-line { color: var(--color-ok); font-weight: 600; }
 .tier .ticks { margin-block: var(--space-sm) var(--space-lg); }
 .tier .btn { margin-top: auto; }
+.staff-offer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-lg) var(--space-2xl); margin-top: var(--gap-columns); padding: var(--space-xl); border: 1px solid #d5e7dd; border-radius: var(--radius-card); background: var(--color-mint-2); }
+.staff-offer-copy { flex: 1 1 20rem; display: grid; gap: var(--space-xs); max-width: 38rem; }
+.staff-offer-name { justify-self: start; font-size: var(--text-sm); color: var(--color-ok); }
+.staff-offer-buy { display: grid; gap: var(--space-xs); justify-items: start; }
+.staff-offer .tier-price small, .staff-offer .tier-sub { color: var(--color-ink); }
+.staff-offer .btn { margin-top: var(--space-xs); }
+.staff-link { display: inline-block; padding-block: var(--space-xs); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 .tiers-note { margin-top: var(--space-lg); font-size: var(--text-sm); color: var(--color-muted); text-align: center; }
 
 /* faq */
@@ -435,7 +443,7 @@ details p { padding-bottom: var(--space-lg); color: var(--color-muted); max-widt
 .menu-btn svg { width: 22px; height: 22px; }
 .menu-btn .m-close, .menu-btn[aria-expanded=true] .m-open { display: none; }
 .menu-btn[aria-expanded=true] .m-close { display: inline; }
-@media (max-width: 64rem) { .menu-btn:not([hidden]) { display: grid; } }
+@media (max-width: 75rem) { .menu-btn:not([hidden]) { display: grid; } }
 .site-menu { position: fixed; inset: var(--nav-h) 0 0; z-index: var(--z-sticky-nav); overflow-y: auto; background: var(--color-paper); border-top: 1px solid var(--color-rule); }
 .site-menu-inner { display: grid; padding-block: var(--space-md) var(--space-3xl); }
 .site-menu .acc { border-radius: 0; background: transparent; padding-inline: 0; border-bottom: 1px solid var(--color-rule); }
@@ -567,7 +575,7 @@ body.lang-ml .nav-cta .btn { font-size: var(--text-sm); }
   .panel .ticks li { padding: var(--space-2xs) var(--space-sm); border-radius: var(--radius-pill); background: oklch(100% 0 0 / 0.7); font-size: var(--text-sm); line-height: 1.35; }
   .panel .ticks li::before { display: none; }
   #panel-upsize .ticks li { background: oklch(100% 0 0 / 0.14); }
-  #panel-back .ticks li { background: var(--color-sand); }
+  #panel-back .ticks li, #panel-team .ticks li { background: var(--color-sand); }
   .panel-visual.screens { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-sm); }
   .phone-shot img { aspect-ratio: 3 / 4; }
   .phone-shot figcaption { font-size: var(--text-xs); text-align: center; }
@@ -701,6 +709,7 @@ const landingMarkup = String.raw`<header class="site-head">
       <a href="#how">How it works</a>
       <a href="#features">Features</a>
       <a href="#pricing">Pricing</a>
+      <a href="/staff">Staff management</a>
       <a href="#faq">FAQ</a>
     </nav>
     <div class="nav-cta">
@@ -740,6 +749,7 @@ const landingMarkup = String.raw`<header class="site-head">
         <p class="link-col-h">Run your cafe</p>
           <a class="mi" href="#features" data-tab="tab-orders"><svg class="mi-ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 4.5v15M15 4.5v15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Order board and kitchen tickets</span></a>
           <a class="mi" href="#features" data-tab="tab-close"><svg class="mi-ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="6.5" width="18" height="11" rx="2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Shift cash-up</span></a>
+          <a class="mi" href="/staff"><svg class="mi-ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 3v4M16 3v4M4 10h16m-11 5 2 2 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Staff management</span></a>
           <a class="mi" href="#coach"><svg class="mi-ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v2M5.6 5.6 7 7M3 12h2M19 12h2M17 7l1.4-1.4M8 15a4 4 0 1 1 8 0c0 1.5-1 2.3-1.5 3h-5C9 17.3 8 16.5 8 15ZM10 21h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Daily coach on WhatsApp</span></a>
           <a class="mi" href="#math"><svg class="mi-ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5.5" y="3" width="13" height="18" rx="2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.5 7h7M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01M8.5 15h.01M12 15h.01M15.5 15h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Commission calculator</span></a>
       </div>
@@ -829,7 +839,15 @@ const landingMarkup = String.raw`<header class="site-head">
         <button type="button" role="tab" id="tab-close" aria-controls="panel-close" aria-selected="false" tabindex="-1">An easier close</button>
 </div>
 <div class="panel" id="panel-team" role="tabpanel" aria-labelledby="tab-team">
-  <div class="panel-list"><h3 class="panel-title">Team</h3><p class="card-title">See who’s on shift.</p><p>Staff clock in and out from their phones. Check attendance before the next handover.</p></div>
+  <div class="panel-list"><h3 class="panel-title">Team</h3><p class="card-title">See who’s on shift.</p><p>Staff clock in and out from their phones. Check attendance before the next handover.</p>
+    <ul class="ticks">
+      <li>Weekly roster on each person’s phone</li>
+      <li>GPS clock-in at the shop</li>
+      <li>Leave requests and salary advances</li>
+      <li>Payroll and payslips</li>
+      <li>Visa and health card expiry reminders</li>
+    </ul>
+    <a class="staff-link" href="/staff">See staff management</a></div>
   <div class="wo-ledger"><small>Illustrative example</small><h3>Morning team</h3><div data-q="1"><span>Counter</span><bdi>06:00</bdi></div><div data-q="2"><span>Kitchen</span><bdi>06:05</bdi></div><div data-q="3"><span>Delivery</span><bdi>07:00</bdi></div></div>
 </div>
 <div class="panel" id="panel-finance" role="tabpanel" aria-labelledby="tab-finance">
@@ -1191,8 +1209,8 @@ const landingMarkup = String.raw`<header class="site-head">
         <p class="tier-sub offer-line">Founding offer: AED 99 a month in your first year</p>
         <ul class="ticks">
           <li>Everything listed above</li>
-          <li>4 staff accounts</li>
-          <li>Basic attendance (clock in and out)</li>
+          <li>Full staff management: rosters, attendance, leave and payroll</li>
+          <li>4 dashboard logins</li>
           <li>10 AI images a month</li>
         </ul>
         <a class="btn" href="/try?src=home">Start 14-day free trial</a>
@@ -1210,7 +1228,7 @@ const landingMarkup = String.raw`<header class="site-head">
           <li>WhatsApp chat inbox with AI replies</li>
           <li>Finance, recipe costing and bill scanning</li>
           <li>Scheduled orders</li>
-          <li>10 staff accounts</li>
+          <li>10 dashboard logins</li>
           <li>100 AI images a month</li>
         </ul>
         <a class="btn btn--primary" href="/try?src=home">Start 14-day free trial</a>
@@ -1223,7 +1241,7 @@ const landingMarkup = String.raw`<header class="site-head">
         <ul class="ticks">
           <li>Everything in Growth</li>
           <li>Custom pricing for more branches</li>
-          <li>Up to 50 staff accounts</li>
+          <li>Up to 50 dashboard logins</li>
           <li>300 or more AI images a month</li>
           <li>Setup done for you</li>
           <li>Priority support on WhatsApp</li>
@@ -1231,6 +1249,18 @@ const landingMarkup = String.raw`<header class="site-head">
         <a class="btn" href="https://wa.me/971551150068?text=Hi%20WhatsOrder%2C%20I%20would%20like%20to%20talk%20about%20the%20Personalised%20plan." target="_blank" rel="noopener"><svg class="wa" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15l-1.3 4.8 4.9-1.3A10 10 0 1 0 12 2Zm5.4 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.6-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1-1.3-1-2.6 0-1.2.6-1.8.9-2 .2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 1.9c.1.2.1.3 0 .5l-.4.5-.3.3c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2 1.1.9 2 1.2 2.3 1.4.2.1.4.1.6-.1l.7-.9c.2-.3.4-.2.6-.1l1.8.9c.3.1.4.2.5.3 0 .2 0 .8-.3 1.4Z"/></svg>Talk to us on WhatsApp</a>
       </article>
     </div>
+    <aside class="staff-offer" aria-labelledby="staffOfferTitle">
+      <div class="staff-offer-copy">
+        <b class="staff-offer-name" data-no-i18n>WhatsOrder Staff</b>
+        <h3 id="staffOfferTitle">Only need to manage your team?</h3>
+        <p>Rosters, attendance, leave, payroll and staff documents, without ordering. One location, up to 25 employees.</p>
+      </div>
+      <div class="staff-offer-buy">
+        <p class="tier-price"><span data-no-i18n>AED 49</span> <small>/ month</small></p>
+        <p class="tier-sub">or AED 490 a year (2 months free)</p>
+        <a class="btn" href="/staff">See WhatsOrder Staff</a>
+      </div>
+    </aside>
     <p class="tiers-note">Your 14-day free trial includes every Growth feature. No card needed.</p>
   </div>
 </section>
@@ -1281,6 +1311,10 @@ const landingMarkup = String.raw`<header class="site-head">
       <details>
         <summary>Which languages does it support? <span class="chev"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span></summary>
         <p>Customers can read your menu in English or Arabic. This site is also available in Malayalam.</p>
+      </details>
+      <details>
+        <summary>Can I use only the staff features? <span class="chev"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span></summary>
+        <p>Yes. WhatsOrder Staff works on its own for AED 49 a month or AED 490 a year. It covers one location and up to 25 employees. You get 14 days free, with no card needed. Starter, Growth and Personalised already include staff management, so you don't need both.</p>
       </details>
       <details>
         <summary>Is there any commission? <span class="chev"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span></summary>
@@ -1343,6 +1377,7 @@ const landingMarkup = String.raw`<header class="site-head">
         <p class="link-col-h">Run your cafe</p>
         <a href="#features" data-tab="tab-orders">Order board and kitchen tickets</a>
         <a href="#features" data-tab="tab-close">Shift cash-up</a>
+        <a href="/staff">Staff management</a>
         <a href="#coach">Daily coach on WhatsApp</a>
       <a href="#math">Commission calculator</a>
       </div>
@@ -1439,6 +1474,23 @@ const landingScript = String.raw`// year
       "Active ordering days": "أيام شهدت طلبات",
       "From the first order to cash-up.": "من أول طلب إلى تسوية الصندوق.",
       "Team": "الفريق",
+      "Weekly roster on each person’s phone": "جدول أسبوعي على هاتف كل موظف",
+      "GPS clock-in at the shop": "تسجيل الحضور في المحل عبر GPS",
+      "Leave requests and salary advances": "طلبات الإجازة وسلف الرواتب",
+      "Payroll and payslips": "الرواتب وقسائم الراتب",
+      "Visa and health card expiry reminders": "تذكير بانتهاء التأشيرة والبطاقة الصحية",
+      "See staff management": "اطّلع على إدارة الموظفين",
+      "Staff management": "إدارة الموظفين",
+      "Full staff management: rosters, attendance, leave and payroll": "إدارة كاملة للموظفين: الجداول والحضور والإجازات والرواتب",
+      "4 dashboard logins": "4 حسابات دخول إلى لوحة التحكم",
+      "10 dashboard logins": "10 حسابات دخول إلى لوحة التحكم",
+      "Up to 50 dashboard logins": "حتى 50 حساب دخول إلى لوحة التحكم",
+      "Only need to manage your team?": "تحتاج إلى إدارة فريقك فقط؟",
+      "Rosters, attendance, leave, payroll and staff documents, without ordering. One location, up to 25 employees.": "الجداول والحضور والإجازات والرواتب ووثائق الموظفين، من دون نظام الطلبات. لفرع واحد وحتى 25 موظفاً.",
+      "or AED 490 a year (2 months free)": "أو 490 درهماً سنوياً (شهران مجاناً)",
+      "See WhatsOrder Staff": "اكتشف WhatsOrder Staff",
+      "Can I use only the staff features?": "هل يمكنني استخدام مزايا إدارة الموظفين فقط؟",
+      "Yes. WhatsOrder Staff works on its own for AED 49 a month or AED 490 a year. It covers one location and up to 25 employees. You get 14 days free, with no card needed. Starter, Growth and Personalised already include staff management, so you don't need both.": "نعم. يعمل WhatsOrder Staff بشكل مستقل مقابل 49 درهماً شهرياً أو 490 درهماً سنوياً، لفرع واحد وحتى 25 موظفاً. تحصل على 14 يوماً مجاناً من دون بطاقة. باقات ستارتر والنمو والمخصّصة تشمل إدارة الموظفين، فلا تحتاج إلى الاثنين معاً.",
       "See who’s on shift.": "اعرف من يعمل الآن.",
       "Staff clock in and out from their phones. Check attendance before the next handover.": "يسجّل الموظفون الحضور والانصراف من هواتفهم. راجع الحضور قبل تسليم الوردية.",
       "Morning team": "فريق الصباح",
@@ -1538,8 +1590,6 @@ const landingScript = String.raw`// year
       "or AED 1,490 a year": "أو 1,490 درهماً سنوياً",
       "Founding offer: AED 99 a month in your first year": "عرض المؤسسين: 99 درهماً شهرياً في سنتك الأولى",
       "Everything listed above": "كل ما سبق ذكره",
-      "4 staff accounts": "4 حسابات للموظفين",
-      "Basic attendance (clock in and out)": "تسجيل الحضور والانصراف",
       "10 AI images a month": "10 صور بالذكاء الاصطناعي شهرياً",
       "Most popular": "الأكثر طلباً",
       "Growth": "النمو",
@@ -1551,14 +1601,12 @@ const landingScript = String.raw`// year
       "WhatsApp chat inbox with AI replies": "صندوق محادثات واتساب مع ردود بالذكاء الاصطناعي",
       "Finance, recipe costing and bill scanning": "المالية وتكلفة الوصفات ومسح الفواتير",
       "Scheduled orders": "الطلبات المجدولة",
-      "10 staff accounts": "10 حسابات للموظفين",
       "100 AI images a month": "100 صورة بالذكاء الاصطناعي شهرياً",
       "Personalised": "مخصص",
       "For groups, cloud kitchens and several branches": "للمجموعات والمطابخ السحابية والفروع المتعددة",
       "Priced for the branches you run": "بسعر يناسب عدد فروعك",
       "Everything in Growth": "كل ما في باقة النمو",
       "Custom pricing for more branches": "تسعير خاص للفروع الإضافية",
-      "Up to 50 staff accounts": "حتى 50 حساباً للموظفين",
       "300 or more AI images a month": "300 صورة أو أكثر بالذكاء الاصطناعي شهرياً",
       "Setup done for you": "نتولّى الإعداد عنك",
       "Priority support on WhatsApp": "دعم ذو أولوية على واتساب",
@@ -1727,6 +1775,23 @@ const landingScript = String.raw`// year
       "Active ordering days": "ഓർഡറുകൾ ലഭിച്ച ദിവസങ്ങൾ",
       "From the first order to cash-up.": "ആദ്യ ഓർഡർ മുതൽ കണക്കു തീർക്കുന്നതുവരെ.",
       "Team": "ടീം",
+      "Weekly roster on each person’s phone": "ഓരോരുത്തരുടെയും ഫോണിൽ ആഴ്ചത്തെ ഡ്യൂട്ടി റോസ്റ്റർ",
+      "GPS clock-in at the shop": "കടയിൽ GPS വഴി ഹാജർ",
+      "Leave requests and salary advances": "അവധി അപേക്ഷകളും ശമ്പള അഡ്വാൻസും",
+      "Payroll and payslips": "ശമ്പളവും പേസ്ലിപ്പുകളും",
+      "Visa and health card expiry reminders": "വിസ, ഹെൽത്ത് കാർഡ് കാലാവധി ഓർമ്മപ്പെടുത്തലുകൾ",
+      "See staff management": "സ്റ്റാഫ് മാനേജ്മെന്റ് കാണൂ",
+      "Staff management": "സ്റ്റാഫ് മാനേജ്മെന്റ്",
+      "Full staff management: rosters, attendance, leave and payroll": "സമ്പൂർണ്ണ സ്റ്റാഫ് മാനേജ്മെന്റ്: റോസ്റ്റർ, ഹാജർ, അവധി, ശമ്പളം",
+      "4 dashboard logins": "4 ഡാഷ്ബോർഡ് ലോഗിനുകൾ",
+      "10 dashboard logins": "10 ഡാഷ്ബോർഡ് ലോഗിനുകൾ",
+      "Up to 50 dashboard logins": "50 വരെ ഡാഷ്ബോർഡ് ലോഗിനുകൾ",
+      "Only need to manage your team?": "ജീവനക്കാരെ മാത്രം മാനേജ് ചെയ്താൽ മതിയോ?",
+      "Rosters, attendance, leave, payroll and staff documents, without ordering. One location, up to 25 employees.": "റോസ്റ്റർ, ഹാജർ, അവധി, ശമ്പളം, ജീവനക്കാരുടെ രേഖകൾ; ഓർഡറിംഗ് ഇല്ലാതെ. ഒരു ലൊക്കേഷൻ, 25 ജീവനക്കാർ വരെ.",
+      "or AED 490 a year (2 months free)": "അല്ലെങ്കിൽ വർഷം AED 490 (2 മാസം സൗജന്യം)",
+      "See WhatsOrder Staff": "WhatsOrder Staff കാണൂ",
+      "Can I use only the staff features?": "സ്റ്റാഫ് ഫീച്ചറുകൾ മാത്രം ഉപയോഗിക്കാമോ?",
+      "Yes. WhatsOrder Staff works on its own for AED 49 a month or AED 490 a year. It covers one location and up to 25 employees. You get 14 days free, with no card needed. Starter, Growth and Personalised already include staff management, so you don't need both.": "അതെ. WhatsOrder Staff മാസം AED 49 അല്ലെങ്കിൽ വർഷം AED 490 നിരക്കിൽ തനിയെ ഉപയോഗിക്കാം. ഒരു ലൊക്കേഷനും 25 ജീവനക്കാർ വരെയും. 14 ദിവസം സൗജന്യം, കാർഡ് വേണ്ട. സ്റ്റാർട്ടർ, ഗ്രോത്ത്, പേഴ്സണലൈസ്ഡ് പ്ലാനുകളിൽ സ്റ്റാഫ് മാനേജ്മെന്റ് ഉൾപ്പെട്ടിട്ടുണ്ട്, അതിനാൽ രണ്ടും വേണ്ട.",
       "See who’s on shift.": "ഷിഫ്റ്റിൽ ആരൊക്കെയുണ്ടെന്ന് കാണൂ.",
       "Staff clock in and out from their phones. Check attendance before the next handover.": "ജീവനക്കാർ ഫോണിൽ ഹാജർ രേഖപ്പെടുത്തുന്നു. ഷിഫ്റ്റ് കൈമാറും മുമ്പ് ഹാജർ പരിശോധിക്കൂ.",
       "Morning team": "രാവിലെ ജോലിക്കെത്തിയവർ",
@@ -1825,8 +1890,6 @@ const landingScript = String.raw`// year
       "or AED 1,490 a year": "അല്ലെങ്കിൽ വർഷം AED 1,490",
       "Founding offer: AED 99 a month in your first year": "ഫൗണ്ടിംഗ് ഓഫർ: ആദ്യ വർഷം മാസം AED 99",
       "Everything listed above": "മുകളിൽ പറഞ്ഞതെല്ലാം",
-      "4 staff accounts": "4 സ്റ്റാഫ് അക്കൗണ്ടുകൾ",
-      "Basic attendance (clock in and out)": "അടിസ്ഥാന ഹാജർ (ക്ലോക്ക് ഇൻ, ക്ലോക്ക് ഔട്ട്)",
       "10 AI images a month": "മാസം 10 AI ചിത്രങ്ങൾ",
       "Most popular": "ഏറ്റവും ജനപ്രിയം",
       "Growth": "ഗ്രോത്ത്",
@@ -1838,14 +1901,12 @@ const landingScript = String.raw`// year
       "WhatsApp chat inbox with AI replies": "AI മറുപടികളോടെ WhatsApp ചാറ്റ് ഇൻബോക്സ്",
       "Finance, recipe costing and bill scanning": "ഫിനാൻസ്, റെസിപ്പി കോസ്റ്റിംഗ്, ബിൽ സ്കാനിംഗ്",
       "Scheduled orders": "ഷെഡ്യൂൾ ചെയ്ത ഓർഡറുകൾ",
-      "10 staff accounts": "10 സ്റ്റാഫ് അക്കൗണ്ടുകൾ",
       "100 AI images a month": "മാസം 100 AI ചിത്രങ്ങൾ",
       "Personalised": "പേഴ്സണലൈസ്ഡ്",
       "For groups, cloud kitchens and several branches": "ഗ്രൂപ്പുകൾക്കും ക്ലൗഡ് കിച്ചണുകൾക്കും ഒന്നിലധികം ബ്രാഞ്ചുകൾക്കും",
       "Priced for the branches you run": "നിങ്ങളുടെ ബ്രാഞ്ചുകൾക്കനുസരിച്ചുള്ള വില",
       "Everything in Growth": "ഗ്രോത്തിലുള്ളതെല്ലാം",
       "Custom pricing for more branches": "കൂടുതൽ ബ്രാഞ്ചുകൾക്ക് പ്രത്യേക വില",
-      "Up to 50 staff accounts": "50 വരെ സ്റ്റാഫ് അക്കൗണ്ടുകൾ",
       "300 or more AI images a month": "മാസം 300-ഓ അതിലധികമോ AI ചിത്രങ്ങൾ",
       "Setup done for you": "സെറ്റപ്പ് ഞങ്ങൾ ചെയ്തുതരും",
       "Priority support on WhatsApp": "WhatsApp-ൽ മുൻഗണനാ പിന്തുണ",
@@ -2207,7 +2268,7 @@ const landingScript = String.raw`// year
     btn.addEventListener('click', function(){ set(menu.hidden); });
     menu.addEventListener('click', function(e){ if(e.target.closest('a')) set(false); });
     document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !menu.hidden){ set(false); btn.focus(); } });
-    window.addEventListener('resize', function(){ if(window.innerWidth > 1024 && !menu.hidden) set(false); });
+    window.addEventListener('resize', function(){ if(window.innerWidth > 1200 && !menu.hidden) set(false); });
   })();
 
   // sticky mobile bar: show once the hero buttons are off screen
