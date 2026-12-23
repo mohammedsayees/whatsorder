@@ -25,6 +25,7 @@ import {
   integrationAllowsFreeForm,
   sendRestaurantWhatsAppText
 } from "@/lib/whatsapp-integration";
+import { publicAppUrl } from "@/lib/public-app-url";
 
 const CHAT_ROLES = ["restaurant_admin", "owner", "manager"] as const;
 const MAX_MESSAGE_LENGTH = 4096;
@@ -132,9 +133,7 @@ export async function sendChatQuickReplyAction(
   }
 
   const restaurant = session.restaurant;
-  const appUrl = (
-    process.env.NEXT_PUBLIC_APP_URL ?? "https://whatsorder.app"
-  ).replace(/\/$/, "");
+  const appUrl = publicAppUrl();
   let body: string;
   if (kind === "menu") {
     body = `Here is our live menu with current prices and availability: ${appUrl}/r/${encodeURIComponent(restaurant.slug)}`;

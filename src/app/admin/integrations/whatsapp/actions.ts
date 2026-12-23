@@ -12,6 +12,7 @@ import {
   generateWhatsAppAiReply,
   getWhatsAppChatbotSettings
 } from "@/lib/whatsapp-ai";
+import { publicAppUrl } from "@/lib/public-app-url";
 
 const CONNECTION_ROLES = ["restaurant_admin", "owner"] as const;
 
@@ -186,7 +187,7 @@ export async function testWhatsAppChatbotAction(
     text,
     settings,
     allowWelcome: true,
-    baseUrl: process.env.NEXT_PUBLIC_APP_URL ?? "https://whatsorder.app"
+    baseUrl: publicAppUrl()
   });
   if (!result) return { error: "A preview could not be generated." };
   return { reply: result.reply };

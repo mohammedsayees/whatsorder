@@ -46,6 +46,7 @@ import type {
   OrderStatus,
   PaymentMethod
 } from "@/lib/types";
+import { publicAppUrl } from "@/lib/public-app-url";
 
 export type StaffOrderState = {
   retryUnchanged?: boolean;
@@ -244,7 +245,7 @@ async function appBaseUrl(): Promise<string> {
   const requestHeaders = await headers();
   const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host");
   const protocol = requestHeaders.get("x-forwarded-proto") ?? "https";
-  return host ? `${protocol}://${host}` : "https://whatsorder.app";
+  return host ? `${protocol}://${host}` : publicAppUrl();
 }
 
 // Stamp-card reward chosen at the counter. Runs after the order is saved (also

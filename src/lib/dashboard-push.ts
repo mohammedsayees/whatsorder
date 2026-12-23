@@ -39,7 +39,7 @@ function configure(): boolean {
   const publicKey = dashboardPushPublicKey();
   const privateKey = process.env.WEB_PUSH_PRIVATE_KEY;
   if (!publicKey || !privateKey) return false;
-  webPush.setVapidDetails(process.env.WEB_PUSH_SUBJECT ?? "mailto:support@whatsorder.app", publicKey, privateKey);
+  webPush.setVapidDetails(process.env.WEB_PUSH_SUBJECT ?? "mailto:whatsorder.ae@gmail.com", publicKey, privateKey);
   return true;
 }
 
