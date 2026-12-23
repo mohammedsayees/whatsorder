@@ -11,7 +11,7 @@ and custom deals are set per restaurant with the existing price override.
 
 ## Starter staff access
 
-After the base pricing migration, apply `supabase/migrations/20261214101904_starter_four_staff_accounts.sql`. Starter includes four staff accounts and basic attendance through the existing POS staff section. Test adding a fourth account and rejecting a fifth in a test tenant. Check clock-in and clock-out with a test staff member. No attendance settings or existing subscriptions are changed.
+After the base pricing migration, apply `supabase/migrations/20261214101904_starter_four_staff_accounts.sql`. Starter includes four dashboard logins (staff accounts) and the full staff management section, advertised on the landing page since December 2026. Test adding a fourth account and rejecting a fifth in a test tenant. Check clock-in and clock-out with a test staff member. No attendance settings or existing subscriptions are changed.
 
 ## Apply
 
