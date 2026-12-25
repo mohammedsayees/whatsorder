@@ -15,10 +15,9 @@ import {
 } from "@/app/admin/orders/actions";
 import {
   printUnsyncedOrder,
-  QueuedOrdersPanel,
-  useStaffOrderQueue,
-  withTimeout
+  QueuedOrdersPanel
 } from "@/components/admin/StaffOrderQueue";
+import { useStaffOrderQueue, withTimeout } from "@/components/admin/useStaffOrderQueue";
 import {
   ItemOptionsSheet,
   resolveOptionGroupsByItem

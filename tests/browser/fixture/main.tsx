@@ -8,7 +8,8 @@ import { useState, useEffect } from "react";
 import { SavedOrderConfirmation } from "@/components/customer/SavedOrderConfirmation";
 import { RiderLocationSharer } from "@/components/rider/RiderLocationSharer";
 import { OrderStatusActions } from "@/components/admin/OrderStatusActions";
-import { useStaffOrderQueue } from "@/components/admin/StaffOrderQueue";
+import { useStaffOrderQueue } from "@/components/admin/useStaffOrderQueue";
+import { UnsentOrdersNotice } from "@/components/admin/UnsentOrdersNotice";
 import { demoRestaurant } from "@/lib/demo-data";
 import type { StaffOrderPayload } from "@/lib/staff-order-payload";
 import { StaffOrderEntry } from "@/components/admin/StaffOrderEntry";
@@ -90,6 +91,7 @@ function Fixture() {
  const [completed, setCompleted] = useState(false);
  useEffect(() => { const handler=()=>setCompleted(true); window.addEventListener("fixture-completed",handler); return ()=>window.removeEventListener("fixture-completed",handler); }, []);
  if (mode === "queue") return <><button onClick={()=>setRestaurantId(restaurantId === "restaurant-a" ? "restaurant-b" : "restaurant-a")}>Switch restaurant</button><Queue key={restaurantId} restaurantId={restaurantId} /></>;
+ if (mode === "unsent-notice") return <UnsentOrdersNotice restaurantId="restaurant-a" />;
  if (mode === "offline-pos") return <OfflineFixture />;
  if (mode === "payment") return <OrderStatusActions fulfilmentType="takeaway" orderId="saved-order" paymentMethod={null} status={completed ? "Completed" : "Preparing"} />;
  if (mode === "billing") return <><button onClick={()=>setRestaurantId(restaurantId === "restaurant-a" ? "restaurant-b" : "restaurant-a")}>Switch restaurant</button><StaffOrderEntry key={restaurantId} staffUserId="staff-a" restaurant={{ ...demoRestaurant, id: restaurantId }} menu={billingMenu} orderTypes={["takeaway", "delivery", "dine_in"]} deliveryFee={3} discountLimitPercent={10} /></>;

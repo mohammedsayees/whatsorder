@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { AdminAlertsProvider } from "@/components/admin/AdminAlertsProvider";
 import { BillingBanner } from "@/components/admin/BillingBanner";
+import { UnsentOrdersNotice } from "@/components/admin/UnsentOrdersNotice";
 import { isAdminPosPathname } from "@/lib/admin-shell";
 import type { SubscriptionStatus } from "@/lib/billing";
 import type { NewOrderAlertState } from "@/lib/data";
@@ -50,6 +51,8 @@ export function AdminShellFrame({
               billingHref={billingHref}
               status={billingStatus ?? null}
             />
+            {/* New order has its own list and sends them itself. */}
+            {posMode ? null : <UnsentOrdersNotice key={restaurantId} restaurantId={restaurantId} />}
             {children}
           </AdminAlertsProvider>
         )}
