@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { logoutRestaurantAdminAction } from "@/app/admin-login/actions";
+import { OfflinePosGuard } from "@/components/admin/OfflinePosGuard";
 import { STAFF_BILLING, STAFF_CONNECTION, STAFF_HOME } from "@/lib/staff-product";
 
 export function StaffShell({ name, owner, children }: {
@@ -20,6 +21,8 @@ export function StaffShell({ name, owner, children }: {
           </nav>
         </div>
       </header>
+      {/* No POS here: drop a menu saved by an earlier login on this device. */}
+      <OfflinePosGuard />
       {children}
     </div>
   );

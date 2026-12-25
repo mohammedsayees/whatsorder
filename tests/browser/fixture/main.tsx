@@ -1,5 +1,7 @@
 import { GroupOrderBar } from "@/components/customer/GroupOrder";
 import { InstallStaffAppCard } from "@/components/staff/InstallStaffAppCard";
+import { OfflinePos } from "@/components/admin/OfflinePos";
+import { saveOfflineSnapshot } from "@/lib/offline-pos";
 import { DashboardAppCards } from "@/components/admin/DashboardAppCards";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect } from "react";
@@ -43,6 +45,11 @@ const printableOptions: MenuOptionCatalog = {
  links: [{ id: "print-link", restaurant_id: "restaurant-a", menu_item_id: "print-item-0", group_id: "print-size", display_order: 0 }]
 };
 
+function OfflineFixture() {
+ const [ready, setReady] = useState(false);
+ useEffect(() => { void saveOfflineSnapshot({ restaurantId: "restaurant-a", userId: "staff-a", restaurant: { ...demoRestaurant, id: "restaurant-a" }, menu: billingMenu, orderTypes: ["takeaway"], deliveryFee: 3, discountLimitPercent: 10 }).then(() => setReady(true)); }, []);
+ return ready ? <OfflinePos /> : null;
+}
 function Queue({ restaurantId }: { restaurantId: string }) {
  const { queue, enqueue } = useStaffOrderQueue(restaurantId);
  return <><button onClick={() => enqueue({ restaurantId, clientOrderId: crypto.randomUUID(), items: [], action: "kitchen" } as unknown as StaffOrderPayload, 5)}>Queue ticket</button>
@@ -83,6 +90,7 @@ function Fixture() {
  const [completed, setCompleted] = useState(false);
  useEffect(() => { const handler=()=>setCompleted(true); window.addEventListener("fixture-completed",handler); return ()=>window.removeEventListener("fixture-completed",handler); }, []);
  if (mode === "queue") return <><button onClick={()=>setRestaurantId(restaurantId === "restaurant-a" ? "restaurant-b" : "restaurant-a")}>Switch restaurant</button><Queue key={restaurantId} restaurantId={restaurantId} /></>;
+ if (mode === "offline-pos") return <OfflineFixture />;
  if (mode === "payment") return <OrderStatusActions fulfilmentType="takeaway" orderId="saved-order" paymentMethod={null} status={completed ? "Completed" : "Preparing"} />;
  if (mode === "billing") return <><button onClick={()=>setRestaurantId(restaurantId === "restaurant-a" ? "restaurant-b" : "restaurant-a")}>Switch restaurant</button><StaffOrderEntry key={restaurantId} staffUserId="staff-a" restaurant={{ ...demoRestaurant, id: restaurantId }} menu={billingMenu} orderTypes={["takeaway", "delivery", "dine_in"]} deliveryFee={3} discountLimitPercent={10} /></>;
  if (mode === "print-menu") return <MenuPrintDesigner categories={[printableCategory]} items={printableItems} menuUrl="https://example.com/r/demo" optionCatalog={printableOptions} qrDataUrl={printablePhoto} restaurant={{ ...demoRestaurant, id: "restaurant-a", name: "Fixture Cafe", slug: "fixture-cafe" }} />;

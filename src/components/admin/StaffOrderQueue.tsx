@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CloudOff, Printer, RefreshCw, Trash2 } from "lucide-react";
 import { outboxResultUpdate, queuedRetryUpdate } from "@/lib/outbox-retry";
+import { recordOrderPrintEventsAction } from "@/app/actions";
 import { submitStaffOrderAction } from "@/app/admin/orders/actions";
 import { formatOrderItemName } from "@/lib/cart-line";
 import { formatCurrency } from "@/lib/currency";
@@ -14,7 +15,7 @@ import {
   updateQueuedOrder,
   type QueuedStaffOrder
 } from "@/lib/offline-outbox";
-import { renderOrderTickets } from "@/lib/order-print";
+import { renderOrderTickets, type PrintKind } from "@/lib/order-print";
 import { printHtmlDocument } from "@/lib/print-ticket";
 import {
   staffPayloadToPrintableOrder,
@@ -44,7 +45,30 @@ export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-export function useStaffOrderQueue(restaurantId: string) {
+/** Prints an order that is only on this device: KOT and/or provisional bill. */
+export function printUnsyncedOrder(
+  payload: StaffOrderPayload,
+  restaurant: Restaurant,
+  kinds: PrintKind[],
+  kotReprint = false
+) {
+  if (kinds.length === 0) return;
+  printHtmlDocument(
+    renderOrderTickets({
+      order: staffPayloadToPrintableOrder(payload, restaurant.delivery_fee),
+      restaurant,
+      kinds,
+      reprint: { kot: kotReprint, receipt: false },
+      provisional: true
+    })
+  );
+}
+
+/**
+ * `paused` shows the queue without sending it: the offline page can't know
+ * whether the login is still valid, so the live New order screen does it.
+ */
+export function useStaffOrderQueue(restaurantId: string, paused = false) {
   const [queue, setQueue] = useState<QueuedStaffOrder[]>([]);
   const [syncingId, setSyncingId] = useState<string | null>(null);
   const flushing = useRef(false);
@@ -57,7 +81,7 @@ export function useStaffOrderQueue(restaurantId: string) {
   }, [restaurantId]);
 
   const flush = useCallback(async () => {
-    if (!isOutboxSupported() || flushing.current) {
+    if (paused || !isOutboxSupported() || flushing.current) {
       return;
     }
     if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -82,7 +106,16 @@ export function useStaffOrderQueue(restaurantId: string) {
 
           const update = outboxResultUpdate(result, entry.attempts);
           if (update) await updateQueuedOrder(entry.clientOrderId, update);
-          else await removeQueuedOrder(entry.clientOrderId);
+          else {
+            await removeQueuedOrder(entry.clientOrderId);
+            if (entry.kotPrinted && result.order) {
+              void recordOrderPrintEventsAction(
+                result.order.id,
+                [{ kind: "kot", isReprint: false }],
+                navigator.userAgent
+              ).catch(() => {});
+            }
+          }
         } catch {
           // Still unreachable — keep the entry queued and stop this round.
           await updateQueuedOrder(entry.clientOrderId,
@@ -95,14 +128,14 @@ export function useStaffOrderQueue(restaurantId: string) {
       setSyncingId(null);
       await refresh();
     }
-  }, [refresh, restaurantId]);
+  }, [paused, refresh, restaurantId]);
 
   const enqueue = useCallback(
-    async (payload: StaffOrderPayload, displayTotal: number) => {
+    async (payload: StaffOrderPayload, displayTotal: number, kotPrinted = false) => {
       if (!isOutboxSupported()) {
         throw new Error("offline-outbox-unsupported");
       }
-      await enqueueOrder(payload, displayTotal);
+      await enqueueOrder(payload, displayTotal, kotPrinted);
       await refresh();
     },
     [refresh]
@@ -120,6 +153,14 @@ export function useStaffOrderQueue(restaurantId: string) {
   const discard = useCallback(
     async (clientOrderId: string) => {
       await removeQueuedOrder(clientOrderId);
+      await refresh();
+    },
+    [refresh]
+  );
+
+  const markKotPrinted = useCallback(
+    async (clientOrderId: string) => {
+      await updateQueuedOrder(clientOrderId, { kotPrinted: true });
       await refresh();
     },
     [refresh]
@@ -145,7 +186,7 @@ export function useStaffOrderQueue(restaurantId: string) {
     return () => clearInterval(timer);
   }, [flush, hasQueued]);
 
-  return { queue, syncingId, enqueue, retry, discard };
+  return { queue, syncingId, enqueue, retry, discard, markKotPrinted };
 }
 
 const actionLabels: Record<StaffOrderActionKind, string> = {
@@ -170,29 +211,23 @@ export function QueuedOrdersPanel({
   syncingId,
   restaurant,
   onRetry,
-  onDiscard
+  onDiscard,
+  onKotPrinted
 }: {
   queue: QueuedStaffOrder[];
   syncingId: string | null;
   restaurant: Restaurant;
   onRetry: (clientOrderId: string) => void;
   onDiscard: (clientOrderId: string) => void;
+  onKotPrinted: (clientOrderId: string) => void;
 }) {
   if (queue.length === 0) {
     return null;
   }
 
-  // Kitchen copy for an order still waiting to sync — the KOT hides prices, so
-  // the offline-only totals are never shown to anyone.
   function printQueuedKot(entry: QueuedStaffOrder) {
-    printHtmlDocument(
-      renderOrderTickets({
-        order: staffPayloadToPrintableOrder(entry.payload),
-        restaurant,
-        kinds: ["kot"],
-        reprint: { kot: false, receipt: false }
-      })
-    );
+    printUnsyncedOrder(entry.payload, restaurant, ["kot"], entry.kotPrinted === true);
+    if (!entry.kotPrinted) onKotPrinted(entry.clientOrderId);
   }
 
   return (
@@ -208,8 +243,9 @@ export function QueuedOrdersPanel({
         </h2>
       </div>
       <p className="mt-1 text-xs font-bold text-amber-800">
-        They will send automatically when the internet returns. Keep this page
-        open and prepare the tickets from the list below.
+        They will send automatically when the internet returns and New order is
+        open. They stay saved here if this device restarts. Don&apos;t clear the
+        browser data.
       </p>
 
       <ul className="mt-3 space-y-2">
@@ -277,8 +313,8 @@ export function QueuedOrdersPanel({
                   </button>
                 </div>
               ) : (
-                <div className="mt-1 flex items-center justify-between gap-2">
-                  <p className="text-xs font-bold text-amber-700">
+                <div className="mt-1 flex items-center gap-2">
+                  <p className="mr-auto text-xs font-bold text-amber-700">
                     {syncing ? "Syncing…" : entry.lastError ? `${entry.lastError} Automatic retry scheduled.` : "Waiting for connection"}
                   </p>
                   <button
@@ -287,7 +323,15 @@ export function QueuedOrdersPanel({
                     type="button"
                   >
                     <Printer size={13} />
-                    Print KOT
+                    {entry.kotPrinted ? "Reprint KOT" : "Print KOT"}
+                  </button>
+                  <button
+                    className="focus-ring inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2 py-1 text-xs font-black text-amber-800 hover:bg-amber-100"
+                    onClick={() => printUnsyncedOrder(entry.payload, restaurant, ["receipt"])}
+                    type="button"
+                  >
+                    <Printer size={13} />
+                    Bill
                   </button>
                 </div>
               )}
