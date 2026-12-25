@@ -1,4 +1,5 @@
-// Dashboard service worker (new-order alerts). Registered by the dashboard
+// Dashboard service worker (new-order alerts, and opening New order without
+// internet). Registered by the dashboard
 // with scope /admin, separate from the customer worker (/sw.js) and the staff
 // worker (/staff-sw.js).
 
@@ -18,6 +19,40 @@ function safeUrl(value) {
     return new URL("/admin/orders", self.location.origin).href;
   }
 }
+
+// Offline New order: the page and files saved by src/lib/offline-pos.ts. Used
+// only when the network fails; dashboard pages themselves are never cached.
+const OFFLINE_POS_CACHE = "whatsorder-offline-pos";
+const OFFLINE_POS_PATH = "/pos-offline";
+
+async function savedOfflineFile(key) {
+  try {
+    const cache = await caches.open(OFFLINE_POS_CACHE);
+    return await cache.match(key, { ignoreVary: true });
+  } catch {
+    return undefined;
+  }
+}
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  if (request.mode === "navigate" && ADMIN_PATH.test(url.pathname)) {
+    event.respondWith(
+      fetch(request).catch(async (error) => {
+        const shell = await savedOfflineFile(OFFLINE_POS_PATH);
+        if (shell) return shell;
+        throw error;
+      })
+    );
+  } else if (url.pathname.startsWith("/_next/static/")) {
+    // Build files have unique names, so a saved copy is always the right one.
+    event.respondWith(savedOfflineFile(request).then((saved) => saved || fetch(request)));
+  }
+});
 
 self.addEventListener("push", (event) => {
   if (!event.data) return;

@@ -3,6 +3,7 @@ import { LogOut } from "lucide-react";
 import { logoutRestaurantAdminAction } from "@/app/admin-login/actions";
 import { AdminNav, type AdminNavIcon } from "@/components/admin/AdminNav";
 import { AdminShellFrame } from "@/components/admin/AdminShellFrame";
+import { OfflinePosGuard } from "@/components/admin/OfflinePosGuard";
 import { ChatUnreadNavBadge } from "@/components/admin/ChatUnreadNavBadge";
 import { WhatsOrderBrand } from "@/components/shared/WhatsOrderBrand";
 import type { PlanFeatures, SubscriptionStatus } from "@/lib/billing";
@@ -154,6 +155,7 @@ export function AdminShell({
       restaurantId={session.restaurantId}
       sidebar={sidebar}
     >
+      <OfflinePosGuard restaurantId={session.restaurantId} userId={session.userId} />
       {children}
     </AdminShellFrame>
   );

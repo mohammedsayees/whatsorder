@@ -486,6 +486,9 @@ async function saveStaffOrder(payload: StaffOrderPayload): Promise<StaffOrderSta
   const { data: insertedOrder, error } = await supabase
     .from("orders")
     .insert({
+      // The device's id is the order's id, so a KOT or provisional bill
+      // printed offline carries the number staff later find in Orders.
+      id: payload.clientOrderId,
       restaurant_id: session.restaurantId,
       client_order_id: payload.clientOrderId,
       punched_at: clampPunchedAt(payload.punchedAt),

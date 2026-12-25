@@ -4,6 +4,7 @@ import Link from "next/link";
 import { startGoogleLogin } from "@/app/staff/start/actions";
 import { loginRestaurantAdminAction } from "@/app/admin-login/actions";
 import { WhatsAppCodeForm, WhatsAppPhoneForm } from "@/components/admin-login/WhatsAppCodeLogin";
+import { OfflinePosGuard } from "@/components/admin/OfflinePosGuard";
 import { WhatsOrderBrand } from "@/components/shared/WhatsOrderBrand";
 import { ownerLoginPhoneCookieName } from "@/lib/auth-cookies";
 import {
@@ -48,6 +49,7 @@ export default async function RestaurantAdminLoginPage({
 
   return (
     <main className="grid min-h-screen place-items-center bg-stone-100 px-4 py-10">
+      <OfflinePosGuard />
       <section className="w-full max-w-md rounded-lg border border-stone-200 bg-white p-6 shadow-xl sm:p-8">
         <WhatsOrderBrand
           imageClassName="h-12 w-12"

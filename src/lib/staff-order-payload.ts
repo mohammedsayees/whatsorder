@@ -109,9 +109,10 @@ const ACTION_OUTCOME: Record<
 };
 
 // Projects a queued payload into an Order shape so the shared ticket renderer
-// can print a KOT for an order that has not reached the server yet. Prices are
-// only indicative here (the KOT hides them); the server re-prices on sync.
-export function staffPayloadToPrintableOrder(payload: StaffOrderPayload): Order {
+// can print a KOT or provisional bill for an order that has not reached the
+// server yet. Prices are the device's (the server re-prices on sync).
+// `restaurantDeliveryFee` is only charged on delivery orders.
+export function staffPayloadToPrintableOrder(payload: StaffOrderPayload, restaurantDeliveryFee = 0): Order {
   const items = payload.items ?? [];
   const subtotal = items.reduce(
     (sum, item) => sum + Number(item.price) * Number(item.quantity),
@@ -119,13 +120,14 @@ export function staffPayloadToPrintableOrder(payload: StaffOrderPayload): Order 
   );
   const parsedDiscount = parseOrderDiscount(payload.discount);
   const discount = parsedDiscount.ok ? parsedDiscount.discount : null;
-  const totals = orderTotalsWithDiscount(subtotal, 0, discount);
+  const deliveryFee = payload.fulfilmentType === "delivery" ? Number(restaurantDeliveryFee) || 0 : 0;
+  const totals = orderTotalsWithDiscount(subtotal, deliveryFee, discount);
   const outcome = ACTION_OUTCOME[payload.action] ?? ACTION_OUTCOME.kitchen;
   const createdAt = clampPunchedAt(payload.punchedAt);
 
   return {
-    // Use the client order id as the reference so the printed KOT and the
-    // synced order share the same tail (orderReference = last 8 chars).
+    // The server saves the order under this same id, so the offline printout
+    // and the synced order share one number (orderReference = last 8 chars).
     id: payload.clientOrderId,
     restaurant_id: payload.restaurantId,
     customer_id: payload.customerId || null,
@@ -148,7 +150,7 @@ export function staffPayloadToPrintableOrder(payload: StaffOrderPayload): Order 
     payment_method: outcome.paymentMethod,
     items,
     subtotal,
-    delivery_fee: 0,
+    delivery_fee: deliveryFee,
     total: totals.total,
     points_earned: 0,
     points_redeemed: 0,

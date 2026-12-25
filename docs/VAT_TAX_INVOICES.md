@@ -43,8 +43,8 @@ from it, issues a **tax credit note** automatically.
   lists the documents. Credit notes can be printed from there.
 - **Offline / errors:** if the invoice can't be issued, a plain receipt
   ("not a tax invoice") prints and staff see a message to reprint from
-  Orders once online. Offline-queued orders print the kitchen copy only, as
-  before.
+  Orders once online. Offline-queued orders print a "PROVISIONAL BILL" (not a
+  tax invoice); issue the invoice from Orders after they sync.
 
 ## Not covered yet
 

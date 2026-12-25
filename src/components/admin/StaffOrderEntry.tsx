@@ -14,6 +14,7 @@ import {
   submitStaffOrderAction
 } from "@/app/admin/orders/actions";
 import {
+  printUnsyncedOrder,
   QueuedOrdersPanel,
   useStaffOrderQueue,
   withTimeout
@@ -32,6 +33,7 @@ import { formatCurrency } from "@/lib/currency";
 import { verifyCartAgainstMenu } from "@/lib/order-pricing";
 import { issueTaxInvoiceForReceiptAction } from "@/app/admin/orders/tax-actions";
 import { renderOrderTickets, type PrintKind } from "@/lib/order-print";
+import { prepareOfflinePos } from "@/lib/offline-pos";
 import { printHtmlDocument } from "@/lib/print-ticket";
 import { submitPrintKinds } from "@/lib/staff-submit-print";
 import {
@@ -102,7 +104,9 @@ export function StaffOrderEntry({
   creditCustomers = [],
   deliveryFee,
   discountLimitPercent = null,
+  keepForOffline = false,
   menu,
+  offline = false,
   optionCatalog,
   orderTypes,
   restaurant
@@ -114,7 +118,11 @@ export function StaffOrderEntry({
   deliveryFee: number;
   /** Most this user may discount (% of subtotal); null = unlimited. */
   discountLimitPercent?: number | null;
+  /** Save this screen on the device so it also opens without internet. */
+  keepForOffline?: boolean;
   menu: MenuWithCategories;
+  /** Running from the saved copy: every order goes to the device queue. */
+  offline?: boolean;
   optionCatalog?: MenuOptionCatalog;
   orderTypes: FulfilmentType[];
   restaurant: Restaurant;
@@ -188,7 +196,21 @@ export function StaffOrderEntry({
     setFlash((current) => ({ key, n: (current?.n ?? 0) + 1 }));
   }
 
-  const { queue, syncingId, enqueue, retry, discard } = useStaffOrderQueue(restaurantId);
+  useEffect(() => {
+    if (!keepForOffline) return;
+    void prepareOfflinePos({
+      restaurantId,
+      userId: staffUserId,
+      restaurant,
+      menu,
+      optionCatalog,
+      orderTypes,
+      deliveryFee,
+      discountLimitPercent
+    });
+  }, [keepForOffline, restaurantId, staffUserId, restaurant, menu, optionCatalog, orderTypes, deliveryFee, discountLimitPercent]);
+
+  const { queue, syncingId, enqueue, retry, discard, markKotPrinted } = useStaffOrderQueue(restaurantId, offline);
 
   const resolvedGroupsByItemId = useMemo(
     () => resolveOptionGroupsByItem(optionCatalog),
@@ -504,19 +526,25 @@ export function StaffOrderEntry({
     setFeedback(null);
 
     const queueOffline = async () => {
+      const kinds = submitPrintKinds({ action: payload.action, printKot, printCustomerBill });
       try {
-        await enqueue(payload, total);
+        await enqueue(payload, total, kinds.includes("kot"));
         await clearTicket();
+        const orderRef = payload.clientOrderId.slice(-8).toUpperCase();
         setFeedback({
           kind: "queued",
-          message: "No connection — order saved on this device. It will sync automatically."
+          message: `No connection — order #${orderRef} saved on this device. It will sync automatically.`
         });
       } catch {
         setFeedback({
           kind: "error",
           message: "Offline saving isn't available on this device. Check your connection and try again."
         });
+        return;
       }
+      // Same automatic printing as online; the bill is a provisional one.
+      printUnsyncedOrder(payload, restaurant, kinds);
+      resetPaymentPanel();
     };
 
     let prepared = false;
@@ -524,7 +552,7 @@ export function StaffOrderEntry({
       await draftStore.patch({ attempt: { id: payload.clientOrderId, payload } });
       prepared = true;
       // Offline devices skip the doomed round-trip and queue immediately.
-      if (typeof navigator !== "undefined" && !navigator.onLine) {
+      if (offline || (typeof navigator !== "undefined" && !navigator.onLine)) {
         await queueOffline();
         return;
       }
@@ -643,6 +671,7 @@ export function StaffOrderEntry({
       {!isAddingToOrder ? (
         <QueuedOrdersPanel
           onDiscard={discard}
+          onKotPrinted={markKotPrinted}
           onRetry={retry}
           queue={queue}
           restaurant={restaurant}
@@ -688,11 +717,11 @@ export function StaffOrderEntry({
           ))}
         </div>
         <div className="min-w-0 flex-1 overflow-y-auto pr-1">
-        <QuickProduct menu={{ ...menu, items: [...menu.items, ...extraItems] }} search={search} categoryId={selectedCategoryId} disabled={!draft || !!draft?.attempt || pending} onAdd={(item, quantity) => {
+        {offline ? null : <QuickProduct menu={{ ...menu, items: [...menu.items, ...extraItems] }} search={search} categoryId={selectedCategoryId} disabled={!draft || !!draft?.attempt || pending} onAdd={(item, quantity) => {
           if (availableItems.some(existing => existing.id === item.id) && (resolvedGroupsByItemId.get(item.id) ?? []).length > 0) { handleAdd(item.id); return; }
           setExtraItems(current => [...current.filter(row => row.id !== item.id), item]);
           addTicketLine(item, [], quantity);
-        }} />
+        }} />}
         <div className="mt-3 space-y-6">
           {matchingItems ? (
             <ItemGrid
@@ -997,7 +1026,7 @@ export function StaffOrderEntry({
               <ChevronDown size={15} />
             </summary>
           <div className="space-y-4 border-t border-stone-200 p-4">
-            {!isAddingToOrder ? (
+            {!isAddingToOrder && !offline ? (
               <StaffCreditCustomerSelector
                 canManageCredit={canManageCredit}
                 customers={creditCustomers}

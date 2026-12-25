@@ -21,6 +21,9 @@ export type QueuedStaffOrder = {
   // Snapshot of the ticket total for display — the server still re-prices.
   displayTotal: number;
   payload: StaffOrderPayload;
+  // The kitchen copy already printed while offline: later prints say REPRINT
+  // and the print is recorded on the order once it syncs.
+  kotPrinted?: boolean;
 };
 
 const DB_NAME = "whatsorder-staff";
@@ -68,7 +71,8 @@ async function withStore<T>(
 
 export async function enqueueOrder(
   payload: StaffOrderPayload,
-  displayTotal: number
+  displayTotal: number,
+  kotPrinted = false
 ): Promise<void> {
   const entry: QueuedStaffOrder = {
     clientOrderId: payload.clientOrderId,
@@ -78,7 +82,8 @@ export async function enqueueOrder(
     status: "queued",
     lastError: null,
     displayTotal,
-    payload
+    payload,
+    kotPrinted
   };
 
   await withStore("readwrite", (store) => store.put(entry));
@@ -104,7 +109,7 @@ export async function removeQueuedOrder(clientOrderId: string): Promise<void> {
 
 export async function updateQueuedOrder(
   clientOrderId: string,
-  changes: Partial<Pick<QueuedStaffOrder, "status" | "lastError" | "attempts" | "nextAttemptAt">>
+  changes: Partial<Pick<QueuedStaffOrder, "status" | "lastError" | "attempts" | "nextAttemptAt" | "kotPrinted">>
 ): Promise<void> {
   const entry = await withStore<QueuedStaffOrder | undefined>(
     "readonly",

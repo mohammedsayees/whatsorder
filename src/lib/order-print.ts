@@ -218,7 +218,8 @@ function receiptTicket(
   order: Order,
   reprint: boolean,
   stampClaimQr?: string | null,
-  taxInvoice?: IssuedTaxInvoice | null
+  taxInvoice?: IssuedTaxInvoice | null,
+  provisional = false
 ) {
   if (taxInvoice) {
     return taxInvoiceTicket(restaurant, order, taxInvoice, stampClaimQr);
@@ -226,7 +227,7 @@ function receiptTicket(
 
   return `
     <section class="ticket">
-      ${ticketHeader(restaurant, order, "ORDER RECEIPT", reprint)}
+      ${ticketHeader(restaurant, order, provisional ? "PROVISIONAL BILL" : "ORDER RECEIPT", reprint)}
       <div class="section">
         ${restaurant.address ? `<div>${escapeHtml(restaurant.address)}</div>` : ""}
         <div>WhatsApp: ${escapeHtml(restaurant.whatsapp_number)}</div>
@@ -261,7 +262,11 @@ function receiptTicket(
         ${order.notes ? `<div>Notes: ${escapeHtml(order.notes)}</div>` : ""}
       </div>
       ${stampClaimBlock(restaurant, stampClaimQr)}
-      <footer>Thank you for your order.<br>This is an order receipt, not a tax invoice.</footer>
+      <footer>Thank you for your order.<br>${
+        provisional
+          ? "Printed while offline. Provisional bill, not a tax invoice.<br>Ask us for the final bill once we are back online."
+          : "This is an order receipt, not a tax invoice."
+      }</footer>
     </section>
   `;
 }
@@ -454,7 +459,8 @@ export function renderOrderTickets({
   kinds,
   reprint,
   stampClaimQr = null,
-  taxInvoice = null
+  taxInvoice = null,
+  provisional = false
 }: {
   order: Order;
   restaurant: Restaurant;
@@ -464,12 +470,14 @@ export function renderOrderTickets({
   stampClaimQr?: string | null;
   /** VAT-registered restaurants: the receipt prints as this tax invoice. */
   taxInvoice?: IssuedTaxInvoice | null;
+  /** The order is only on this device so far: the receipt is a provisional bill. */
+  provisional?: boolean;
 }): string {
   const content = kinds
     .map((kind) =>
       kind === "kot"
         ? kotTicket(restaurant, order, reprint.kot)
-        : receiptTicket(restaurant, order, reprint.receipt, stampClaimQr, taxInvoice)
+        : receiptTicket(restaurant, order, reprint.receipt, stampClaimQr, taxInvoice, provisional)
     )
     .join("");
 

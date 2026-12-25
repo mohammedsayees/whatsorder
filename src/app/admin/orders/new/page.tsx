@@ -62,6 +62,7 @@ export default async function NewStaffOrderPage() {
               session.restaurant.staff_discount_max_percent
             )}
             key={`${session.restaurantId}:${session.userId}`}
+            keepForOffline
             menu={menu}
             optionCatalog={optionCatalog}
             orderTypes={orderTypes}
