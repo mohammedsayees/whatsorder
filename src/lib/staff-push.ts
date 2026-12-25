@@ -1,5 +1,6 @@
 import "server-only";
 
+import { PRODUCTION_APP_URL } from "@/lib/public-app-url";
 import webPush from "web-push";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isAllowedPushEndpoint } from "@/lib/push-endpoints";
@@ -34,7 +35,7 @@ function configure(): boolean {
   const publicKey = staffPushPublicKey();
   const privateKey = process.env.WEB_PUSH_PRIVATE_KEY;
   if (!publicKey || !privateKey) return false;
-  webPush.setVapidDetails(process.env.WEB_PUSH_SUBJECT ?? "mailto:support@whatsorder.app", publicKey, privateKey);
+  webPush.setVapidDetails(process.env.WEB_PUSH_SUBJECT ?? PRODUCTION_APP_URL, publicKey, privateKey);
   return true;
 }
 

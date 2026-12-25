@@ -1,5 +1,6 @@
 import "server-only";
 
+import { PRODUCTION_APP_URL } from "@/lib/public-app-url";
 import webPush from "web-push";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type DeliveryResult, orderReference } from "@/lib/order-notifications";
@@ -40,7 +41,7 @@ function configureWebPush(): boolean {
   const publicKey =
     process.env.WEB_PUSH_PUBLIC_KEY ?? process.env.NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY;
   const privateKey = process.env.WEB_PUSH_PRIVATE_KEY;
-  const subject = process.env.WEB_PUSH_SUBJECT ?? "mailto:support@whatsorder.app";
+  const subject = process.env.WEB_PUSH_SUBJECT ?? PRODUCTION_APP_URL;
 
   if (!publicKey || !privateKey) {
     return false;
