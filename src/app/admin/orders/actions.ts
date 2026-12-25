@@ -1,5 +1,6 @@
 "use server";
 
+import { PRODUCTION_APP_URL } from "@/lib/public-app-url";
 import { POS_UPGRADE_MESSAGE, posAllowed } from "@/lib/plan-gates";
 import { revalidatePath } from "next/cache";
 import { formatOrderItemName } from "@/lib/cart-line";
@@ -244,7 +245,7 @@ async function appBaseUrl(): Promise<string> {
   const requestHeaders = await headers();
   const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host");
   const protocol = requestHeaders.get("x-forwarded-proto") ?? "https";
-  return host ? `${protocol}://${host}` : "https://whatsorder.app";
+  return host ? `${protocol}://${host}` : PRODUCTION_APP_URL;
 }
 
 // Stamp-card reward chosen at the counter. Runs after the order is saved (also

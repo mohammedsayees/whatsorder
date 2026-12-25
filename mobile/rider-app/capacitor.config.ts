@@ -7,7 +7,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 //
 // RIDER_APP_URL points the shell at another environment, e.g. a preview:
 //   RIDER_APP_URL=https://preview.example.com/rider-app npx cap sync
-const startUrl = process.env.RIDER_APP_URL ?? "https://whatsorder.app/rider-app";
+const startUrl = process.env.RIDER_APP_URL ?? "https://whatsorder-taupe.vercel.app/rider-app";
 const host = new URL(startUrl).host;
 
 const config: CapacitorConfig = {

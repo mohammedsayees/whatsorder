@@ -1,5 +1,6 @@
 "use server";
 
+import { publicAppUrl } from "@/lib/public-app-url";
 import { planAllows, planUpgradeMessage } from "@/lib/plan-gates";
 import { revalidatePath } from "next/cache";
 import {
@@ -132,9 +133,7 @@ export async function sendChatQuickReplyAction(
   }
 
   const restaurant = session.restaurant;
-  const appUrl = (
-    process.env.NEXT_PUBLIC_APP_URL ?? "https://whatsorder.app"
-  ).replace(/\/$/, "");
+  const appUrl = publicAppUrl();
   let body: string;
   if (kind === "menu") {
     body = `Here is our live menu with current prices and availability: ${appUrl}/r/${encodeURIComponent(restaurant.slug)}`;

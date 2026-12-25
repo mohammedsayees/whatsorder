@@ -1,5 +1,6 @@
 "use server";
 
+import { publicAppUrl } from "@/lib/public-app-url";
 import { revalidatePath } from "next/cache";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -186,7 +187,7 @@ export async function testWhatsAppChatbotAction(
     text,
     settings,
     allowWelcome: true,
-    baseUrl: process.env.NEXT_PUBLIC_APP_URL ?? "https://whatsorder.app"
+    baseUrl: publicAppUrl()
   });
   if (!result) return { error: "A preview could not be generated." };
   return { reply: result.reply };

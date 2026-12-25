@@ -1,6 +1,8 @@
 import "server-only";
 
-const PRODUCTION_APP_URL = "https://whatsorder-taupe.vercel.app";
+// The only domain we own today. whatsorder.app belongs to someone else: never
+// use it as a default (public-app-url.test.ts checks).
+export const PRODUCTION_APP_URL = "https://whatsorder-taupe.vercel.app";
 
 export function publicAppUrl() {
   const configured = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "");
