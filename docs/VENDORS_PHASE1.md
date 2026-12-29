@@ -70,8 +70,8 @@ rejected form leaves no vendor behind.
 ### 5.2 Paid-out lists
 
 - The line reads "Al Noor Vegetables: invoice 1043", or just the vendor name.
-- **Change vendor** opens the same picker. Not offered on a voided paid-out, a
-  salary advance, or one created by paying a Finance bill from the till.
+- **Change vendor** opens the same picker. Not offered on a voided paid-out or a
+  salary advance.
 - An untagged "Other" paid-out has **Set vendor**, so old entries can be tagged.
   Nothing is tagged automatically from old text.
 
@@ -183,6 +183,7 @@ a paid-out.
 | Vendor changed after the business day is closed | Allowed for managers, same as above, because no total changes |
 | Vendor changed after a bill is linked | Allowed. The bill's supplier is not changed, and the screen says so |
 | "Set vendor" on an Other entry, shift open | The old reason becomes the note, cut to 170 characters if longer; the audit keeps the full text |
+| Paid-out created by paying a bill from the till | Managers can set or change its vendor. Only `vendor_id` changes; `reason` keeps the bill details |
 | Vendor cleared, shift open | The cashier must give a reason |
 | Vendor cleared after close | `reason` stays as recorded |
 | Vendor renamed | New name in the picker and totals; old `reason` text is unchanged |
