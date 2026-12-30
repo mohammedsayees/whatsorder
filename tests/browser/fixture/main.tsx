@@ -21,6 +21,10 @@ import { ItemOptionsSheet } from "@/components/customer/ItemOptionsSheet";
 import { CartSheet } from "@/components/customer/CartSheet";
 import { CartProvider } from "@/components/customer/CartProvider";
 import { FeedbackForm } from "@/components/staff/FeedbackForm";
+import { PaidOutForm } from "@/components/admin/ShiftForms";
+import { UntaggedPaidOuts } from "@/components/admin/UntaggedPaidOuts";
+import { MergeVendorsForm } from "@/components/admin/MergeVendorsForm";
+import { toVendorOptions } from "@/lib/vendors";
 import type { MenuCategory, MenuItem, MenuOptionCatalog, MenuWithCategories } from "@/lib/types";
 const billingMenu: MenuWithCategories = {
  categories: [{ id: "43000000-0000-4000-8000-000000000002", restaurant_id: "restaurant-a", name: "Drinks", is_active: true, display_order: 0, created_at: "" }],
@@ -85,6 +89,22 @@ function PromoFixture() {
   <button onClick={() => setSubtotal(10)}>Shrink cart</button>
   <p data-testid="discount">{discount}</p><p data-testid="total">{subtotal - discount}</p></>;
 }
+const vendorId = (n: number) => `4a000000-0000-4000-8000-00000000000${n}`;
+const fixtureVendors = toVendorOptions(
+ [{ id: vendorId(1), name: "Al Noor Vegetables", otherNames: ["Noor Shop"] }, { id: vendorId(2), name: "City Gas" }],
+ new Map([[vendorId(2), "2026-12-20T08:00:00Z"]])
+);
+const milkPayments = Array.from({ length: 7 }, (_, index) => ({
+ id: `4b000000-0000-4000-8000-00000000000${index}`, kind: index === 6 ? "card" as const : "cash" as const,
+ amount: 30.1, recordedAt: `2026-12-2${9 - index}T04:40:00Z`
+}));
+function UntaggedFixture() {
+ const hidden = new URLSearchParams(location.search).has("hidden");
+ const milk = { textKey: "milk", reason: "Milk ", payments: 7, amount: 210.7, firstAt: "2026-12-23T04:40:00Z", lastAt: "2026-12-29T04:40:00Z" };
+ const petrol = { textKey: "petrol", reason: "petrol", payments: 1, amount: 20, firstAt: "2026-12-23T04:40:00Z", lastAt: "2026-12-23T04:40:00Z" };
+ return <UntaggedPaidOuts groups={hidden ? [petrol] : [milk, petrol]} hidden={hidden} listHref="/list" restaurant={demoRestaurant} vendors={fixtureVendors}
+  open={hidden ? null : { textKey: "milk", payments: milkPayments }} />;
+}
 function Fixture() {
  const mode = new URLSearchParams(location.search).get("mode");
  const [restaurantId, setRestaurantId] = useState("restaurant-a");
@@ -104,6 +124,10 @@ function Fixture() {
  if (mode === "dashboard-app") return <main style={{ maxWidth: 720, padding: 20 }}><DashboardAppCards pushPublicKey="BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U" restaurantId="restaurant-a" /></main>;
  if (mode === "staff-install") return <main style={{ maxWidth: 420, padding: 20 }}><InstallStaffAppCard /></main>;
  if (mode === "staff-feedback") return <main style={{ maxWidth: 420, padding: 20 }}><FeedbackForm token="staffTokenAAAAAAAAAAAAAAAAAAAAAAAA" /></main>;
+ if (mode === "vendor-paid-out") return <main style={{ padding: 16 }}><PaidOutForm restaurant={demoRestaurant} shiftId="shift-a" vendors={fixtureVendors} /></main>;
+ if (mode === "vendor-untagged") return <main style={{ padding: 16 }}><UntaggedFixture /></main>;
+ if (mode === "vendor-merge") return <main style={{ padding: 16 }}><MergeVendorsForm restaurant={demoRestaurant}
+  duplicate={{ id: vendorId(3), name: "Al Noor Veg", payments: 42, amount: 6310, isActive: true }} kept={{ id: vendorId(1), name: "Al Noor Vegetables", payments: 96, amount: 14860, isActive: true }} /></main>;
  if (mode === "promo") return <PromoFixture />;
  if (mode === "item-sheet") return <ItemSheetFixture />;
  if (mode === "group") return <CartProvider restaurantSlug="group-fixture">

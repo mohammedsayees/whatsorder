@@ -11,7 +11,7 @@ type FormState = { error?: string; success?: string };
  * 15-second poll. Re-rendering the form releases it. Several tries, because
  * the refresh may take a while to arrive.
  */
-const REDRAW_AFTER_MS = [300, 700, 1500, 3000, 6000];
+export const REDRAW_AFTER_MS = [300, 700, 1500, 3000, 6000];
 
 /**
  * useActionState for forms that keep their values when a save is refused.
