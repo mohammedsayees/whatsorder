@@ -2,7 +2,13 @@ import "server-only";
 
 import type { PaidOutKind } from "@/lib/finance-paid-out-data";
 import { getSupabaseAdmin } from "@/lib/supabase";
-import { toVendorOptions, type VendorOption } from "@/lib/vendors";
+import {
+  toVendorOptions,
+  UUID,
+  type UntaggedGroup,
+  type UntaggedPaidOut,
+  type VendorOption
+} from "@/lib/vendors";
 
 export type VendorRow = {
   id: string;
@@ -15,6 +21,7 @@ export type VendorRow = {
   reviewed_at: string | null;
   created_by: string | null;
   created_at: string;
+  merged_into_id: string | null;
 };
 
 export type VendorPayments = { lastPaidAt: string; monthCash: number; monthCard: number };
@@ -44,14 +51,23 @@ export async function getVendorOptions(restaurantId: string): Promise<VendorOpti
   const db = getSupabaseAdmin();
   if (!db) return null;
   const [{ data, error }, payments] = await Promise.all([
-    db.from("vendors").select("id,name")
-      .eq("restaurant_id", restaurantId).eq("is_active", true)
-      .order("name").limit(1000),
+    db.from("vendors").select("id,name,merged_into_id")
+      .eq("restaurant_id", restaurantId).or("is_active.eq.true,merged_into_id.not.is.null")
+      // Active first, so old names never push a real vendor past the limit.
+      .order("is_active", { ascending: false }).order("name").limit(1000),
     getVendorPayments(restaurantId).catch(() => new Map<string, VendorPayments>())
   ]);
   if (error) return null;
+  const otherNames = new Map<string, string[]>();
+  for (const row of data ?? []) {
+    if (!row.merged_into_id) continue;
+    const kept = String(row.merged_into_id);
+    otherNames.set(kept, [...(otherNames.get(kept) ?? []), String(row.name)]);
+  }
   return toVendorOptions(
-    (data ?? []).map((row) => ({ id: String(row.id), name: String(row.name) })),
+    (data ?? []).filter((row) => !row.merged_into_id).map((row) => ({
+      id: String(row.id), name: String(row.name), otherNames: otherNames.get(String(row.id))
+    })),
     new Map([...payments].map(([id, payment]) => [id, payment.lastPaidAt]))
   );
 }
@@ -61,11 +77,139 @@ export async function getVendors(restaurantId: string): Promise<VendorRow[]> {
   const db = getSupabaseAdmin();
   if (!db) throw new Error("Vendors could not be loaded.");
   const { data, error } = await db.from("vendors")
-    .select("id,name,phone,tax_number,notes,default_category_id,is_active,reviewed_at,created_by,created_at")
-    .eq("restaurant_id", restaurantId)
+    .select("id,name,phone,tax_number,notes,default_category_id,is_active,reviewed_at,created_by,created_at,merged_into_id")
+    .eq("restaurant_id", restaurantId).is("merged_into_id", null)
     .order("name").limit(1000);
   if (error) throw new Error("Vendors could not be loaded.");
   return (data ?? []) as VendorRow[];
+}
+
+/** One vendor with the names merged into it. Management only, like getVendors. */
+export async function getVendor(
+  restaurantId: string,
+  vendorId: string
+): Promise<(VendorRow & { otherNames: string[] }) | null> {
+  if (!UUID.test(vendorId)) return null;
+  const db = getSupabaseAdmin();
+  if (!db) throw new Error("The vendor could not be loaded.");
+  const [vendor, merged] = await Promise.all([
+    db.from("vendors")
+      .select("id,name,phone,tax_number,notes,default_category_id,is_active,reviewed_at,created_by,created_at,merged_into_id")
+      .eq("restaurant_id", restaurantId).eq("id", vendorId).maybeSingle(),
+    db.from("vendors").select("name")
+      .eq("restaurant_id", restaurantId).eq("merged_into_id", vendorId).order("name").limit(50)
+  ]);
+  if (vendor.error || merged.error) throw new Error("The vendor could not be loaded.");
+  if (!vendor.data) return null;
+  return { ...(vendor.data as VendorRow), otherNames: (merged.data ?? []).map((row) => String(row.name)) };
+}
+
+type Money = { cash: number; card: number };
+
+export type VendorHistory = {
+  /** 'YYYY-MM' or 'all'. */
+  month: string;
+  months: string[];
+  thisMonth: Money;
+  lastMonth: Money;
+  thisYear: Money;
+  allTime: { count: number; amount: number };
+  /** For the chosen month: every row, and count and total without voids. */
+  shown: { rows: number; count: number; amount: number };
+  payments: Array<{
+    id: string;
+    kind: PaidOutKind;
+    amount: number;
+    reason: string;
+    recordedAt: string;
+    recordedBy: string;
+    shiftId: string;
+    shiftClosed: boolean;
+    voided: boolean;
+  }>;
+};
+
+export const VENDOR_HISTORY_PAGE = 50;
+
+/** Totals and one page of payments. Without a month: the latest one that has payments. */
+export async function getVendorHistory(
+  restaurantId: string,
+  vendorId: string,
+  { month = null, page = 1, limit = VENDOR_HISTORY_PAGE }: { month?: string | null; page?: number; limit?: number } = {}
+): Promise<VendorHistory> {
+  const { data, error } = await getSupabaseAdmin()?.rpc("get_vendor_history", {
+    target_restaurant_id: restaurantId,
+    target_vendor_id: vendorId,
+    requested_month: month,
+    page_limit: limit,
+    page_offset: (page - 1) * limit
+  }) ?? { data: null, error: true };
+  if (error || !data) throw new Error("Vendor payments could not be loaded.");
+  const totals = data.totals;
+  return {
+    month: String(data.month),
+    months: (data.months as unknown[]).map(String),
+    thisMonth: { cash: Number(totals.this_month_cash), card: Number(totals.this_month_card) },
+    lastMonth: { cash: Number(totals.last_month_cash), card: Number(totals.last_month_card) },
+    thisYear: { cash: Number(totals.year_cash), card: Number(totals.year_card) },
+    allTime: { count: Number(totals.all_count), amount: Number(totals.all_amount) },
+    shown: { rows: Number(data.shown_rows), count: Number(data.shown_count), amount: Number(data.shown_amount) },
+    payments: (data.payments as Array<Record<string, unknown>>).map((row) => ({
+      id: String(row.id),
+      kind: row.kind === "card" ? "card" : "cash",
+      amount: Number(row.amount),
+      reason: String(row.reason),
+      recordedAt: String(row.recorded_at),
+      recordedBy: String(row.recorded_by),
+      shiftId: String(row.shift_id),
+      shiftClosed: row.shift_closed === true,
+      voided: row.voided === true
+    }))
+  };
+}
+
+export const UNTAGGED_PAGE = 50;
+
+/** Closed-shift paid-outs without a vendor, grouped by text. Counts leave out hidden texts. */
+export async function getUntaggedGroups(
+  restaurantId: string,
+  { hidden = false, page = 1, limit = UNTAGGED_PAGE }: { hidden?: boolean; page?: number; limit?: number } = {}
+): Promise<{ payments: number; groupCount: number; hiddenGroupCount: number; groups: UntaggedGroup[] }> {
+  const { data, error } = await getSupabaseAdmin()?.rpc("get_untagged_paid_out_groups", {
+    target_restaurant_id: restaurantId,
+    show_ignored: hidden,
+    page_limit: limit,
+    page_offset: (page - 1) * limit
+  }) ?? { data: null, error: true };
+  if (error || !data) throw new Error("Payments without a vendor could not be loaded.");
+  return {
+    payments: Number(data.payments),
+    groupCount: Number(data.group_count),
+    hiddenGroupCount: Number(data.hidden_group_count),
+    groups: (data.groups as Array<Record<string, unknown>>).map((row) => ({
+      textKey: String(row.text_key),
+      reason: String(row.reason),
+      payments: Number(row.payments),
+      amount: Number(row.amount),
+      firstAt: String(row.first_at),
+      lastAt: String(row.last_at)
+    }))
+  };
+}
+
+/** The newest payments of one group, up to BULK_PAID_OUT_MAX. */
+export async function getUntaggedPaidOuts(restaurantId: string, text: string): Promise<UntaggedPaidOut[]> {
+  const { data, error } = await getSupabaseAdmin()?.rpc("get_untagged_paid_outs_for_text", {
+    target_restaurant_id: restaurantId,
+    requested_text: text
+  }) ?? { data: null, error: true };
+  if (error || !data) throw new Error("Payments without a vendor could not be loaded.");
+  return (data as Array<Record<string, unknown>>).map((row) => ({
+    id: String(row.id),
+    kind: row.kind === "card" ? "card" : "cash",
+    amount: Number(row.amount),
+    recordedAt: String(row.recorded_at)
+  }));
 }
 
 /** Cash paid-outs that are salary advances: these have no vendor. */

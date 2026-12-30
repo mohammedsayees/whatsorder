@@ -1,6 +1,6 @@
 # Vendor history, merging and bills: product spec (phase 2)
 
-Status: proposed, not built (30 Dec 2026).
+Status: 2A built, not released (30 Dec 2026). 2B proposed, not built.
 Builds on `docs/VENDORS_PHASE1.md`, released 30 Dec 2026.
 Path: staff/admin only. Nothing in the customer path or customer bundle changes.
 
@@ -75,7 +75,8 @@ Opened by tapping a vendor's name on the Vendors page.
    Deactivate.
 2. **Paid from shifts:** this month, last month and this year, each split into
    cash and card. Uses the restaurant's time zone and leaves out voided paid-outs.
-3. **Payments:** newest first, 50 at a time, with a month filter. Each row shows
+3. **Payments:** newest first, 50 at a time, with a month filter. It
+   opens on this month, or the latest month with payments. Each row shows
    the date, cash or card, amount, text as recorded, who recorded it, and a link to
    the shift report.
 4. **Bills:** added in 2B.
@@ -115,8 +116,12 @@ From a vendor's page: **Merge into another vendor**.
      another name for the kept vendor, so typing it at the till finds the right one.
    - Recorded texts and supplier names on bills stay as written.
 
-The Vendors page shows "Possible duplicates" when two active vendors have similar
-names, using the same matching as the picker. It is a hint only.
+The confirmation also offers "Keep the other one instead". The kept vendor's page
+lists the merged names as "Also written as".
+
+The Vendors page shows "Possible duplicates", at most five pairs, when every word of
+the shorter name matches a word of the other. This is stricter than the picker, so
+"City Gas" and "City Bakery" are not reported. It is a hint only.
 
 ## 6. Release 2B: bills
 
@@ -198,11 +203,15 @@ unique on the first two. Manager read, no browser writes, like `vendors`.
 |---|---|
 | `get_vendor_history` | Totals and one page of payments |
 | `get_untagged_paid_out_groups` | Groups by `vendor_name_key(reason)` |
+| `get_untagged_paid_outs_for_text` | The newest 500 payments of one group, to tick or untick |
 | `set_vendor_for_paid_outs` | Up to 500 paid-out ids, one vendor. Re-checks every rule in 5.2 and reports how many were skipped |
 | `set_vendor_text_ignored` | Hide or show a text |
 | `merge_vendors` | Everything in 5.3, in one transaction |
 | `resolve_paid_out_vendor` (redefined) | Follows `merged_into_id`, by id and by name |
-| `save_vendor`, `set_vendor_status` (redefined) | Refuse changes to a merged vendor |
+| `save_vendor`, `set_vendor_status` (redefined) | Refuse changes to a merged vendor. Renaming to a merged name swaps the two |
+| `finance_pay_expense_from_till` (redefined) | A bill under a merged name counts for the kept vendor |
+
+Migration: `supabase/migrations/20270126090000_vendor_history_and_merge.sql`.
 
 `merge_vendors` locks both vendors in id order. A paid-out saved at the same moment
 waits, then lands on the kept vendor. `set_shift_paid_out_vendor` locks the paid-out
@@ -274,7 +283,9 @@ Reuse `finance_audit_events`. Bill changes are already recorded by a trigger. Ad
 | Area | Files |
 |---|---|
 | Vendor page, old paid-outs | new `src/app/admin/shifts/vendors/[vendorId]/`, `.../untagged/` |
-| Merge | `src/components/admin/VendorForms.tsx`, `src/app/admin/shifts/vendors/actions.ts` |
+| Merge | new `src/app/admin/shifts/vendors/merge/`, `src/components/admin/MergeVendorsForm.tsx`, `src/app/admin/shifts/vendors/actions.ts` |
+| Old paid-outs form | `src/components/admin/UntaggedPaidOuts.tsx` |
+| Slow page changes | `src/components/admin/RedrawAfterNavigation.tsx`: without it, a page with a long list could stay undrawn for up to 15 seconds |
 | Data and helpers | `src/lib/vendor-data.ts`, `src/lib/vendors.ts` |
 | Picker | `src/components/admin/VendorPicker.tsx`, reused as it is |
 | Bill forms | `SimpleBillForm.tsx`, `FinanceBillReviewForm.tsx`, `finance/new/page.tsx`, `finance/documents/[documentId]/page.tsx`, `finance/paid-outs/page.tsx` |

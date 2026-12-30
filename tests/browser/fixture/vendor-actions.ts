@@ -1,0 +1,23 @@
+type State = { error?: string; success?: string; duplicateWarning?: string };
+const send = (action: string) => async (_previous: unknown, data: FormData): Promise<State> => {
+  const result = await fetch("/__vendors", {
+    method: "POST", body: JSON.stringify({ action, ...Object.fromEntries(data) })
+  });
+  return result.json();
+};
+export const tidyPaidOutsAction = send("tidy");
+export const mergeVendorsAction = send("merge");
+export const saveVendorAction = send("save");
+export const setVendorStatusAction = send("status");
+export const addShiftPaidOutAction = send("cash");
+export const addShiftCardPaidOutAction = send("card");
+export const setPaidOutVendorAction = send("set");
+// The rest of the shift forms are not part of the browser fixture.
+const unavailable = send("unavailable");
+export {
+  unavailable as attachPaidOutReceiptAction, unavailable as addOtherIncomeAction,
+  unavailable as assignUnassignedOrdersAction, unavailable as closeBusinessDayAction,
+  unavailable as closeShiftAction, unavailable as declareCashCountAction,
+  unavailable as openShiftAction, unavailable as voidOtherIncomeAction,
+  unavailable as voidShiftCardPaidOutAction, unavailable as voidShiftPaidOutAction
+};

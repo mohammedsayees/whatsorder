@@ -20,11 +20,13 @@ type Item = { key: string; group: string; label: string; choice: VendorChoice };
 export function VendorPicker({
   vendors,
   choice,
-  onChoose
+  onChoose,
+  newVendorNote = "New vendor. Saved with this paid-out."
 }: {
   vendors: VendorOption[];
   choice: VendorChoice;
   onChoose: (choice: VendorChoice) => void;
+  newVendorNote?: string;
 }) {
   const id = useId();
   const [query, setQuery] = useState("");
@@ -149,7 +151,7 @@ export function VendorPicker({
         ) : null}
       </div>
       {choice.type === "new" ? (
-        <p className="mt-1 text-xs font-bold text-leaf">New vendor. Saved with this paid-out.</p>
+        <p className="mt-1 text-xs font-bold text-leaf">{newVendorNote}</p>
       ) : null}
     </div>
   );

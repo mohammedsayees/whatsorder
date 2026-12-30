@@ -13,6 +13,8 @@ export default defineConfig({
   { find: "@/app/staff/[token]/feedback-actions", replacement: path("./fixture/actions.ts") },
   { find: "@/app/admin/push-actions", replacement: path("./fixture/actions.ts") },
   { find: "@/app/r/[restaurantSlug]/checkout/actions", replacement: path("./fixture/actions.ts") },
+  { find: "@/app/admin/shifts/vendors/actions", replacement: path("./fixture/vendor-actions.ts") },
+  { find: "@/app/admin/shifts/actions", replacement: path("./fixture/vendor-actions.ts") },
   { find: "next/link", replacement: path("./fixture/link.tsx") },
   { find: "next/image", replacement: path("./fixture/image.tsx") },
   { find: "next/navigation", replacement: path("./fixture/navigation.ts") },

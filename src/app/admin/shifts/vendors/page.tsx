@@ -7,7 +7,8 @@ import { getFinanceAccess, getFinanceCategories } from "@/lib/finance-data";
 import { planAllowsOrFalse } from "@/lib/plan-gates";
 import { getShiftStaffNames } from "@/lib/shift-data";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
-import { getVendorPayments, getVendors, type VendorRow } from "@/lib/vendor-data";
+import { getUntaggedGroups, getVendorPayments, getVendors, type VendorRow } from "@/lib/vendor-data";
+import { possibleDuplicates } from "@/lib/vendors";
 
 export const dynamic = "force-dynamic";
 
@@ -15,9 +16,10 @@ export default async function VendorsPage() {
   const session = await requireRestaurantRole(["restaurant_admin", "owner", "manager"]);
   const financeVisible = (await getFinanceAccess(session)).view &&
     await planAllowsOrFalse(session.restaurantId, "finance");
-  const [vendors, payments, categories] = await Promise.all([
+  const [vendors, payments, untagged, categories] = await Promise.all([
     getVendors(session.restaurantId),
     getVendorPayments(session.restaurantId),
+    getUntaggedGroups(session.restaurantId, { limit: 0 }),
     // Inactive ones too, so editing never silently drops a vendor's category.
     financeVisible ? getFinanceCategories(session.restaurantId, true) : null
   ]);
@@ -25,6 +27,7 @@ export default async function VendorsPage() {
   const unchecked = vendors.filter((vendor) => vendor.is_active && !vendor.reviewed_at);
   const active = vendors.filter((vendor) => vendor.is_active && vendor.reviewed_at);
   const inactive = vendors.filter((vendor) => !vendor.is_active);
+  const duplicates = possibleDuplicates(vendors.filter((vendor) => vendor.is_active));
   const names = await getShiftStaffNames(
     unchecked.flatMap((vendor) => vendor.created_by ? [{ opened_by_user_id: vendor.created_by }] : [])
   );
@@ -43,7 +46,13 @@ export default async function VendorsPage() {
     return (
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="min-w-0">
-          <p className="break-words text-base font-black">{vendor.name}</p>
+          <Link
+            className="focus-ring break-words text-base font-black text-leaf"
+            href={`/admin/shifts/vendors/${vendor.id}`}
+            prefetch={false}
+          >
+            {vendor.name}
+          </Link>
           <p className="mt-0.5 break-words text-sm text-stone-600">
             {[vendor.phone, paid ? `Last paid ${dateTime(paid.lastPaidAt)}` : "Not paid from a shift yet"]
               .filter(Boolean).join(" · ")}
@@ -69,6 +78,39 @@ export default async function VendorsPage() {
           categories={categories?.filter((category) => category.is_active).map(({ id, name }) => ({ id, name })) ?? null}
         />
       </div>
+
+      {untagged.payments || untagged.hiddenGroupCount ? (
+        <Link
+          className="focus-ring mt-6 block rounded-lg border border-stone-200 bg-white p-4 hover:bg-stone-50"
+          href="/admin/shifts/vendors/untagged"
+        >
+          <span className="font-black">Payments without a vendor ({untagged.payments})</span>
+          <span className="mt-1 block text-sm text-stone-600">Give old payments a vendor, in groups.</span>
+        </Link>
+      ) : null}
+
+      {duplicates.length ? (
+        <section className="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-4">
+          <h2 className="font-black text-amber-900">Possible duplicates</h2>
+          <ul className="mt-1 divide-y divide-amber-200">
+            {duplicates.map(([first, second]) => (
+              <li className="flex flex-wrap items-center justify-between gap-2 py-3" key={`${first.id}-${second.id}`}>
+                <p className="min-w-0 break-words text-sm">
+                  <strong>{first.name}</strong> and <strong>{second.name}</strong>
+                </p>
+                <Link
+                  aria-label={`Check and merge ${first.name} and ${second.name}`}
+                  className="focus-ring rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-black"
+                  href={`/admin/shifts/vendors/merge?from=${first.id}&into=${second.id}`}
+                  prefetch={false}
+                >
+                  Check and merge
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {unchecked.length ? (
         <section className="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-5">
