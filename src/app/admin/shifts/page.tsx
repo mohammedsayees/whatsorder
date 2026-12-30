@@ -11,6 +11,7 @@ import {
   OpenShiftForm,
   OtherIncomeForm,
   PaidOutForm,
+  PaidOutVendorForm,
   UnbilledSaleForm,
   VoidOtherIncomeForm,
   VoidPaidOutForm,
@@ -32,6 +33,7 @@ import {
 import { requireRestaurantAdmin } from "@/lib/super-admin-auth";
 import { configuredMarketplaceChannels } from "@/lib/shift-reconciliation";
 import { getPaidOutBillStatuses } from "@/lib/finance-paid-out-data";
+import { getSalaryAdvancePaidOutIds, getVendorOptions } from "@/lib/vendor-data";
 import { PaidOutBillBadge } from "@/components/admin/PaidOutBillBadge";
 import { summarizeCashVariance } from "@/lib/shift-variance";
 import { detectPaymentMixup } from "@/lib/payment-mixup";
@@ -109,6 +111,16 @@ export default async function AdminShiftsPage({
     ).catch(() => null)
     : null;
 
+  const [vendors, advancePaidOutIds] = currentShift
+    ? await Promise.all([
+        currentShift.canManage ? getVendorOptions(session.restaurantId) : null,
+        getSalaryAdvancePaidOutIds(
+          session.restaurantId,
+          currentShift.paidOuts.map((paidOut) => paidOut.id)
+        )
+      ])
+    : [null, new Set<string>()];
+
   const previousShifts = previousPage.shifts;
   const filtered = Boolean(previousPage.from || previousPage.to);
   const [lateReceipts, varianceShifts, lastCount, closedDayIds] = await Promise.all([
@@ -153,9 +165,19 @@ export default async function AdminShiftsPage({
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
       <div>
-        <p className="text-sm font-bold uppercase tracking-wide text-leaf">
-          Shift operations
-        </p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm font-bold uppercase tracking-wide text-leaf">
+            Shift operations
+          </p>
+          {session.role !== "staff" ? (
+            <Link
+              className="focus-ring rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-black"
+              href="/admin/shifts/vendors"
+            >
+              Vendors
+            </Link>
+          ) : null}
+        </div>
         <h1 className="text-3xl font-black">Shift Reconciliation</h1>
         <p className="mt-2 max-w-3xl text-stone-600">
           Check cash, card, UPI and enabled delivery-platform totals, then create
@@ -428,7 +450,7 @@ export default async function AdminShiftsPage({
               </p>
               {canChangeCash ? (
                 <div className="mt-4">
-                  <PaidOutForm restaurant={session.restaurant} shiftId={currentShift.shift.id} />
+                  <PaidOutForm restaurant={session.restaurant} shiftId={currentShift.shift.id} vendors={vendors} />
                 </div>
               ) : null}
               <div className="mt-5 space-y-2">
@@ -440,7 +462,7 @@ export default async function AdminShiftsPage({
                         className={`flex items-start justify-between gap-3 rounded-lg p-3 ${voided ? "bg-stone-100 opacity-70" : "bg-stone-50"}`}
                         key={paidOut.id}
                       >
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <p className={`break-words font-bold ${voided ? "line-through" : ""}`}>{paidOut.reason}</p>
                           <p className="text-xs text-stone-500">
                             {formatDateTime(paidOut.recorded_at)}
@@ -459,7 +481,18 @@ export default async function AdminShiftsPage({
                                 <PaidOutReceiptForm paidOutId={paidOut.id} />
                               ) : null}
                               {canChangeCash ? (
-                                <VoidPaidOutForm paidOutId={paidOut.id} shiftId={currentShift.shift.id} />
+                                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
+                                  {vendors && !advancePaidOutIds.has(paidOut.id) &&
+                                    !(session.role === "staff" && paidOut.reason.startsWith("Bill: ")) ? (
+                                    <PaidOutVendorForm
+                                      hasVendor={Boolean(paidOut.vendor_id)}
+                                      paidOutId={paidOut.id}
+                                      textLocked={paidOut.reason.startsWith("Bill: ")}
+                                      vendors={vendors}
+                                    />
+                                  ) : null}
+                                  <VoidPaidOutForm paidOutId={paidOut.id} shiftId={currentShift.shift.id} />
+                                </div>
                               ) : null}
                             </>
                           )}
@@ -486,7 +519,7 @@ export default async function AdminShiftsPage({
               </p>
               {currentShift.canManage ? (
                 <div className="mt-4">
-                  <PaidOutForm kind="card" restaurant={session.restaurant} shiftId={currentShift.shift.id} />
+                  <PaidOutForm kind="card" restaurant={session.restaurant} shiftId={currentShift.shift.id} vendors={vendors} />
                 </div>
               ) : null}
               <div className="mt-5 space-y-2">
@@ -498,7 +531,7 @@ export default async function AdminShiftsPage({
                         className={`flex items-start justify-between gap-3 rounded-lg p-3 ${voided ? "bg-stone-100 opacity-70" : "bg-stone-50"}`}
                         key={paidOut.id}
                       >
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <p className={`break-words font-bold ${voided ? "line-through" : ""}`}>{paidOut.reason}</p>
                           <p className="text-xs text-stone-500">
                             {formatDateTime(paidOut.recorded_at)}
@@ -517,7 +550,17 @@ export default async function AdminShiftsPage({
                                 <PaidOutReceiptForm kind="card" paidOutId={paidOut.id} />
                               ) : null}
                               {currentShift.canManage ? (
-                                <VoidPaidOutForm kind="card" paidOutId={paidOut.id} shiftId={currentShift.shift.id} />
+                                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
+                                  {vendors ? (
+                                    <PaidOutVendorForm
+                                      hasVendor={Boolean(paidOut.vendor_id)}
+                                      kind="card"
+                                      paidOutId={paidOut.id}
+                                      vendors={vendors}
+                                    />
+                                  ) : null}
+                                  <VoidPaidOutForm kind="card" paidOutId={paidOut.id} shiftId={currentShift.shift.id} />
+                                </div>
                               ) : null}
                             </>
                           )}

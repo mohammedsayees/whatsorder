@@ -1,6 +1,6 @@
 # Vendors on paid-outs: product spec (phase 1)
 
-Status: proposed, not built (29 Dec 2026).
+Status: built (30 Dec 2026), not released. The migration is not on production yet.
 Path: staff/admin only. Nothing in the customer path or customer bundle changes.
 
 ## 1. Problem
@@ -23,11 +23,11 @@ is recorded against a named vendor, with no more work for the cashier than today
 **Never changes:** expected cash, the card terminal total, close and correction
 rules, and the text and totals in report versions that already exist.
 
-## 3. Decisions assumed
+## 3. Decisions
 
-These are recommendations. Each can be changed before the build starts.
+Built this way.
 
-| Question | This spec assumes |
+| Question | Decision |
 |---|---|
 | Can cashiers add a vendor? | Yes, by name only. It is marked "New" until a manager checks it. |
 | Which plans? | Every plan with shifts (`pos`). Finance is not required. |
@@ -74,6 +74,8 @@ rejected form leaves no vendor behind.
   salary advance.
 - An untagged "Other" paid-out has **Set vendor**, so old entries can be tagged.
   Nothing is tagged automatically from old text.
+- After the shift is closed, managers do this in a "Vendors paid" section on the
+  shift report page. It is not printed.
 
 ### 5.3 Vendors page (`/admin/shifts/vendors`, managers)
 
@@ -151,7 +153,7 @@ All are service-role only, with execute revoked from `public`, `anon` and `authe
   salary advances call the cash one, and an overload could make those calls ambiguous.
 - **`set_shift_paid_out_vendor`**: sets, changes or clears the vendor under the
   rules in section 7.
-- **`save_vendor`** and **`set_vendor_active`**: managers only. The role is
+- **`save_vendor`** and **`set_vendor_status`** (confirm, deactivate, reactivate): managers only. The role is
   checked inside the function as well as in the server action.
 - **Unbilled lists:** the vendor is loaded in the app with a second query scoped by
   restaurant. The two `get_finance_unbilled_*` functions keep their return shape.
@@ -194,10 +196,10 @@ a paid-out.
 
 | Area | Files |
 |---|---|
-| Migration | `supabase/migrations/<next>_vendors_phase1.sql` |
+| Migration | `supabase/migrations/20270125090000_vendors_phase1.sql` |
 | Vendor data and pure helpers | new `src/lib/vendor-data.ts`, `src/lib/vendors.ts` |
 | Picker | new `src/components/admin/VendorPicker.tsx` |
-| Paid-out form | `PaidOutForm` in `src/components/admin/ShiftForms.tsx` |
+| Paid-out form | `PaidOutForm` in `src/components/admin/ShiftForms.tsx`; saving and refreshing in `useStickyFormAction.ts` |
 | Paid-out actions | `src/app/admin/shifts/actions.ts` |
 | Lists | `src/app/admin/shifts/page.tsx`, `src/app/admin/shifts/[id]/report/page.tsx` |
 | Vendors page | new `src/app/admin/shifts/vendors/` (gets the `pos` check from the Shifts layout) |
@@ -215,6 +217,7 @@ a paid-out.
 - **Existing flows:** salary advance from the till, bill paid from the till, receipt
   attached to a paid-out, void before and after close.
 - **Browser, phone size:** pick a vendor, add a new one, duplicate warning, Other.
+  Run by hand against a local database for this build; not in the repo's browser suite.
 
 ## 10. Rollout
 
