@@ -9,9 +9,16 @@ import { processFinanceExtractionJob } from "@/lib/finance-extraction";
 import { FINANCE_DOCUMENT_BUCKET, inspectFinanceUpload } from "@/lib/finance-upload";
 import { requireFinancePermission } from "@/lib/finance-data";
 import { receiptPostingError, tillPaymentError } from "@/lib/finance-paid-outs";
+import { saveBillSupplier } from "@/lib/bill-vendor";
+import { FormError, formState, type FormState } from "@/lib/form-error";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { billSupplierFromForm } from "@/lib/vendors";
 
 const reviewPath = (documentId: string) => `/admin/finance/documents/${documentId}`;
+
+function refuse(message: string): never {
+  throw new FormError(message);
+}
 
 function fail(path: string, message: string): never {
   const separator = path.includes("?") ? "&" : "?";
@@ -159,15 +166,19 @@ function normalizeReviewLines(value: string) {
   return result;
 }
 
-export async function approveFinanceDocumentAction(formData: FormData) {
+/** Refused saves come back as a message, so the form keeps what was typed. */
+export async function approveFinanceDocumentAction(_previousState: FormState, formData: FormData): Promise<FormState> {
+  return formState(() => approveFinanceDocument(formData));
+}
+
+async function approveFinanceDocument(formData: FormData): Promise<never> {
   const { session } = await requireFinancePermission("approve");
   const admin = getSupabaseAdmin();
   const documentId = String(formData.get("document_id") ?? "");
-  const path = reviewPath(documentId);
-  if (!admin || !documentId) fail("/admin/finance", "Finance approval is unavailable.");
+  if (!admin || !documentId) refuse("Finance approval is unavailable.");
 
   const categoryId = String(formData.get("category_id") ?? "");
-  const supplierName = requiredText(formData.get("supplier_name"), 160) ?? "";
+  const supplier = billSupplierFromForm(formData);
   const invoiceNumber = requiredText(formData.get("invoice_number"), 100) ?? "";
   const incurredOn = String(formData.get("incurred_on") ?? "");
   const description = requiredText(formData.get("description"), 240);
@@ -178,34 +189,35 @@ export async function approveFinanceDocumentAction(formData: FormData) {
   const paymentMethod = String(formData.get("payment_method") ?? "");
   const paidOn = String(formData.get("paid_on") ?? "");
   const lines = normalizeReviewLines(String(formData.get("lines_json") ?? "[]"));
-  if (!description || !isIsoDate(incurredOn)) fail(path, "Enter a valid date and description.");
+  if (!description || !isIsoDate(incurredOn)) refuse("Enter a valid date and description.");
   if (subtotalFils === null || vatFils === null || totalFils === null || subtotalFils + vatFils !== totalFils) {
-    fail(path, "Subtotal plus VAT must exactly equal the total.");
+    refuse("Subtotal plus VAT must exactly equal the total.");
   }
-  if (!lines) fail(path, "Review the extracted line items and correct invalid amounts.");
+  if (supplier.type === "invalid") refuse(supplier.error);
+  if (!lines) refuse("Review the extracted line items and correct invalid amounts.");
   const servicePeriodStart = String(formData.get("service_period_start") ?? "");
   const servicePeriodEnd = String(formData.get("service_period_end") ?? "");
   if ((servicePeriodStart || servicePeriodEnd) &&
       (!isIsoDate(servicePeriodStart) || !isIsoDate(servicePeriodEnd) || servicePeriodEnd < servicePeriodStart)) {
-    fail(path, "Enter a valid service period, or leave both dates blank.");
+    refuse("Enter a valid service period, or leave both dates blank.");
   }
   const recurringCostId = String(formData.get("recurring_cost_id") ?? "");
-  if (recurringCostId && !/^[0-9a-f-]{36}$/i.test(recurringCostId)) fail(path, "Choose a valid recurring schedule.");
+  if (recurringCostId && !/^[0-9a-f-]{36}$/i.test(recurringCostId)) refuse("Choose a valid recurring schedule.");
   const allocation = {
     requested_service_period_start: servicePeriodStart || null,
     requested_service_period_end: servicePeriodEnd || null,
     requested_recurring_cost_id: recurringCostId || null
   };
-  if (!["unpaid", "paid", "partial"].includes(paymentStatus)) fail(path, "Choose a valid payment status.");
-  if (paymentMethod && !["cash", "card", "bank_transfer", "other"].includes(paymentMethod)) fail(path, "Choose a valid payment method.");
-  if (paymentStatus === "paid" && !isIsoDate(paidOn)) fail(path, "Paid expenses require a paid date.");
-  if (paidOn && !isIsoDate(paidOn)) fail(path, "Enter a valid paid date.");
+  if (!["unpaid", "paid", "partial"].includes(paymentStatus)) refuse("Choose a valid payment status.");
+  if (paymentMethod && !["cash", "card", "bank_transfer", "other"].includes(paymentMethod)) refuse("Choose a valid payment method.");
+  if (paymentStatus === "paid" && !isIsoDate(paidOn)) refuse("Paid expenses require a paid date.");
+  if (paidOn && !isIsoDate(paidOn)) refuse("Enter a valid paid date.");
 
   const [{ data: category }, { data: document }] = await Promise.all([
     admin.from("finance_categories").select("id").eq("id", categoryId).eq("restaurant_id", session.restaurantId).eq("is_active", true).maybeSingle(),
     admin.from("finance_documents").select("id,status,duplicate_of_document_id,shift_paid_out_id,shift_card_paid_out_id").eq("id", documentId).eq("restaurant_id", session.restaurantId).maybeSingle()
   ]);
-  if (!category || !document || document.status !== "extracted") fail(path, "This bill or category is no longer available.");
+  if (!category || !document || document.status !== "extracted") refuse("This bill or category is no longer available.");
   if (document.duplicate_of_document_id) {
     const { data: exactDuplicate } = await admin
       .from("finance_expenses")
@@ -214,7 +226,7 @@ export async function approveFinanceDocumentAction(formData: FormData) {
       .eq("source_document_id", document.duplicate_of_document_id)
       .neq("status", "void")
       .maybeSingle();
-    if (exactDuplicate) fail(path, "This exact bill file has already been posted. Use the existing expense.");
+    if (exactDuplicate) refuse("This exact bill file has already been posted. Use the existing expense.");
   }
 
   let possibleDuplicateQuery = admin
@@ -227,14 +239,15 @@ export async function approveFinanceDocumentAction(formData: FormData) {
     : possibleDuplicateQuery.eq("incurred_on", incurredOn).eq("total_fils", totalFils);
   const { data: possibleDuplicates } = await possibleDuplicateQuery.limit(1);
   if ((possibleDuplicates?.length ?? 0) > 0 && formData.get("confirm_possible_duplicate") !== "on") {
-    fail(path, "A similar expense already exists. Review the warning and explicitly confirm if this is a different bill.");
+    refuse("A similar expense already exists. Review the warning and explicitly confirm if this is a different bill.");
   }
 
   // A receipt attached at the till: post it and link it to its cash or card paid-out.
   if (document.shift_paid_out_id || document.shift_card_paid_out_id) {
     const card = Boolean(document.shift_card_paid_out_id);
     const mismatchReason = String(formData.get("mismatch_reason") ?? "").trim();
-    if (mismatchReason.length > 300) fail(path, "The mismatch reason can be up to 300 characters.");
+    if (mismatchReason.length > 300) refuse("The mismatch reason can be up to 300 characters.");
+    const supplierName = await saveBillSupplier(session, supplier) ?? "";
     const { data: receiptExpenseId, error: receiptError } = await admin.rpc(card
       ? "approve_finance_card_paid_out_receipt"
       : "approve_finance_paid_out_receipt_v2", {
@@ -255,7 +268,7 @@ export async function approveFinanceDocumentAction(formData: FormData) {
       requested_mismatch_reason: mismatchReason || null,
       event_actor_user_id: session.userId
     });
-    if (receiptError || !receiptExpenseId) fail(path, receiptPostingError(receiptError?.message));
+    if (receiptError || !receiptExpenseId) refuse(receiptPostingError(receiptError?.message));
     revalidatePath("/admin/finance");
     revalidatePath("/admin/finance/paid-outs");
     revalidatePath("/admin/shifts");
@@ -266,7 +279,8 @@ export async function approveFinanceDocumentAction(formData: FormData) {
 
   if (formData.get("pay_from_till") === "on") {
     const tillShiftId = String(formData.get("till_shift_id") ?? "");
-    if (!/^[0-9a-f-]{36}$/i.test(tillShiftId)) fail(path, "The open shift could not be found. Refresh and try again.");
+    if (!/^[0-9a-f-]{36}$/i.test(tillShiftId)) refuse("The open shift could not be found. Refresh and try again.");
+    const supplierName = await saveBillSupplier(session, supplier) ?? "";
     const { data: tillExpenseId, error: tillError } = await admin.rpc("approve_finance_document_from_till_v2", {
       ...allocation,
       target_restaurant_id: session.restaurantId,
@@ -285,7 +299,7 @@ export async function approveFinanceDocumentAction(formData: FormData) {
       allow_same_amount_paid_out: formData.get("confirm_new_paid_out") === "on",
       event_actor_user_id: session.userId
     });
-    if (tillError || !tillExpenseId) fail(path, tillPaymentError(tillError?.message));
+    if (tillError || !tillExpenseId) refuse(tillPaymentError(tillError?.message));
     revalidatePath("/admin/finance");
     revalidatePath("/admin/shifts");
     redirect(`/admin/finance?success=${encodeURIComponent("Bill saved and taken from the till. The till total is updated.")}`);
@@ -295,9 +309,10 @@ export async function approveFinanceDocumentAction(formData: FormData) {
   if (paymentStatus === "partial") {
     paidAmountFils = parseAedToFils(formData.get("paid_amount"));
     if (paidAmountFils === null || paidAmountFils >= totalFils) {
-      fail(path, "For a partial payment, enter the amount paid so far (less than the total).");
+      refuse("For a partial payment, enter the amount paid so far (less than the total).");
     }
   }
+  const supplierName = await saveBillSupplier(session, supplier) ?? "";
   const { data: expenseId, error } = await admin.rpc("approve_finance_document_v2", {
     ...allocation,
     requested_paid_amount_fils: paidAmountFils,
@@ -320,7 +335,7 @@ export async function approveFinanceDocumentAction(formData: FormData) {
   });
   if (error || !expenseId) {
     const text = error?.message ?? "";
-    fail(path, text.includes("Invalid service period") ? "Enter a valid service period, or leave both dates blank."
+    refuse(text.includes("Invalid service period") ? "Enter a valid service period, or leave both dates blank."
       : text.includes("Invalid recurring schedule") ? "Choose an active recurring schedule."
       : text.includes("Enter how much has been paid") ? "For a partial payment, enter the amount paid so far."
       : "The reviewed bill could not be posted. Check the fields and try again.");

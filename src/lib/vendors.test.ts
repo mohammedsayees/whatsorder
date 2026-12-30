@@ -3,9 +3,13 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  billSupplierFromForm,
+  choiceForName,
+  friendlyBillError,
   friendlyVendorError,
   idsFromForm,
   possibleDuplicates,
+  rememberedFor,
   paidOutPayeeFromForm,
   searchVendors,
   toVendorOptions,
@@ -149,5 +153,45 @@ describe("vendors migration", () => {
     expect(migration).not.toMatch(/on public\.vendors for (insert|update|delete|all)/);
     expect(mergeMigration).toContain("alter table public.vendor_ignored_texts enable row level security");
     expect(mergeMigration).not.toMatch(/on public\.vendor\w* for (insert|update|delete|all)/);
+  });
+});
+
+describe("vendors on bills", () => {
+  const vendors = toVendorOptions([{ id: "v1", name: "Al Noor Vegetables", otherNames: ["Noor Shop"] }], new Map());
+  it("chooses a scanned name only when it is the same", () => {
+    expect(choiceForName(vendors, "AL NOOR  vegetables")).toEqual({ type: "existing", id: "v1", name: "Al Noor Vegetables" });
+    expect(choiceForName(vendors, "noor shop")).toMatchObject({ type: "existing", id: "v1" });
+    expect(choiceForName(vendors, "Al Noor Veg")).toEqual({ type: "text", name: "Al Noor Veg" });
+    expect(choiceForName(vendors, "x".repeat(200))).toEqual({ type: "text", name: "x".repeat(160) });
+    expect(choiceForName(vendors, " ")).toEqual({ type: "none" });
+    expect(choiceForName(vendors, null)).toEqual({ type: "none" });
+  });
+
+  it("reads a chosen vendor, a new one, plain text, and an old form", () => {
+    expect(billSupplierFromForm(form({ vendor_id: id, supplier_name: "x" }))).toEqual({ type: "vendor", vendorId: id, vendorName: null });
+    expect(billSupplierFromForm(form({ vendor_id: "", vendor_name: " New  Shop " }))).toEqual({ type: "vendor", vendorId: null, vendorName: "New Shop" });
+    expect(billSupplierFromForm(form({ supplier_name: " Shop " }))).toEqual({ type: "text", supplierName: "Shop" });
+    expect(billSupplierFromForm(form({}))).toEqual({ type: "text", supplierName: null });
+    expect(billSupplierFromForm(form({ vendor_name: "x".repeat(121) })).type).toBe("invalid");
+    expect(billSupplierFromForm(form({ supplier_name: "x".repeat(161) })).type).toBe("invalid");
+  });
+
+  it("fills in the usual category, then the last one, and only active ones", () => {
+    const entry = { usualCategoryId: "usual", lastCategoryId: "last", lastPaymentMethod: "card" };
+    const memory = { byVendor: { v1: entry }, byName: { "plain shop": { ...entry, usualCategoryId: null } } };
+    const vendor = { type: "existing", id: "v1", name: "A" } as const;
+    expect(rememberedFor(memory, vendor, ["usual", "last"])).toEqual({ categoryId: "usual", usual: true, paymentMethod: "card" });
+    expect(rememberedFor(memory, vendor, ["last"])).toMatchObject({ categoryId: "last", usual: false });
+    expect(rememberedFor(memory, vendor, [])).toBeNull();
+    expect(rememberedFor(memory, { type: "text", name: "Plain  SHOP" }, ["last"])).toMatchObject({ categoryId: "last" });
+    expect(rememberedFor(memory, { type: "none" }, ["last"])).toBeNull();
+  });
+
+  it("never shows a raw database message", () => {
+    expect(friendlyBillError("This vendor is inactive. Ask a manager, or record it as Other")).toContain("save the bill without a vendor");
+    expect(friendlyBillError("This bill is matched to a shift payment")).toContain("Undo the match");
+    expect(friendlyBillError("Vendor not found")).toBe("Vendor not found");
+    expect(friendlyBillError("deadlock detected")).toContain("Try again");
+    expect(friendlyBillError('relation "x" does not exist')).toBe("The change could not be saved. Refresh and try again.");
   });
 });

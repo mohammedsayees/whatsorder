@@ -7,7 +7,10 @@ import type { FinanceCategory } from "@/lib/finance";
 import type { FinanceDocument } from "@/lib/finance-document";
 import type { OpenShiftTill, PaidOutReceiptContext } from "@/lib/finance-paid-out-data";
 import { formatFils } from "@/lib/finance";
+import { BillVendorField } from "@/components/admin/BillVendorField";
 import { FinanceTillPaymentFields } from "@/components/admin/FinanceTillPaymentFields";
+import { useStickyFormAction } from "@/components/admin/useStickyFormAction";
+import { choiceForName, rememberedFor, type SupplierMemory, type VendorChoice, type VendorOption } from "@/lib/vendors";
 
 type ReviewLine = {
   id: string;
@@ -32,7 +35,9 @@ export function FinanceBillReviewForm({
   tillOpenedAtLabel = "",
   receiptPaidOut = null,
   receiptRecordedAtLabel = "",
-  recurringCosts = []
+  recurringCosts = [],
+  vendors,
+  supplierMemory
 }: {
   categories: FinanceCategory[];
   document: FinanceDocument;
@@ -42,8 +47,16 @@ export function FinanceBillReviewForm({
   receiptPaidOut?: PaidOutReceiptContext | null;
   receiptRecordedAtLabel?: string;
   recurringCosts?: { id: string; description: string }[];
+  vendors: VendorOption[];
+  supplierMemory: SupplierMemory;
 }) {
   const extracted = document.extracted_json!;
+  const [state, onSubmit, pending] = useStickyFormAction(approveFinanceDocumentAction, {});
+  const [supplier, setSupplier] = useState<VendorChoice>(() => choiceForName(vendors, extracted.supplier_name));
+  const remembered = (choice: VendorChoice) =>
+    rememberedFor(supplierMemory, choice, categories.map((category) => category.id))?.categoryId;
+  const [categoryId, setCategoryId] = useState(remembered(supplier) ?? "");
+  const [categoryTouched, setCategoryTouched] = useState(false);
   const [lines, setLines] = useState<ReviewLine[]>(
     (extracted.lines ?? []).map((line, index) => ({
       id: `extracted-${index}`,
@@ -63,7 +76,7 @@ export function FinanceBillReviewForm({
   }
 
   return (
-    <form action={approveFinanceDocumentAction} className="space-y-5">
+    <form className="space-y-5" onSubmit={onSubmit}>
       <input name="document_id" type="hidden" value={document.id} />
       <input
         name="lines_json"
@@ -71,10 +84,20 @@ export function FinanceBillReviewForm({
         value={JSON.stringify(lines.map(({ id: _id, ...line }) => line))}
       />
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="text-sm font-bold">Supplier<input className="focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2.5" defaultValue={extracted.supplier_name ?? ""} maxLength={160} name="supplier_name" /></label>
+        <div className="sm:col-span-2">
+          <BillVendorField
+            choice={supplier}
+            nameOnBill={extracted.supplier_name}
+            onChoose={(choice) => {
+              setSupplier(choice);
+              if (!categoryTouched) setCategoryId((current) => remembered(choice) ?? current);
+            }}
+            vendors={vendors}
+          />
+        </div>
         <label className="text-sm font-bold">Invoice number<input className="focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2.5" defaultValue={extracted.invoice_number ?? ""} maxLength={100} name="invoice_number" /></label>
         <label className="text-sm font-bold">Invoice date<input className="focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2.5" defaultValue={extracted.invoice_date ?? ""} name="incurred_on" required type="date" /></label>
-        <label className="text-sm font-bold">Category<select className="focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2.5" name="category_id" required><option value="">Choose category</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+        <label className="text-sm font-bold">Category<select className="focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2.5" name="category_id" onChange={(event) => { setCategoryId(event.target.value); setCategoryTouched(true); }} required value={categoryId}><option value="">Choose category</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
         <label className="text-sm font-bold sm:col-span-2">Expense description<input className="focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2.5" defaultValue={extracted.supplier_name ? `Bill from ${extracted.supplier_name}` : "Reviewed bill"} maxLength={240} name="description" required /></label>
         <label className="text-sm font-bold">Subtotal (AED)<input className="focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2.5" defaultValue={filsInput(extracted.subtotal_fils)} inputMode="decimal" name="subtotal" required /></label>
         <label className="text-sm font-bold">Input VAT (AED)<input className="focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2.5" defaultValue={filsInput(extracted.vat_fils)} inputMode="decimal" name="vat" required /></label>
@@ -117,7 +140,8 @@ export function FinanceBillReviewForm({
       </section>
 
       {possibleDuplicate ? <label className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-bold text-amber-900"><input className="mt-1" name="confirm_possible_duplicate" type="checkbox" /> I reviewed the similar expense warning and confirm this is a different bill.</label> : null}
-      <button className="focus-ring w-full rounded-lg bg-leaf px-4 py-3 text-sm font-black text-white" type="submit">Approve and post expense</button>
+      {state.error ? <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700" role="alert">{state.error}</p> : null}
+      <button className="focus-ring w-full rounded-lg bg-leaf px-4 py-3 text-sm font-black text-white disabled:opacity-60" disabled={pending} type="submit">{pending ? "Saving…" : "Approve and post expense"}</button>
       <p className="text-center text-xs text-stone-500">AI data has no effect until this button succeeds. Approval is idempotent.</p>
     </form>
   );

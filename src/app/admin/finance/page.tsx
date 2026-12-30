@@ -7,6 +7,7 @@ import {
 } from "@/app/admin/finance/actions";
 import { uploadFinanceDocumentAction } from "@/app/admin/finance/documents/actions";
 import {
+  billPaymentActions,
   FINANCE_CLASSIFICATIONS,
   formatFils,
   type FinanceClassification
@@ -21,6 +22,8 @@ import {
 import { FINANCE_REVIEWED_DOCUMENT_LIMIT, getFinanceDocuments } from "@/lib/finance-document-data";
 import { formatRestaurantDateTime } from "@/lib/date-time";
 import { countUnbilledPaidOuts, paidOutLinkingAvailable } from "@/lib/finance-paid-out-data";
+import { getVendorOptions } from "@/lib/vendor-data";
+import { BillActions } from "@/components/admin/BillActions";
 import { requireRestaurantAdmin } from "@/lib/super-admin-auth";
 import { SimpleFinanceHome } from "@/components/admin/SimpleFinanceHome";
 import { setFinanceModeAction } from "@/app/admin/finance/mode/actions";
@@ -65,7 +68,7 @@ export default async function AdminFinancePage({
 
   // Simple mode is the default for everyone; owners/admins can opt into advanced.
   if ((await getFinanceMode(session)) === "simple") {
-    const [simpleDocuments, simpleExpenses, simpleUnbilled, simpleSetup] = await Promise.all([
+    const [simpleDocuments, simpleExpenses, simpleUnbilled, simpleSetup, simpleVendors] = await Promise.all([
       access.view ? getFinanceDocuments(session.restaurantId) : Promise.resolve([]),
       access.view ? getFinanceExpenses(session.restaurantId) : Promise.resolve([]),
       access.approve
@@ -75,7 +78,8 @@ export default async function AdminFinancePage({
         : Promise.resolve(null),
       access.manage_recurring || access.manage_costing
         ? getFinanceSetupStatus(session.restaurantId).catch(() => null)
-        : Promise.resolve(null)
+        : Promise.resolve(null),
+      access.approve ? getVendorOptions(session.restaurantId) : null
     ]);
     return (
       <SimpleFinanceHome
@@ -87,6 +91,7 @@ export default async function AdminFinancePage({
         expenses={simpleExpenses}
         success={query.success}
         unbilledTillCount={simpleUnbilled}
+        vendors={simpleVendors ?? []}
       />
     );
   }
@@ -104,7 +109,7 @@ export default async function AdminFinancePage({
     );
   }
 
-  const [categories, expenses, recurring, documents, unbilledPaidOutCount] = await Promise.all([
+  const [categories, expenses, recurring, documents, unbilledPaidOutCount, vendors] = await Promise.all([
     getFinanceCategories(session.restaurantId),
     getFinanceExpenses(session.restaurantId),
     getFinanceRecurringCosts(session.restaurantId),
@@ -113,7 +118,8 @@ export default async function AdminFinancePage({
       ? paidOutLinkingAvailable(session)
         .then((available) => available ? countUnbilledPaidOuts(session.restaurantId) : null)
         .catch(() => null)
-      : Promise.resolve(null)
+      : Promise.resolve(null),
+    access.approve ? getVendorOptions(session.restaurantId) : null
   ]);
   const approved = expenses.filter((expense) => expense.status === "approved");
   const totals = approved.reduce(
@@ -200,7 +206,17 @@ export default async function AdminFinancePage({
                 <div>
                   <div className="flex flex-wrap items-center gap-2"><h3 className="font-black text-ink">{expense.description}</h3><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${expense.status === "approved" ? "bg-emerald-100 text-emerald-800" : expense.status === "void" ? "bg-stone-100 text-stone-500" : "bg-amber-100 text-amber-800"}`}>{expense.status}</span></div>
                   <p className="mt-1 text-sm text-stone-500">{expense.incurred_on} · {expense.finance_categories?.name ?? "Unknown category"}{expense.supplier_name ? ` · ${expense.supplier_name}` : ""}</p>
-                  <p className="mt-1 text-xs text-stone-500">{classificationLabels[expense.finance_categories?.classification ?? "other"]} · {expense.payment_status}</p>
+                  <p className="mt-1 text-xs text-stone-500">{classificationLabels[expense.finance_categories?.classification ?? "other"]} · {expense.payment_status}{expense.status === "void" ? "" : expense.vendors ? ` · Vendor: ${expense.vendors.name}` : " · No vendor"}</p>
+                  {access.approve && expense.status !== "void" ? (
+                    <BillActions
+                      amount={formatFils(Number(expense.total_fils))}
+                      billId={expense.id}
+                      hasVendor={Boolean(expense.vendors)}
+                      {...billPaymentActions(expense)}
+                      title={expense.supplier_name ?? expense.description}
+                      vendors={vendors ?? []}
+                    />
+                  ) : null}
                 </div>
                 <div className="flex items-center justify-between gap-3 sm:justify-end"><p className="text-lg font-black">{formatFils(Number(expense.total_fils))}</p>{access.approve && expense.status !== "void" ? <div className="flex gap-2">{expense.status === "draft" ? <form action={transitionFinanceExpenseAction}><input name="expense_id" type="hidden" value={expense.id} /><button className="focus-ring rounded-lg bg-leaf px-3 py-2 text-xs font-black text-white" name="status" value="approved">Approve</button></form> : null}<form action={transitionFinanceExpenseAction}><input name="expense_id" type="hidden" value={expense.id} /><button className="focus-ring rounded-lg border border-red-200 px-3 py-2 text-xs font-black text-red-700" name="status" value="void">Void</button></form></div> : null}</div>
               </article>

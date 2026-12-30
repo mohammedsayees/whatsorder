@@ -35,6 +35,7 @@ export type LinkCandidate = {
   id: string;
   total_fils: number;
   incurred_on: string;
+  vendor?: { id: string } | null;
 };
 
 function dayDistance(first: string, second: string) {
@@ -42,13 +43,16 @@ function dayDistance(first: string, second: string) {
 }
 
 // Best matches first: exact amount, then closest amount, then closest date.
+// Bills of the paid-out's vendor go before all others, leaving a few places so
+// that the right bill still shows when it has no vendor yet.
 export function rankLinkCandidates<T extends LinkCandidate>(
   candidates: T[],
   paidOutFils: number,
   businessDate: string,
-  limit = 10
+  limit = 10,
+  vendorId: string | null = null
 ): T[] {
-  return candidates
+  const ranked = candidates
     .map((candidate) => ({
       candidate,
       amountGap: Math.abs(candidate.total_fils - paidOutFils),
@@ -59,8 +63,12 @@ export function rankLinkCandidates<T extends LinkCandidate>(
       first.dateGap - second.dateGap ||
       first.candidate.id.localeCompare(second.candidate.id)
     )
-    .slice(0, limit)
     .map((entry) => entry.candidate);
+  const same = ranked.filter((candidate) => vendorId !== null && candidate.vendor?.id === vendorId);
+  const others = ranked.filter((candidate) => !same.includes(candidate));
+  const forOthers = Math.min(3, others.length, limit);
+  const first = same.slice(0, limit - forOthers);
+  return [...first, ...others.slice(0, limit - first.length)];
 }
 
 export function formatDifference(differenceFils: number, format: (fils: number) => string) {

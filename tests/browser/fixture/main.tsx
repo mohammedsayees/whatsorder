@@ -23,6 +23,10 @@ import { CartProvider } from "@/components/customer/CartProvider";
 import { FeedbackForm } from "@/components/staff/FeedbackForm";
 import { PaidOutForm } from "@/components/admin/ShiftForms";
 import { UntaggedPaidOuts } from "@/components/admin/UntaggedPaidOuts";
+import { BillActions } from "@/components/admin/BillActions";
+import { MarkBillPaidForm } from "@/components/admin/MarkBillPaidForm";
+import { LinkBillForm } from "@/components/admin/PaidOutMatchForms";
+import { SimpleBillForm } from "@/components/admin/SimpleBillForm";
 import { MergeVendorsForm } from "@/components/admin/MergeVendorsForm";
 import { toVendorOptions } from "@/lib/vendors";
 import type { MenuCategory, MenuItem, MenuOptionCatalog, MenuWithCategories } from "@/lib/types";
@@ -90,6 +94,23 @@ function PromoFixture() {
   <p data-testid="discount">{discount}</p><p data-testid="total">{subtotal - discount}</p></>;
 }
 const vendorId = (n: number) => `4a000000-0000-4000-8000-00000000000${n}`;
+const billCategories = [{ id: "cat-food", name: "Ingredients & packaging" }, { id: "cat-power", name: "Utilities" }, { id: "cat-rent", name: "Rent" }];
+const billMemory = {
+ byVendor: {
+  [vendorId(1)]: { usualCategoryId: "cat-food", lastCategoryId: "cat-rent", lastPaymentMethod: "card" },
+  [vendorId(2)]: { usualCategoryId: null, lastCategoryId: "cat-power", lastPaymentMethod: null }
+ },
+ byName: {}
+};
+const linkCandidate = (id: string, total: number, vendor: { id: string; name: string } | null) => ({
+ id, description: "Bill", supplier_name: vendor?.name ?? "Text only", incurred_on: "2026-12-24", total_fils: total,
+ status: "approved" as const, payment_method: null, invoice_number: id, vendor
+});
+const linkCandidates = [
+ linkCandidate("1033", 21000, { id: vendorId(1), name: "Al Noor Vegetables" }),
+ linkCandidate("77", 21000, { id: vendorId(2), name: "City Gas" }),
+ linkCandidate("78", 20000, null)
+];
 const fixtureVendors = toVendorOptions(
  [{ id: vendorId(1), name: "Al Noor Vegetables", otherNames: ["Noor Shop"] }, { id: vendorId(2), name: "City Gas" }],
  new Map([[vendorId(2), "2026-12-20T08:00:00Z"]])
@@ -126,8 +147,17 @@ function Fixture() {
  if (mode === "staff-feedback") return <main style={{ maxWidth: 420, padding: 20 }}><FeedbackForm token="staffTokenAAAAAAAAAAAAAAAAAAAAAAAA" /></main>;
  if (mode === "vendor-paid-out") return <main style={{ padding: 16 }}><PaidOutForm restaurant={demoRestaurant} shiftId="shift-a" vendors={fixtureVendors} /></main>;
  if (mode === "vendor-untagged") return <main style={{ padding: 16 }}><UntaggedFixture /></main>;
+ if (mode === "bill-new" || mode === "bill-scan") {
+  const similar = new URLSearchParams(location.search).get("name");
+  return <main style={{ padding: 16 }}><SimpleBillForm canApprove categories={billCategories} kind={mode === "bill-new" ? "manual" : "document"} documentId="doc"
+   defaults={similar ? { supplier: similar, totalFils: 42000, vatFils: 0 } : {}} supplierMemory={billMemory} today="2026-12-30" vendors={fixtureVendors} /></main>;
+ }
+ if (mode === "bill-actions") return <main style={{ padding: 16 }}><BillActions amount="AED 310.00" billId="bill-a" canMarkPaid={false} canUndoPaid hasVendor={false} title="Pack World LLC" vendors={fixtureVendors} /></main>;
+ if (mode === "bill-paid") return <main style={{ padding: 16 }}><MarkBillPaidForm billId="bill-a" returnVendorId={null} today="2026-12-30" /></main>;
+ if (mode === "bill-link") return <main style={{ padding: 16 }}><LinkBillForm candidates={linkCandidates} vendor={{ id: vendorId(1), name: "Al Noor Vegetables" }}
+  paidOut={{ kind: "cash", paidOutId: "paid-a", shiftId: "shift-a", shiftStatus: "closed", amountFils: 21000, reason: "al noor veg", recordedAt: "2026-12-23T05:20:00Z", businessDate: "2026-12-23" }} /></main>;
  if (mode === "vendor-merge") return <main style={{ padding: 16 }}><MergeVendorsForm restaurant={demoRestaurant}
-  duplicate={{ id: vendorId(3), name: "Al Noor Veg", payments: 42, amount: 6310, isActive: true }} kept={{ id: vendorId(1), name: "Al Noor Vegetables", payments: 96, amount: 14860, isActive: true }} /></main>;
+  duplicate={{ id: vendorId(3), name: "Al Noor Veg", payments: 42, amount: 6310, bills: 5, isActive: true }} kept={{ id: vendorId(1), name: "Al Noor Vegetables", payments: 96, amount: 14860, bills: 0, isActive: true }} /></main>;
  if (mode === "promo") return <PromoFixture />;
  if (mode === "item-sheet") return <ItemSheetFixture />;
  if (mode === "group") return <CartProvider restaurantSlug="group-fixture">

@@ -1,6 +1,6 @@
 # Vendor history, merging and bills: product spec (phase 2)
 
-Status: 2A built, its migration applied to production, not released (30 Dec 2026). 2B proposed, not built.
+Status: 2A released 30 Dec 2026. 2B built, its migration not applied to production, not released.
 Builds on `docs/VENDORS_PHASE1.md`, released 30 Dec 2026.
 Path: staff/admin only. Nothing in the customer path or customer bundle changes.
 
@@ -141,6 +141,8 @@ Finance paid-outs.
 - The bill keeps `supplier_name` as text, filled with the vendor's name when
   saved. Existing screens and reports that read it keep working.
 
+- If a save is refused, the form shows why and keeps everything typed.
+
 Supplier names on ingredient prices stay as text in this phase.
 
 ### 6.2 Saved bills
@@ -150,7 +152,10 @@ Supplier names on ingredient prices stay as text in this phase.
 - **Mark as paid** on an approved, unpaid bill: date (not in the future) and method:
   bank transfer, card, cash not from the till, or other. Cash from the till is not
   offered; the help text says to use Paid-outs so the till stays correct.
-- **Undo paid** puts such a bill back to unpaid, unless it is matched to a paid-out.
+- **Undo paid** puts any approved, paid bill back to unpaid, unless it is matched to
+  a paid-out. It is not limited to bills paid with the button.
+- Finance home also lists older unpaid bills under the latest ten, so they can still
+  be marked as paid.
 - Partly paid bills have no button in this phase. Marking one as fully paid would
   move the earlier payment to the new date in the cash report. Phase 3 solves this
   by storing each payment.
@@ -158,16 +163,17 @@ Supplier names on ingredient prices stay as text in this phase.
 ### 6.3 Matching a bill to a paid-out
 
 - If only one side has a vendor, the other side gets it.
-- If both have different vendors, the page warns and the approver may continue.
-  Neither side is changed.
+- If both have different vendors, the page warns and the approver must tick "Yes,
+  this is the right bill". The server checks this too. Neither side is changed.
 - Bills of the same vendor are listed first among the suggested matches.
 - Paying a bill from the till uses the bill's vendor. Phase 1 matched by name.
 
 ### 6.4 Bills on the vendor page
 
-Shown only to people with Finance "view":
+Shown above Payments, only to people with Finance "view":
 
-- **Paid other ways:** payments on approved bills that are not matched to a paid-out.
+- **Paid other ways:** payments on approved bills that are not matched to a paid-out,
+  for this year.
 - **Not paid yet:** number and total of approved unpaid bills. Partly paid bills are
   listed with total and paid so far, or "amount paid not recorded".
 - **Bills:** date, invoice number, total, status, and a link to the scanned file.
@@ -242,6 +248,7 @@ redefining them all:
 - `finance_pay_expense_from_till` uses `vendor_id`.
 - New `set_finance_expense_vendor`, `mark_finance_expense_paid` and
   `undo_finance_expense_paid`.
+- New `get_vendor_bills` (vendor page) and `resolve_bill_vendor` (the name to save).
 - `merge_vendors` also moves bills.
 - `getSupplierMemory` looks up by vendor first, then by name.
 - **Existing bills** get a vendor in the migration only on an exact name match.
@@ -287,9 +294,10 @@ Reuse `finance_audit_events`. Bill changes are already recorded by a trigger. Ad
 | Old paid-outs form | `src/components/admin/UntaggedPaidOuts.tsx` |
 | Slow page changes | `src/components/admin/RedrawAfterNavigation.tsx`: without it, a page with a long list could stay undrawn for up to 15 seconds |
 | Data and helpers | `src/lib/vendor-data.ts`, `src/lib/vendors.ts` |
-| Picker | `src/components/admin/VendorPicker.tsx`, reused as it is |
+| Picker | `src/components/admin/VendorPicker.tsx`, shared; bills may also keep plain text |
 | Bill forms | `SimpleBillForm.tsx`, `FinanceBillReviewForm.tsx`, `finance/new/page.tsx`, `finance/documents/[documentId]/page.tsx`, `finance/paid-outs/page.tsx` |
 | Bill actions | `finance/actions.ts`, `finance/documents/actions.ts`, `finance/paid-outs/actions.ts` |
+| New bill parts | `BillVendorField.tsx`, `FullBillForm.tsx`, `BillActions.tsx`, `MarkBillPaidForm.tsx`, `PaidOutMatchForms.tsx`, `VendorBillsSection.tsx`, `finance/bills/`, `src/lib/bill-vendor.ts`, `src/lib/form-error.ts` |
 | Bill lists | `finance/page.tsx`, `SimpleFinanceHome.tsx`, `src/lib/finance-data.ts` |
 
 ## 10. Tests

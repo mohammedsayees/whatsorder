@@ -12,12 +12,19 @@ import {
   type FinanceClassification,
   type FinanceFrequency
 } from "@/lib/finance";
+import { saveBillSupplier } from "@/lib/bill-vendor";
 import { requireFinancePermission } from "@/lib/finance-data";
 import { tillPaymentError } from "@/lib/finance-paid-outs";
+import { FormError, formState, type FormState } from "@/lib/form-error";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { billSupplierFromForm } from "@/lib/vendors";
 
 function fail(path: string, message: string): never {
   redirect(`${path}?error=${encodeURIComponent(message)}`);
+}
+
+function refuse(message: string): never {
+  throw new FormError(message);
 }
 
 function unavailable(path: string): never {
@@ -49,15 +56,19 @@ async function recurringBelongsToRestaurant(recurringId: string, restaurantId: s
   return Boolean(data);
 }
 
-export async function createFinanceExpenseAction(formData: FormData) {
+/** Refused saves come back as a message, so the form keeps what was typed. */
+export async function createFinanceExpenseAction(_previousState: FormState, formData: FormData): Promise<FormState> {
+  return formState(() => createFinanceExpense(formData));
+}
+
+async function createFinanceExpense(formData: FormData): Promise<never> {
   const { session, access } = await requireFinancePermission("create");
   const admin = getSupabaseAdmin();
-  const path = "/admin/finance/new";
-  if (!admin) unavailable(path);
+  if (!admin) refuse("Finance is unavailable. Try again later.");
 
   const categoryId = String(formData.get("category_id") ?? "");
   const description = requiredText(formData.get("description"), 240);
-  const supplierName = requiredText(formData.get("supplier_name"), 160);
+  const supplier = billSupplierFromForm(formData);
   const incurredOn = String(formData.get("incurred_on") ?? "");
   const amountFils = parseAedToFils(formData.get("amount"));
   const vatInclusive = checked(formData, "vat_inclusive");
@@ -70,30 +81,28 @@ export async function createFinanceExpenseAction(formData: FormData) {
   const recurringCostId = String(formData.get("recurring_cost_id") ?? "");
 
   if (!description || !isIsoDate(incurredOn) || amountFils === null) {
-    fail(path, "Enter a valid date, description, and positive AED amount.");
+    refuse("Enter a valid date, description, and positive AED amount.");
   }
   if (!(await categoryBelongsToRestaurant(categoryId, session.restaurantId))) {
-    fail(path, "Choose an active expense category.");
+    refuse("Choose an active expense category.");
   }
-  if (!supplierName && String(formData.get("supplier_name") ?? "").trim()) {
-    fail(path, "Supplier names can be up to 160 characters.");
-  }
+  if (supplier.type === "invalid") refuse(supplier.error);
   if (!["unpaid", "paid", "partial"].includes(paymentStatus)) {
-    fail(path, "Choose a valid payment status.");
+    refuse("Choose a valid payment status.");
   }
   if (paymentMethod && !["cash", "card", "bank_transfer", "other"].includes(paymentMethod)) {
-    fail(path, "Choose a valid payment method.");
+    refuse("Choose a valid payment method.");
   }
   if (paymentStatus === "paid" && !isIsoDate(paidOn)) {
-    fail(path, "Paid expenses require a valid paid date.");
+    refuse("Paid expenses require a valid paid date.");
   }
-  if (paidOn && !isIsoDate(paidOn)) fail(path, "Enter a valid paid date.");
+  if (paidOn && !isIsoDate(paidOn)) refuse("Enter a valid paid date.");
   if ((servicePeriodStart || servicePeriodEnd) &&
       (!isIsoDate(servicePeriodStart) || !isIsoDate(servicePeriodEnd) || servicePeriodEnd < servicePeriodStart)) {
-    fail(path, "Enter a valid service period, or leave both dates blank.");
+    refuse("Enter a valid service period, or leave both dates blank.");
   }
   if (recurringCostId && !(await recurringBelongsToRestaurant(recurringCostId, session.restaurantId))) {
-    fail(path, "Choose an active recurring schedule.");
+    refuse("Choose an active recurring schedule.");
   }
 
   let subtotalFils: number;
@@ -107,15 +116,16 @@ export async function createFinanceExpenseAction(formData: FormData) {
   } else {
     const rawVat = String(formData.get("vat_amount") ?? "").trim();
     inputVatFils = rawVat ? (parseAedToFils(rawVat) ?? -1) : 0;
-    if (inputVatFils < 0) fail(path, "Enter a valid VAT amount, or leave it blank.");
+    if (inputVatFils < 0) refuse("Enter a valid VAT amount, or leave it blank.");
     subtotalFils = amountFils;
     totalFils = subtotalFils + inputVatFils;
   }
 
   if (formData.get("pay_from_till") === "on") {
-    if (!access.approve) fail(path, "Paying a bill from the till requires Finance approval permission.");
+    if (!access.approve) refuse("Paying a bill from the till requires Finance approval permission.");
     const tillShiftId = String(formData.get("till_shift_id") ?? "");
-    if (!/^[0-9a-f-]{36}$/i.test(tillShiftId)) fail(path, "The open shift could not be found. Refresh and try again.");
+    if (!/^[0-9a-f-]{36}$/i.test(tillShiftId)) refuse("The open shift could not be found. Refresh and try again.");
+    const supplierName = await saveBillSupplier(session, supplier);
     const { error: tillError } = await admin.rpc("create_finance_expense_from_till", {
       target_restaurant_id: session.restaurantId,
       requested_category_id: categoryId,
@@ -133,7 +143,7 @@ export async function createFinanceExpenseAction(formData: FormData) {
       allow_same_amount_paid_out: formData.get("confirm_new_paid_out") === "on",
       event_actor_user_id: session.userId
     });
-    if (tillError) fail(path, tillPaymentError(tillError.message));
+    if (tillError) refuse(tillPaymentError(tillError.message));
     revalidatePath("/admin/finance");
     revalidatePath("/admin/shifts");
     redirect(`/admin/finance?success=${encodeURIComponent("Bill saved and taken from the till. The till total is updated.")}`);
@@ -144,12 +154,13 @@ export async function createFinanceExpenseAction(formData: FormData) {
   if (paymentStatus === "partial") {
     paidAmountFils = parseAedToFils(formData.get("paid_amount"));
     if (paidAmountFils === null || paidAmountFils >= totalFils) {
-      fail(path, "For a partial payment, enter the amount paid so far (less than the total).");
+      refuse("For a partial payment, enter the amount paid so far (less than the total).");
     }
   }
 
   const status = requestedStatus === "approved" && access.approve ? "approved" : "draft";
   const now = new Date().toISOString();
+  const supplierName = await saveBillSupplier(session, supplier);
   const { error } = await admin.from("finance_expenses").insert({
     restaurant_id: session.restaurantId,
     category_id: categoryId,
@@ -173,7 +184,7 @@ export async function createFinanceExpenseAction(formData: FormData) {
     approved_by: status === "approved" ? session.userId : null,
     approved_at: status === "approved" ? now : null
   });
-  if (error) fail(path, "The expense could not be saved. Check the fields and try again.");
+  if (error) refuse("The expense could not be saved. Check the fields and try again.");
 
   revalidatePath("/admin/finance");
   redirect(`/admin/finance?success=${encodeURIComponent(status === "approved" ? "Bill saved." : "Bill saved – a manager will check it.")}`);
