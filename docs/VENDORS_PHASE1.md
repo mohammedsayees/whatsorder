@@ -1,6 +1,6 @@
 # Vendors on paid-outs: product spec (phase 1)
 
-Status: built (30 Dec 2026). The migration is on production; the code is not merged yet.
+Status: released 30 Dec 2026. Next: `docs/VENDORS_PHASE2.md`.
 Path: staff/admin only. Nothing in the customer path or customer bundle changes.
 
 ## 1. Problem
