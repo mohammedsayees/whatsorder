@@ -586,6 +586,8 @@ export type ShiftCashPaidOut = {
   voided_at?: string | null;
   voided_by_user_id?: string | null;
   void_reason?: string | null;
+  vendor_id?: string | null;
+  vendor_note?: string | null;
 };
 
 /** Same shape as a cash paid-out; paid with the business card, not the till. */

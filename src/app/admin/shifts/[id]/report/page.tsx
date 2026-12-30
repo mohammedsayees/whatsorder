@@ -19,7 +19,8 @@ import { otherIncomeCategoryLabels, otherIncomePaymentLabels } from "@/lib/busin
 import type { ShiftCloseReportSnapshot } from "@/lib/types";
 import { getPaidOutBillStatuses } from "@/lib/finance-paid-out-data";
 import { PaidOutBillBadge } from "@/components/admin/PaidOutBillBadge";
-import { VoidPaidOutForm } from "@/components/admin/ShiftForms";
+import { PaidOutVendorForm, VoidPaidOutForm } from "@/components/admin/ShiftForms";
+import { getClosedShiftVendorPaidOuts, getVendorOptions } from "@/lib/vendor-data";
 import {
   getClosedShiftPaidOuts,
   getReportCustomerNames,
@@ -125,6 +126,13 @@ export default async function ShiftCloseReportPage({
     shiftPaidOuts.paidOuts.filter((paidOut) => !paidOut.voided_at).map((paidOut) => paidOut.id)
   ).catch(() => null);
   const canVoidPaidOuts = view.canCorrect && !shiftPaidOuts.businessDayClosed;
+  // Managers can still say who was paid after close: no total or report changes.
+  const [vendorPaidOuts, vendors] = view.canCorrect
+    ? await Promise.all([
+        getClosedShiftVendorPaidOuts(session.restaurantId, id),
+        getVendorOptions(session.restaurantId)
+      ])
+    : [null, null];
 
   if (view.reports.length === 0) {
     return (
@@ -686,7 +694,7 @@ export default async function ShiftCloseReportPage({
                     ) : (
                       <>
                         {paidOutBillStatuses ? <PaidOutBillBadge status={paidOutBillStatuses.get(paidOut.id) ?? "none"} /> : null}
-                        {canVoidPaidOuts ? <VoidPaidOutForm closedShift paidOutId={paidOut.id} shiftId={id} /> : null}
+                        {canVoidPaidOuts ? <div className="mt-2"><VoidPaidOutForm closedShift paidOutId={paidOut.id} shiftId={id} /></div> : null}
                       </>
                     )}
                   </div>
@@ -694,6 +702,36 @@ export default async function ShiftCloseReportPage({
                 </li>
               );
             })}
+          </ul>
+        </section>
+      ) : null}
+
+      {vendors && vendorPaidOuts?.length ? (
+        <section className="mt-4 rounded-lg border border-stone-200 bg-white p-4 print:hidden">
+          <h2 className="text-lg font-black">Vendors paid</h2>
+          <p className="mt-1 text-xs text-stone-500">
+            Set or correct who was paid. This changes vendor totals only: the report, its
+            wording and any linked bill stay as they are.
+          </p>
+          <ul className="mt-3 space-y-2">
+            {vendorPaidOuts.map((paidOut) => (
+              <li className="flex items-start justify-between gap-3 rounded-lg bg-stone-50 p-3" key={paidOut.id}>
+                <div className="min-w-0 flex-1">
+                  <p className="break-words text-sm font-bold">{paidOut.vendor?.name ?? "No vendor"}</p>
+                  <p className="mb-2 break-words text-xs text-stone-500">
+                    {paidOut.kind === "card" ? "Card" : "Cash"} · {dateTime(paidOut.recordedAt)} · Recorded as “{paidOut.reason}”
+                  </p>
+                  <PaidOutVendorForm
+                    hasVendor={Boolean(paidOut.vendor)}
+                    kind={paidOut.kind}
+                    paidOutId={paidOut.id}
+                    textLocked
+                    vendors={vendors}
+                  />
+                </div>
+                <span className="shrink-0 text-sm font-black">{money(paidOut.amount)}</span>
+              </li>
+            ))}
           </ul>
         </section>
       ) : null}

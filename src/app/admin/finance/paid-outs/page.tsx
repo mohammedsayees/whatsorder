@@ -16,6 +16,7 @@ import {
   paidOutLinkingAvailable,
   type UnbilledPaidOut
 } from "@/lib/finance-paid-out-data";
+import { getPaidOutVendors } from "@/lib/vendor-data";
 import { formatDifference } from "@/lib/finance-paid-outs";
 import { formatRestaurantShortDateTime } from "@/lib/date-time";
 
@@ -49,11 +50,13 @@ export default async function FinancePaidOutsPage({
     getFinanceCategories(session.restaurantId),
     getRecentPaidOutLinks(session.restaurantId)
   ]);
-  const [pendingReceipts, pendingCardReceipts] = await Promise.all([
+  const [pendingReceipts, pendingCardReceipts, cashVendors, cardVendors] = await Promise.all([
     getPendingPaidOutReceipts(session.restaurantId, unbilled.map((paidOut) => paidOut.paidOutId))
       .catch(() => new Map<string, string>()),
     getPendingPaidOutReceipts(session.restaurantId, unbilledCard.map((paidOut) => paidOut.paidOutId), "card")
-      .catch(() => new Map<string, string>())
+      .catch(() => new Map<string, string>()),
+    getPaidOutVendors(session.restaurantId, unbilled.map((paidOut) => paidOut.paidOutId), "cash"),
+    getPaidOutVendors(session.restaurantId, unbilledCard.map((paidOut) => paidOut.paidOutId), "card")
   ]);
   const dateTime = (value: string) => formatRestaurantShortDateTime(value, session.restaurant);
   const now = Date.now();
@@ -62,12 +65,18 @@ export default async function FinancePaidOutsPage({
     const ageDays = Math.floor((now - Date.parse(paidOut.recordedAt)) / 86_400_000);
     const candidates = candidatesForPaidOut(pool, paidOut);
     const receiptId = (paidOut.kind === "card" ? pendingCardReceipts : pendingReceipts).get(paidOut.paidOutId);
+    const vendor = (paidOut.kind === "card" ? cardVendors : cashVendors).get(paidOut.paidOutId);
+    // Only pre-pick a category that is still offered.
+    const vendorCategory = categories.some((category) => category.id === vendor?.defaultCategoryId)
+      ? vendor?.defaultCategoryId ?? ""
+      : "";
     const method = paidOut.kind === "card" ? "by card" : "in cash";
     return (
       <article className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm" key={`${paidOut.kind}-${paidOut.paidOutId}`}>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <h3 className="break-words font-black">{paidOut.reason}</h3>
+            {vendor ? <p className="mt-1 break-words text-sm font-bold text-leaf">Vendor: {vendor.name}</p> : null}
             <p className="mt-1 text-sm text-stone-500">
               {dateTime(paidOut.recordedAt)} · business day {paidOut.businessDate} · shift {paidOut.shiftStatus}
             </p>
@@ -127,13 +136,13 @@ export default async function FinancePaidOutsPage({
               <input name="paid_out_id" type="hidden" value={paidOut.paidOutId} />
               <input name="kind" type="hidden" value={paidOut.kind} />
               <label className="text-sm font-bold">Category
-                <select className={input} name="category_id" required>
+                <select className={input} defaultValue={vendorCategory} name="category_id" required>
                   <option value="">Choose category</option>
                   {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
                 </select>
               </label>
               <label className="text-sm font-bold">Supplier (optional)
-                <input className={input} maxLength={160} name="supplier_name" />
+                <input className={input} defaultValue={vendor?.name ?? ""} maxLength={160} name="supplier_name" />
               </label>
               <label className="text-sm font-bold sm:col-span-2">Description
                 <input className={input} defaultValue={paidOut.reason.slice(0, 240)} maxLength={240} name="description" />

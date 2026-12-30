@@ -12,12 +12,16 @@ import {
   closeShiftAction,
   declareCashCountAction,
   openShiftAction,
+  setPaidOutVendorAction,
   voidOtherIncomeAction,
   voidShiftCardPaidOutAction,
   voidShiftPaidOutAction,
   type ShiftActionState
 } from "@/app/admin/shifts/actions";
+import { emptyPayee, PayeeFields, VendorPicker, type PayeeValues } from "@/components/admin/VendorPicker";
+import { useStickyFormAction } from "@/components/admin/useStickyFormAction";
 import { formatCurrency } from "@/lib/currency";
+import type { VendorOption } from "@/lib/vendors";
 import {
   denominationsFor,
   denominationTotalMinor,
@@ -258,34 +262,37 @@ export function OpenShiftForm({
 export function PaidOutForm({
   restaurant,
   shiftId,
+  vendors,
   kind = "cash"
 }: {
   restaurant: Restaurant;
   shiftId: string;
+  /** Null: vendors couldn't be loaded, so only a free-text reason is offered. */
+  vendors: VendorOption[] | null;
   /** "card": a supplier paid with the business card; never touches the till. */
   kind?: "cash" | "card";
 }) {
-  const [state, action, pending] = useActionState(
+  const [state, onSubmit, pending] = useStickyFormAction(
     kind === "card" ? addShiftCardPaidOutAction : addShiftPaidOutAction,
     initialState
   );
   // Controlled so the values survive a duplicate warning round-trip (React
   // resets uncontrolled form fields after every action).
   const [amount, setAmount] = useState("");
-  const [reason, setReason] = useState("");
+  const [payee, setPayee] = useState<PayeeValues>(emptyPayee);
   const [handledState, setHandledState] = useState(state);
   if (state !== handledState) {
     setHandledState(state);
     if (state.success) {
       setAmount("");
-      setReason("");
+      setPayee(emptyPayee);
     }
   }
 
   return (
-    <form action={action} className="flex flex-wrap items-end gap-3">
+    <form onSubmit={onSubmit} className="space-y-4">
       <input name="shift_id" type="hidden" value={shiftId} />
-      <label className="min-w-[130px] flex-1 text-sm font-bold text-stone-700">
+      <label className="block text-sm font-bold text-stone-700">
         Amount
         <input
           className="focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2.5"
@@ -299,18 +306,27 @@ export function PaidOutForm({
           value={amount}
         />
       </label>
-      <label className="min-w-[200px] flex-[2] text-sm font-bold text-stone-700">
-        Reason
-        <input
-          className="focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2.5"
-          maxLength={300}
-          name="reason"
-          onChange={(event) => setReason(event.target.value)}
-          placeholder={kind === "card" ? "e.g. meat supplier invoice 1043" : "e.g. emergency milk purchase"}
-          required
-          value={reason}
+      {vendors ? (
+        <PayeeFields
+          onChange={setPayee}
+          otherHelp="For anything that isn't a vendor. Pay salary advances from Staff."
+          values={payee}
+          vendors={vendors}
         />
-      </label>
+      ) : (
+        <label className="block text-sm font-bold text-stone-700">
+          Reason
+          <input
+            className="focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2.5"
+            maxLength={300}
+            name="reason"
+            onChange={(event) => setPayee({ ...payee, reason: event.target.value })}
+            placeholder={kind === "card" ? "e.g. meat supplier invoice 1043" : "e.g. emergency milk purchase"}
+            required
+            value={payee.reason}
+          />
+        </label>
+      )}
       {state.duplicateWarning ? (
         <div className="w-full rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="alert">
           <p className="font-bold">{state.duplicateWarning}</p>
@@ -321,16 +337,85 @@ export function PaidOutForm({
         </div>
       ) : null}
       <button
-        className="focus-ring shrink-0 rounded-lg border border-ink px-4 py-2.5 text-sm font-black disabled:opacity-60"
+        className="focus-ring w-full rounded-lg border border-ink px-4 py-2.5 text-sm font-black disabled:opacity-60"
         disabled={pending}
         type="submit"
       >
         {pending ? "Saving…" : kind === "card" ? "Record card paid-out" : "Record paid-out"}
       </button>
-      <div className="w-full">
-        <ActionMessage state={state} />
-      </div>
+      <ActionMessage state={state} />
     </form>
+  );
+}
+
+export function PaidOutVendorForm({
+  paidOutId,
+  vendors,
+  hasVendor,
+  kind = "cash",
+  textLocked = false
+}: {
+  paidOutId: string;
+  vendors: VendorOption[];
+  hasVendor: boolean;
+  kind?: "cash" | "card";
+  /** The recorded text can't change: the shift is closed, or it pays a bill. */
+  textLocked?: boolean;
+}) {
+  const [state, onSubmit, pending] = useStickyFormAction(setPaidOutVendorAction, initialState);
+  const [payee, setPayee] = useState<PayeeValues>(emptyPayee);
+  const [open, setOpen] = useState(false);
+  const [handledState, setHandledState] = useState(state);
+  if (state !== handledState) {
+    setHandledState(state);
+    if (state.success) {
+      setPayee(emptyPayee);
+      setOpen(false);
+    }
+  }
+  return (
+    <details
+      className="text-xs open:w-full"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+      open={open}
+    >
+      <summary className="focus-ring cursor-pointer font-bold text-leaf">
+        {hasVendor ? "Change vendor" : "Set vendor"}
+      </summary>
+      <form onSubmit={onSubmit} className="mt-2 space-y-3 rounded-lg border border-stone-200 bg-white p-3">
+        <input name="paid_out_id" type="hidden" value={paidOutId} />
+        <input name="kind" type="hidden" value={kind} />
+        {hasVendor ? (
+          <PayeeFields
+            onChange={setPayee}
+            otherHelp={textLocked
+              ? "Removes the vendor. The recorded text stays as it is."
+              : "Removes the vendor and records this reason instead."}
+            otherNeedsReason={!textLocked}
+            values={payee}
+            vendors={vendors}
+            withNote={false}
+          />
+        ) : (
+          <>
+            <input name="payee" type="hidden" value="vendor" />
+            <VendorPicker
+              choice={payee.choice}
+              onChoose={(choice) => setPayee({ ...payee, choice })}
+              vendors={vendors}
+            />
+          </>
+        )}
+        <button
+          className="focus-ring w-full rounded-lg border border-ink px-3 py-2 text-sm font-black disabled:opacity-60"
+          disabled={pending}
+          type="submit"
+        >
+          {pending ? "Saving…" : "Save"}
+        </button>
+        <ActionMessage state={state} />
+      </form>
+    </details>
   );
 }
 
@@ -372,14 +457,14 @@ export function VoidPaidOutForm({
   closedShift?: boolean;
   kind?: "cash" | "card";
 }) {
-  const [state, action, pending] = useActionState(
+  const [state, onSubmit, pending] = useStickyFormAction(
     kind === "card" ? voidShiftCardPaidOutAction : voidShiftPaidOutAction,
     initialState
   );
   return (
-    <details className="mt-2 text-xs">
-      <summary className="focus-ring cursor-pointer font-bold text-rose-700">Void incorrect paid-out</summary>
-      <form action={action} className="mt-2 flex flex-col gap-2 sm:flex-row">
+    <details className="text-xs open:w-full">
+      <summary className="focus-ring cursor-pointer font-bold text-rose-700">Void</summary>
+      <form onSubmit={onSubmit} className="mt-2 flex flex-col gap-2 sm:flex-row">
         <input name="paid_out_id" type="hidden" value={paidOutId} />
         <input name="shift_id" type="hidden" value={shiftId} />
         <input className="focus-ring min-w-0 flex-1 rounded-lg border border-stone-200 px-2 py-2" maxLength={300} name="reason" placeholder="Reason, e.g. same bill entered twice" required />

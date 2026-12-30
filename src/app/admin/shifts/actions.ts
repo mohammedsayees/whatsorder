@@ -15,6 +15,7 @@ import {
   requireRestaurantRole
 } from "@/lib/super-admin-auth";
 import { parseCashDenominations } from "@/lib/cash-denominations";
+import { paidOutPayeeFromForm, vendorErrorMessages, type PaidOutPayee } from "@/lib/vendors";
 import {
   configuredMarketplaceChannels,
   marketplaceSalesFromFormData
@@ -90,7 +91,8 @@ function friendlyShiftError(message?: string) {
     "Enter whole numbers of notes and coins",
     "The notes and coins do not add up to the counted cash",
     "Explain why opening cash differs from the last count",
-    "An unbilled sale must be paid by cash, card or UPI"
+    "An unbilled sale must be paid by cash, card or UPI",
+    ...vendorErrorMessages
   ];
 
   return (
@@ -238,6 +240,42 @@ export async function voidOtherIncomeAction(
   return { success: "Other income entry voided. Its audit record was retained." };
 }
 
+// The paid-out and vendor actions below don't revalidate. Their forms refresh
+// the page themselves (useStickyFormAction), and every page showing paid-outs
+// is dynamic. With revalidatePath the page comes back inside the action's
+// response, and on the shifts page that update, message included, was not
+// drawn until the next 15-second poll.
+
+/** Records a cash or card paid-out, to a vendor or with a free-text reason. */
+function recordPaidOut(
+  supabase: NonNullable<ReturnType<typeof getSupabaseAdmin>>,
+  session: Awaited<ReturnType<typeof requireRestaurantAdmin>>,
+  kind: "cash" | "card",
+  shiftId: string,
+  amount: number,
+  payee: Exclude<PaidOutPayee, { type: "invalid" }>
+) {
+  const common = {
+    event_actor_user_id: session.userId,
+    requested_amount: amount,
+    target_restaurant_id: session.restaurantId,
+    target_shift_id: shiftId
+  };
+  if (payee.type === "vendor") {
+    return supabase.rpc("add_shift_vendor_paid_out", {
+      ...common,
+      requested_kind: kind,
+      requested_note: payee.note,
+      requested_vendor_id: payee.vendorId,
+      requested_vendor_name: payee.vendorName
+    });
+  }
+  return supabase.rpc(kind === "card" ? "add_shift_card_paid_out" : "add_shift_cash_paid_out", {
+    ...common,
+    requested_reason: payee.reason
+  });
+}
+
 export async function addShiftPaidOutAction(
   _previousState: ShiftActionState,
   formData: FormData
@@ -245,16 +283,17 @@ export async function addShiftPaidOutAction(
   const session = await requireRestaurantAdmin();
   const supabase = getSupabaseAdmin();
   const shiftId = formString(formData, "shift_id", 80);
-  const reason = formString(formData, "reason", 300);
+  const payee = paidOutPayeeFromForm(formData);
   const amount = moneyValue(formData, "amount");
 
   if (!supabase) {
     return { error: "Shift service is unavailable." };
   }
 
-  if (!shiftId || amount === null || amount <= 0 || !reason) {
+  if (!shiftId || amount === null || amount <= 0 || (payee.type === "other" && !payee.reason)) {
     return { error: "Enter a paid-out amount and reason." };
   }
+  if (payee.type === "invalid") return { error: payee.error };
 
   if (await staffCashCountLocked(supabase, session, shiftId)) {
     return { error: countLockedMessage };
@@ -280,19 +319,12 @@ export async function addShiftPaidOutAction(
     }
   }
 
-  const { error } = await supabase.rpc("add_shift_cash_paid_out", {
-    event_actor_user_id: session.userId,
-    requested_amount: amount,
-    requested_reason: reason,
-    target_restaurant_id: session.restaurantId,
-    target_shift_id: shiftId
-  });
+  const { error } = await recordPaidOut(supabase, session, "cash", shiftId, amount, payee);
 
   if (error) {
     return { error: friendlyShiftError(error.message) };
   }
 
-  refreshShiftViews();
   return { success: "Cash paid-out recorded." };
 }
 
@@ -327,9 +359,6 @@ export async function voidShiftPaidOutAction(
     target_restaurant_id: session.restaurantId
   });
   if (error) return { error: friendlyShiftError(error.message) };
-  refreshShiftViews();
-  if (shiftId) revalidatePath(`/admin/shifts/${shiftId}/report`);
-  revalidatePath("/admin/finance/paid-outs");
   return {
     success: typeof reportVersion === "number"
       ? `Paid-out voided. Shift report updated to version ${reportVersion}.`
@@ -346,13 +375,14 @@ export async function addShiftCardPaidOutAction(
   const session = await requireRestaurantAdmin();
   const supabase = getSupabaseAdmin();
   const shiftId = formString(formData, "shift_id", 80);
-  const reason = formString(formData, "reason", 300);
+  const payee = paidOutPayeeFromForm(formData);
   const amount = moneyValue(formData, "amount");
 
   if (!supabase) return { error: "Shift service is unavailable." };
-  if (!shiftId || amount === null || amount <= 0 || !reason) {
+  if (!shiftId || amount === null || amount <= 0 || (payee.type === "other" && !payee.reason)) {
     return { error: "Enter a paid-out amount and reason." };
   }
+  if (payee.type === "invalid") return { error: payee.error };
 
   if (formData.get("confirm_duplicate") !== "on") {
     const { data: sameAmount } = await supabase
@@ -372,16 +402,9 @@ export async function addShiftCardPaidOutAction(
     }
   }
 
-  const { error } = await supabase.rpc("add_shift_card_paid_out", {
-    event_actor_user_id: session.userId,
-    requested_amount: amount,
-    requested_reason: reason,
-    target_restaurant_id: session.restaurantId,
-    target_shift_id: shiftId
-  });
+  const { error } = await recordPaidOut(supabase, session, "card", shiftId, amount, payee);
   if (error) return { error: friendlyShiftError(error.message) };
 
-  refreshShiftViews();
   return { success: "Card paid-out recorded." };
 }
 
@@ -403,9 +426,47 @@ export async function voidShiftCardPaidOutAction(
     target_restaurant_id: session.restaurantId
   });
   if (error) return { error: friendlyShiftError(error.message) };
-  refreshShiftViews();
-  revalidatePath("/admin/finance/paid-outs");
   return { success: "Card paid-out voided. Its audit record was retained." };
+}
+
+// Set, change or remove the vendor of a recorded paid-out. After close this only
+// changes who it counts for: the recorded text and reports stay as they are.
+export async function setPaidOutVendorAction(
+  _previousState: ShiftActionState,
+  formData: FormData
+): Promise<ShiftActionState> {
+  const session = await requireRestaurantAdmin();
+  const supabase = getSupabaseAdmin();
+  const paidOutId = formString(formData, "paid_out_id", 80);
+  const card = formData.get("kind") === "card";
+  const payee = paidOutPayeeFromForm(formData);
+  if (!supabase) return { error: "Shift service is unavailable." };
+  if (!paidOutId) return { error: "The shift could not be updated. Refresh and try again." };
+  if (payee.type === "invalid") return { error: payee.error };
+
+  // The paid-out row, not the form, says which shift it belongs to.
+  const { data: row } = await supabase
+    .from(card ? "shift_card_paid_outs" : "shift_cash_paid_outs")
+    .select("shift_id")
+    .eq("restaurant_id", session.restaurantId)
+    .eq("id", paidOutId)
+    .maybeSingle();
+  if (!row) return { error: "The shift could not be updated. Refresh and try again." };
+  if (!card && await staffCashCountLocked(supabase, session, String(row.shift_id))) {
+    return { error: countLockedMessage };
+  }
+
+  const { error } = await supabase.rpc("set_shift_paid_out_vendor", {
+    event_actor_user_id: session.userId,
+    requested_kind: card ? "card" : "cash",
+    requested_reason: payee.type === "other" ? payee.reason : null,
+    requested_vendor_id: payee.type === "vendor" ? payee.vendorId : null,
+    requested_vendor_name: payee.type === "vendor" ? payee.vendorName : null,
+    target_paid_out_id: paidOutId,
+    target_restaurant_id: session.restaurantId
+  });
+  if (error) return { error: friendlyShiftError(error.message) };
+  return { success: payee.type === "vendor" ? "Vendor saved." : "Vendor removed." };
 }
 
 // Attach a receipt photo/PDF to a paid-out on the open shift. The uploader only
