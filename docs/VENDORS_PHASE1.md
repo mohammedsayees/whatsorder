@@ -1,6 +1,6 @@
 # Vendors on paid-outs: product spec (phase 1)
 
-Status: built (30 Dec 2026), not released. The migration is not on production yet.
+Status: built (30 Dec 2026). The migration is on production; the code is not merged yet.
 Path: staff/admin only. Nothing in the customer path or customer bundle changes.
 
 ## 1. Problem
