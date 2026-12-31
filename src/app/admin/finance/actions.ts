@@ -17,6 +17,7 @@ import { requireFinancePermission } from "@/lib/finance-data";
 import { tillPaymentError } from "@/lib/finance-paid-outs";
 import { FormError, formState, type FormState } from "@/lib/form-error";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { paymentError } from "@/lib/vendor-payments";
 import { billSupplierFromForm } from "@/lib/vendors";
 
 function fail(path: string, message: string): never {
@@ -208,6 +209,7 @@ export async function transitionFinanceExpenseAction(formData: FormData) {
     .eq("id", expenseId)
     .eq("restaurant_id", session.restaurantId)
     .neq("status", "void");
+  if (error?.message.includes("also covers other bills")) fail("/admin/finance", paymentError(error.message));
   if (error || count !== 1) fail("/admin/finance", "The expense could not be updated.");
   revalidatePath("/admin/finance");
   redirect(`/admin/finance?success=${encodeURIComponent(status === "approved" ? "Bill saved." : "Bill deleted (kept in history).")}`);

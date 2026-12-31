@@ -57,7 +57,7 @@ describe("plain words", () => {
 
   it("describes payment and bill status without jargon", () => {
     expect(plainPaymentStatus("unpaid")).toBe("Not paid yet");
-    expect(plainPaymentStatus("partial")).toBe("Part paid");
+    expect(plainPaymentStatus("partial")).toBe("Partly paid");
     expect(plainBillStatus("draft")).toBe("Not checked yet");
   });
 });

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   allocatedExpenseForRange,
   buildFinanceOperatingReport,
-  expenseCashPaidFils,
   expensePeriodFilter,
   recurringEffectiveEnd,
   monthlyRecurringAccrualFils,
@@ -97,13 +96,6 @@ describe("finance reporting", () => {
     expect(report.deliveryFeesFils).toBe(200);
   });
 
-  it("counts only the amount actually paid for partial payments", () => {
-    expect(expenseCashPaidFils({ paymentStatus: "partial", paidAmountFils: 3000, totalFils: 5000 })).toBe(3000);
-    expect(expenseCashPaidFils({ paymentStatus: "paid", paidAmountFils: null, totalFils: 5000 })).toBe(5000);
-    // Older partial rows without an amount keep the previous behaviour.
-    expect(expenseCashPaidFils({ paymentStatus: "partial", paidAmountFils: null, totalFils: 5000 })).toBe(5000);
-  });
-
   it("stops a paused schedule the day before it paused, so past periods keep it", () => {
     expect(recurringEffectiveEnd(null, "2026-11-10")).toBe("2026-11-09");
     expect(recurringEffectiveEnd("2026-11-05", "2026-11-10")).toBe("2026-11-05");
@@ -120,7 +112,6 @@ describe("finance reporting", () => {
     const filter = expensePeriodFilter("2026-10-01", "2026-10-31");
     expect(filter).toContain("and(incurred_on.gte.2026-10-01,incurred_on.lte.2026-10-31)");
     expect(filter).toContain("and(service_period_start.lte.2026-10-31,service_period_end.gte.2026-10-01)");
-    expect(filter).toContain("and(paid_on.gte.2026-10-01,paid_on.lte.2026-10-31)");
     expect(() => expensePeriodFilter("2026-10-01),or(x", "2026-10-31")).toThrow();
   });
 });

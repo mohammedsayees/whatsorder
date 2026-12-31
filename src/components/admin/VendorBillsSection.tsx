@@ -41,9 +41,10 @@ function billStatus(bill: VendorBill): { label: string; tone: string; detail: st
   if (bill.paymentStatus === "partial") {
     return {
       label: "Partly paid", tone: open,
-      detail: bill.paidAmountFils === null ? "Amount paid not recorded" : `${formatFils(bill.paidAmountFils)} paid so far`
+      detail: `${formatFils(bill.paidAmountFils ?? 0)} paid, ${formatFils(bill.totalFils - (bill.paidAmountFils ?? 0))} left`
     };
   }
+  if (bill.paymentCount > 1) return { label: "Paid", tone: good, detail: `${bill.paymentCount} payments, last ${bill.paidOn ? friendlyDate(bill.paidOn) : "without a date"}` };
   return bill.matchedKind
     ? { label: "Paid from shift", tone: good, detail: `${bill.matchedKind === "card" ? "Card" : "Cash"}${on}` }
     : { label: "Paid", tone: good, detail: `${methodLabels[bill.paymentMethod ?? ""] ?? "Method not recorded"}${on}` };
@@ -61,12 +62,19 @@ export function VendorBillsSection({ vendorId, bills, canApprove, page, pageHref
   const card = "rounded-lg border border-stone-200 bg-white p-4 shadow-sm";
   return (
     <>
-      <h2 className="mt-7 text-xl font-black" id="bills">Bills</h2>
+      <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-black" id="bills">Bills</h2>
+        {canApprove && bills.unpaid.fils ? (
+          <Link className="focus-ring rounded-lg bg-leaf px-4 py-2.5 text-sm font-black text-white" href={`/admin/finance/pay?vendor=${vendorId}`} prefetch={false}>
+            Pay this vendor
+          </Link>
+        ) : null}
+      </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
         <div className={card}>
           <p className="text-sm font-bold text-stone-500">Paid other ways, this year</p>
           <p className="mt-1 text-2xl font-black">{formatFils(bills.paidOtherWays.fils)}</p>
-          <p className="mt-0.5 text-xs text-stone-500">{count(bills.paidOtherWays.count)}. Not matched to a shift payment</p>
+          <p className="mt-0.5 text-xs text-stone-500">{count(bills.paidOtherWays.count)}. Not from a shift</p>
         </div>
         <div className={card}>
           <p className="text-sm font-bold text-stone-500">Not paid yet</p>
@@ -92,7 +100,7 @@ export function VendorBillsSection({ vendorId, bills, canApprove, page, pageHref
                   <div className="min-w-0 sm:flex sm:flex-wrap sm:items-center sm:gap-x-4">
                     <p className="min-w-0 break-words">
                       <span className="mr-4 text-sm">{friendlyDate(bill.billDate)}</span>
-                      <span className="font-bold">{billName(bill)}</span>
+                      <Link className="focus-ring font-bold underline decoration-stone-300 underline-offset-4" href={`/admin/finance/bills/${bill.id}`} prefetch={false}>{billName(bill)}</Link>
                     </p>
                     <p className="mt-1 text-sm text-stone-600 sm:mt-0">
                       <span className={`mr-2 inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${status.tone}`}>{status.label}</span>
@@ -101,11 +109,11 @@ export function VendorBillsSection({ vendorId, bills, canApprove, page, pageHref
                   </div>
                   <p className="shrink-0 font-black">{formatFils(bill.totalFils)}</p>
                 </div>
-                {bill.documentId || (canApprove && bill.status === "approved" && bill.paymentStatus === "unpaid") ? (
+                {bill.documentId || (canApprove && bill.status === "approved" && bill.paymentStatus !== "paid") ? (
                   <div className="mt-2 flex flex-wrap items-center gap-3">
-                    {canApprove && bill.status === "approved" && bill.paymentStatus === "unpaid" ? (
-                      <Link className="focus-ring rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-black" href={`/admin/finance/bills/${bill.id}/pay?vendor=${vendorId}`} prefetch={false}>
-                        Mark as paid
+                    {canApprove && bill.status === "approved" && bill.paymentStatus !== "paid" ? (
+                      <Link className="focus-ring rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-black" href={`/admin/finance/pay?bill=${bill.id}&vendor=${vendorId}`} prefetch={false}>
+                        {bill.paymentStatus === "partial" ? "Pay the rest" : "Pay"}
                       </Link>
                     ) : null}
                     {bill.documentId ? (

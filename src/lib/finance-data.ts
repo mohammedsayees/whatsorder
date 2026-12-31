@@ -76,9 +76,8 @@ export async function getFinanceExpenses(restaurantId: string) {
   if (!admin) return [];
   const { data } = await admin
     .from("finance_expenses")
-    .select("id,restaurant_id,category_id,description,supplier_name,incurred_on,subtotal_fils,input_vat_fils,total_fils,vat_inclusive,status,payment_status,payment_method,paid_on,created_at,finance_categories(name,classification),vendors(id,name),finance_paid_out_links(id)")
+    .select("id,restaurant_id,category_id,description,supplier_name,incurred_on,subtotal_fils,input_vat_fils,total_fils,vat_inclusive,status,payment_status,payment_method,paid_on,paid_amount_fils,created_at,finance_categories(name,classification),vendors(id,name)")
     .eq("restaurant_id", restaurantId)
-    .is("finance_paid_out_links.removed_at", null)
     .order("incurred_on", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(250);

@@ -2,8 +2,6 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  comparePaidOutToExpense,
-  formatDifference,
   paidOutAmountToFils,
   rankLinkCandidates,
   receiptAttachError,
@@ -25,37 +23,12 @@ describe("paidOutAmountToFils", () => {
   });
 });
 
-describe("comparePaidOutToExpense", () => {
-  it("treats an exact match as paid without confirmation", () => {
-    expect(comparePaidOutToExpense(5000, 5000)).toEqual({
-      differenceFils: 0, paymentStatus: "paid", needsConfirmation: false
-    });
-  });
-
-  it("marks a short paid-out as partial and requires confirmation", () => {
-    expect(comparePaidOutToExpense(4000, 5000)).toEqual({
-      differenceFils: -1000, paymentStatus: "partial", needsConfirmation: true
-    });
-  });
-
-  it("keeps an over-paid bill as paid but requires confirmation", () => {
-    expect(comparePaidOutToExpense(5250, 5000)).toEqual({
-      differenceFils: 250, paymentStatus: "paid", needsConfirmation: true
-    });
-  });
-
-  it("rejects invalid amounts", () => {
-    expect(() => comparePaidOutToExpense(0, 100)).toThrow();
-    expect(() => comparePaidOutToExpense(100, 1.5)).toThrow();
-  });
-});
-
 describe("rankLinkCandidates", () => {
   const candidates = [
-    { id: "far-date", total_fils: 5000, incurred_on: "2026-10-01" },
-    { id: "close-amount", total_fils: 5100, incurred_on: "2026-11-10" },
-    { id: "exact", total_fils: 5000, incurred_on: "2026-11-09" },
-    { id: "way-off", total_fils: 90000, incurred_on: "2026-11-10" }
+    { id: "far-date", openFils: 5000, incurred_on: "2026-10-01" },
+    { id: "close-amount", openFils: 5100, incurred_on: "2026-11-10" },
+    { id: "exact", openFils: 5000, incurred_on: "2026-11-09" },
+    { id: "way-off", openFils: 90000, incurred_on: "2026-11-10" }
   ];
 
   it("orders by amount gap first, then by date distance", () => {
@@ -65,15 +38,6 @@ describe("rankLinkCandidates", () => {
 
   it("respects the limit", () => {
     expect(rankLinkCandidates(candidates, 5000, "2026-11-10", 2)).toHaveLength(2);
-  });
-});
-
-describe("formatDifference", () => {
-  const format = (fils: number) => `AED ${(fils / 100).toFixed(2)}`;
-  it("describes the direction of the difference", () => {
-    expect(formatDifference(0, format)).toBe("Exact match");
-    expect(formatDifference(250, format)).toBe("Till paid AED 2.50 more than the bill");
-    expect(formatDifference(-1000, format)).toBe("Till paid AED 10.00 less than the bill");
   });
 });
 
@@ -190,8 +154,8 @@ describe("paid-out receipts migration", () => {
 });
 
 describe("rankLinkCandidates with a vendor", () => {
-  const bill = (id: string, total_fils: number, vendorId: string | null) => ({
-    id, total_fils, incurred_on: "2026-12-20", vendor: vendorId ? { id: vendorId } : null
+  const bill = (id: string, openFils: number, vendorId: string | null) => ({
+    id, openFils, incurred_on: "2026-12-20", vendor: vendorId ? { id: vendorId } : null
   });
 
   it("puts the same vendor's bills first, then the best of the rest", () => {

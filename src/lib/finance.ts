@@ -59,11 +59,11 @@ export type FinanceExpense = {
   payment_status: "unpaid" | "paid" | "partial";
   payment_method: "cash" | "card" | "bank_transfer" | "other" | null;
   paid_on: string | null;
+  /** Only while partly paid. */
+  paid_amount_fils: number | null;
   created_at: string;
   finance_categories?: Pick<FinanceCategory, "name" | "classification"> | null;
   vendors?: { id: string; name: string } | null;
-  /** The active match to a shift paid-out, if any. */
-  finance_paid_out_links?: { id: string }[];
 };
 
 export type FinanceRecurringCost = {
@@ -173,13 +173,12 @@ export function requiredText(value: unknown, maximum: number) {
   return text.length > 0 && text.length <= maximum ? text : null;
 }
 
-/** Which payment buttons a saved bill gets. Partly paid bills have none yet. */
-export function billPaymentActions(
-  bill: Pick<FinanceExpense, "status" | "payment_status" | "finance_paid_out_links">
+/** What still has to be paid on a saved bill, and whether it has payments. */
+export function billPayment(
+  bill: Pick<FinanceExpense, "status" | "payment_status" | "total_fils" | "paid_amount_fils">
 ) {
-  const approved = bill.status === "approved";
-  return {
-    canMarkPaid: approved && bill.payment_status === "unpaid",
-    canUndoPaid: approved && bill.payment_status === "paid" && !bill.finance_paid_out_links?.length
-  };
+  const paidFils = bill.payment_status === "paid" ? Number(bill.total_fils)
+    : bill.payment_status === "partial" ? Number(bill.paid_amount_fils ?? 0) : 0;
+  const leftFils = Number(bill.total_fils) - paidFils;
+  return { paidFils, leftFils, canPay: bill.status === "approved" && leftFils > 0, hasPayments: paidFils > 0 };
 }

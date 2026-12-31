@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  billPaymentActions,
+  billPayment,
   monthlyAllocationSchedule,
   parseAedToFils,
   resolveFinanceAccess,
@@ -97,15 +97,15 @@ describe("finance permissions", () => {
   });
 });
 
-describe("billPaymentActions", () => {
-  const bill = (status: "draft" | "approved" | "void", payment_status: "unpaid" | "paid" | "partial", links = 0) =>
-    billPaymentActions({ status, payment_status, finance_paid_out_links: Array.from({ length: links }, () => ({ id: "l" })) });
+describe("billPayment", () => {
+  const bill = (status: "draft" | "approved" | "void", payment_status: "unpaid" | "paid" | "partial", paid_amount_fils: number | null = null) =>
+    billPayment({ status, payment_status, total_fils: 5000, paid_amount_fils });
 
-  it("offers Mark as paid on approved, unpaid bills and Undo on unmatched paid ones", () => {
-    expect(bill("approved", "unpaid")).toEqual({ canMarkPaid: true, canUndoPaid: false });
-    expect(bill("approved", "paid")).toEqual({ canMarkPaid: false, canUndoPaid: true });
-    for (const none of [bill("approved", "paid", 1), bill("approved", "partial"), bill("draft", "unpaid"), bill("void", "paid")]) {
-      expect(none).toEqual({ canMarkPaid: false, canUndoPaid: false });
-    }
+  it("says what is left, and offers Pay only on approved bills with something left", () => {
+    expect(bill("approved", "unpaid")).toEqual({ paidFils: 0, leftFils: 5000, canPay: true, hasPayments: false });
+    expect(bill("approved", "partial", 1500)).toEqual({ paidFils: 1500, leftFils: 3500, canPay: true, hasPayments: true });
+    expect(bill("approved", "paid")).toEqual({ paidFils: 5000, leftFils: 0, canPay: false, hasPayments: true });
+    expect(bill("draft", "unpaid").canPay).toBe(false);
+    expect(bill("void", "unpaid").canPay).toBe(false);
   });
 });

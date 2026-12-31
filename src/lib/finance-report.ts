@@ -278,19 +278,6 @@ export function recurringAccrualForRange({
   return total;
 }
 
-/** Cash actually paid for an expense: the paid amount for partial payments. */
-export function expenseCashPaidFils({
-  paidAmountFils,
-  paymentStatus,
-  totalFils
-}: {
-  paidAmountFils: number | null;
-  paymentStatus: string;
-  totalFils: number;
-}) {
-  return paymentStatus === "partial" && paidAmountFils !== null ? paidAmountFils : totalFils;
-}
-
 /** Last day a recurring schedule accrues: its end date or the day before it paused. */
 export function recurringEffectiveEnd(endOn: string | null, pausedOn: string | null) {
   if (!pausedOn) return endOn;
@@ -305,7 +292,6 @@ export function expensePeriodFilter(start: string, end: string) {
   }
   return [
     `and(incurred_on.gte.${start},incurred_on.lte.${end})`,
-    `and(service_period_start.lte.${end},service_period_end.gte.${start})`,
-    `and(paid_on.gte.${start},paid_on.lte.${end})`
+    `and(service_period_start.lte.${end},service_period_end.gte.${start})`
   ].join(",");
 }

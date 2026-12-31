@@ -24,8 +24,9 @@ import { FeedbackForm } from "@/components/staff/FeedbackForm";
 import { PaidOutForm } from "@/components/admin/ShiftForms";
 import { UntaggedPaidOuts } from "@/components/admin/UntaggedPaidOuts";
 import { BillActions } from "@/components/admin/BillActions";
-import { MarkBillPaidForm } from "@/components/admin/MarkBillPaidForm";
-import { LinkBillForm } from "@/components/admin/PaidOutMatchForms";
+import { BillPayments } from "@/components/admin/BillPayments";
+import { PayBillsForm } from "@/components/admin/PayBillsForm";
+import { UseOnBillsForm } from "@/components/admin/PaidOutMatchForms";
 import { SimpleBillForm } from "@/components/admin/SimpleBillForm";
 import { MergeVendorsForm } from "@/components/admin/MergeVendorsForm";
 import { toVendorOptions } from "@/lib/vendors";
@@ -102,14 +103,22 @@ const billMemory = {
  },
  byName: {}
 };
-const linkCandidate = (id: string, total: number, vendor: { id: string; name: string } | null) => ({
- id, description: "Bill", supplier_name: vendor?.name ?? "Text only", incurred_on: "2026-12-24", total_fils: total,
- status: "approved" as const, payment_method: null, invoice_number: id, vendor
+const linkCandidate = (id: string, open: number, vendor: { id: string; name: string } | null, replaces = false) => ({
+ id, description: "Bill", supplier_name: vendor?.name ?? "Text only", incurred_on: "2026-12-24", total_fils: 21000,
+ openFils: open, replaces, status: "approved" as const, invoice_number: id, vendor
 });
 const linkCandidates = [
- linkCandidate("1033", 21000, { id: vendorId(1), name: "Al Noor Vegetables" }),
+ linkCandidate("1033", 12000, { id: vendorId(1), name: "Al Noor Vegetables" }),
+ linkCandidate("1034", 21000, { id: vendorId(1), name: "Al Noor Vegetables" }),
  linkCandidate("77", 21000, { id: vendorId(2), name: "City Gas" }),
- linkCandidate("78", 20000, null)
+ linkCandidate("78", 20000, null, true)
+];
+const payableBills = [["a", "Invoice 211", 40000], ["b", "Invoice 214", 65000], ["c", "Invoice 220", 75000]]
+ .map(([id, name, fils], index) => ({ id: String(id), name: String(name), billDate: `2026-12-0${index + 1}`, totalFils: Number(fils), leftFils: Number(fils) }));
+const billPayments = [
+ { kind: "payment" as const, id: "pay-1", fils: 45000, paidOn: "2026-12-12", method: "bank_transfer", wholeFils: 150000, reference: "TR-1", recordedBy: null, who: "Omar",
+  alsoPaid: [{ id: "a", name: "Invoice 211" }, { id: "b", name: "Invoice 214" }] },
+ { kind: "cash" as const, id: "link-1", fils: 10000, paidOn: "2026-12-10", method: "cash", wholeFils: 10000, reference: null, recordedBy: null, who: null, alsoPaid: [] }
 ];
 const fixtureVendors = toVendorOptions(
  [{ id: vendorId(1), name: "Al Noor Vegetables", otherNames: ["Noor Shop"] }, { id: vendorId(2), name: "City Gas" }],
@@ -152,10 +161,12 @@ function Fixture() {
   return <main style={{ padding: 16 }}><SimpleBillForm canApprove categories={billCategories} kind={mode === "bill-new" ? "manual" : "document"} documentId="doc"
    defaults={similar ? { supplier: similar, totalFils: 42000, vatFils: 0 } : {}} supplierMemory={billMemory} today="2026-12-30" vendors={fixtureVendors} /></main>;
  }
- if (mode === "bill-actions") return <main style={{ padding: 16 }}><BillActions amount="AED 310.00" billId="bill-a" canMarkPaid={false} canUndoPaid hasVendor={false} title="Pack World LLC" vendors={fixtureVendors} /></main>;
- if (mode === "bill-paid") return <main style={{ padding: 16 }}><MarkBillPaidForm billId="bill-a" returnVendorId={null} today="2026-12-30" /></main>;
- if (mode === "bill-link") return <main style={{ padding: 16 }}><LinkBillForm candidates={linkCandidates} vendor={{ id: vendorId(1), name: "Al Noor Vegetables" }}
-  paidOut={{ kind: "cash", paidOutId: "paid-a", shiftId: "shift-a", shiftStatus: "closed", amountFils: 21000, reason: "al noor veg", recordedAt: "2026-12-23T05:20:00Z", businessDate: "2026-12-23" }} /></main>;
+ if (mode === "bill-actions") return <main style={{ padding: 16 }}><BillActions amount="AED 310.00" billId="bill-a" canPay hasPayments hasVendor={false} title="Pack World LLC" vendors={fixtureVendors} /></main>;
+ if (mode === "bill-pay") return <main style={{ padding: 16 }}><PayBillsForm bills={payableBills} chosenBillId={new URLSearchParams(location.search).get("bill")} requestId="request-a" returnVendorId={null} today="2026-12-30"
+  payments={[{ fils: 40000, paidOn: "2026-12-28", text: "paid from the till on 28 Dec", paidOutId: "paid-a" }]} /></main>;
+ if (mode === "bill-payments") return <main style={{ padding: 16 }}><BillPayments billId="c" canUndo payments={billPayments} /></main>;
+ if (mode === "bill-use") return <main style={{ padding: 16 }}><UseOnBillsForm candidates={linkCandidates} vendor={{ id: vendorId(1), name: "Al Noor Vegetables" }}
+  paidOut={{ kind: "cash", paidOutId: "paid-a", shiftId: "shift-a", shiftStatus: "closed", amountFils: 30000, openFils: 30000, reason: "al noor veg", recordedAt: "2026-12-23T05:20:00Z", businessDate: "2026-12-23" }} /></main>;
  if (mode === "vendor-merge") return <main style={{ padding: 16 }}><MergeVendorsForm restaurant={demoRestaurant}
   duplicate={{ id: vendorId(3), name: "Al Noor Veg", payments: 42, amount: 6310, bills: 5, isActive: true }} kept={{ id: vendorId(1), name: "Al Noor Vegetables", payments: 96, amount: 14860, bills: 0, isActive: true }} /></main>;
  if (mode === "promo") return <PromoFixture />;

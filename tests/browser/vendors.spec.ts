@@ -142,8 +142,8 @@ test("a typed bill can add a vendor, and a chosen category is never replaced", a
   expect(sent[0]).toMatchObject({ action: "bill", vendor_name: "New Shop", category_id: "cat-rent", amount: "150", status: "approved" });
 });
 
-test("a saved bill gets a vendor, and Undo paid says what happened", async ({ page }) => {
-  const sent = await answer(page, { error: "Choose a vendor, or add a new one." }, { success: "Vendor set to City Gas." }, { success: "Undone." });
+test("a saved bill gets a vendor, and links to its payments", async ({ page }) => {
+  const sent = await answer(page, { error: "Choose a vendor, or add a new one." }, { success: "Vendor set to City Gas." });
   await page.goto("/?mode=bill-actions");
   await page.getByRole("button", { name: "Set vendor" }).click();
   await page.getByRole("button", { name: "Save" }).click();
@@ -153,41 +153,99 @@ test("a saved bill gets a vendor, and Undo paid says what happened", async ({ pa
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("status")).toContainText("Vendor set to City Gas.");
   await expect(page.getByRole("combobox")).toHaveCount(0);
-  await page.getByRole("button", { name: "Undo paid" }).click();
-  await expect(page.getByText("Undone.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Pay the rest" })).toHaveAttribute("href", "/admin/finance/pay?bill=bill-a");
+  await expect(page.getByRole("link", { name: "Payments" })).toHaveAttribute("href", "/admin/finance/bills/bill-a");
   expect(sent[1]).toMatchObject({ action: "bill-vendor", expense_id: "bill-a", vendor_id: id(2) });
-  expect(sent[2]).toMatchObject({ action: "undo-paid", expense_id: "bill-a" });
 });
 
-test("marking a bill as paid needs a method and can't be in the future", async ({ page }) => {
+test("one payment fills the oldest bills first and can be changed", async ({ page }) => {
   const sent = await answer(page);
-  await page.goto("/?mode=bill-paid");
-  await expect(page.getByLabel("When was it paid?")).toHaveAttribute("max", "2026-12-30");
-  await expect(page.getByRole("button", { name: "Mark as paid" })).toBeDisabled();
-  await page.getByLabel("When was it paid?").fill("2026-12-28");
+  await page.goto("/?mode=bill-pay");
+  await expect(page.getByLabel("Date paid")).toHaveAttribute("max", "2026-12-30");
+  await page.getByLabel(/How much was paid/).pressSequentially("1,500");
+  await expect(page.getByLabel("Amount for Invoice 211")).toHaveValue("400.00");
+  await expect(page.getByLabel("Amount for Invoice 214")).toHaveValue("650.00");
+  await expect(page.getByLabel("Amount for Invoice 220")).toHaveValue("450.00");
+  await expect(page.getByText(/300\.00 will be left/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /Save payment/ })).toBeDisabled();
   await page.getByText("Bank transfer").click();
-  await page.getByRole("button", { name: "Mark as paid" }).click();
+  // Pay part of the second bill only.
+  await page.getByLabel("Amount for Invoice 214").fill("100");
+  await expect(page.getByLabel(/How much was paid/)).toHaveValue("950.00");
+  await page.getByRole("checkbox", { name: /Invoice 220/ }).uncheck();
+  await page.getByLabel("Reference (optional)").fill("TR-1");
+  await page.getByRole("button", { name: /Save payment of .*500\.00/ }).click();
   await expect.poll(() => sent.length).toBe(1);
-  expect(sent[0]).toMatchObject({ action: "mark-paid", paid_on: "2026-12-28", payment_method: "bank_transfer" });
+  expect(sent[0]).toMatchObject({ action: "pay", paid_on: "2026-12-30", payment_method: "bank_transfer", reference: "TR-1", request_id: "request-a" });
+  expect(JSON.parse(sent[0].bills)).toEqual([{ id: "a", fils: 40000 }, { id: "b", fils: 10000 }]);
 });
 
-test("linking warns about different vendors and different amounts", async ({ page }) => {
+test("a payment can't be more than the bills, and a likely double asks first", async ({ page }) => {
   const sent = await answer(page);
-  await page.goto("/?mode=bill-link");
-  await expect(page.locator("optgroup")).toHaveCount(2);
-  await expect(page.getByRole("checkbox")).toHaveCount(0);
-  await page.getByRole("combobox").selectOption("77");
-  await expect(page.getByText("The vendors are different")).toBeVisible();
-  await page.getByRole("button", { name: "Link bill" }).click();
+  await page.goto("/?mode=bill-pay&bill=a");
+  await expect(page.getByLabel(/How much was paid/)).toHaveValue("400.00");
+  await page.locator("label", { hasText: /Card$/ }).click();
+  await expect(page.getByText("Is this the same payment?")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Use that payment instead" })).toHaveAttribute("href", "/admin/finance/paid-outs?paid_out=paid-a&bill=a");
+  await page.getByRole("button", { name: /Save payment/ }).click();
   expect(sent).toHaveLength(0);
-  await page.getByLabel("Yes, this is the right bill").check();
-  await page.getByRole("combobox").selectOption("78");
-  await expect(page.getByText("The vendors are different")).toHaveCount(0);
-  await expect(page.getByLabel(/amounts differ/)).not.toBeChecked();
-  await page.getByRole("combobox").selectOption("77");
-  await expect(page.getByLabel("Yes, this is the right bill")).not.toBeChecked();
-  await page.getByLabel("Yes, this is the right bill").check();
-  await page.getByRole("button", { name: "Link bill" }).click();
+  await page.getByLabel(/How much was paid/).fill("500");
+  await expect(page.getByRole("alert")).toContainText("100.00 more than the ticked bills");
+  await expect(page.getByRole("button", { name: /Save payment/ })).toBeDisabled();
+  await page.getByLabel("Amount for Invoice 211").fill("400.01");
+  await expect(page.getByText(/Only .*400\.00 can go here/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /Save payment/ })).toBeDisabled();
+  await page.getByLabel(/How much was paid/).fill("400");
+  await page.getByLabel("No, this is another payment").check();
+  await page.getByRole("button", { name: /Save payment/ }).click();
   await expect.poll(() => sent.length).toBe(1);
-  expect(sent[0]).toMatchObject({ action: "link", expense_id: "77", confirm_vendor: "on" });
+});
+
+test("undoing a payment names the other bills it paid and asks why", async ({ page }) => {
+  const sent = await answer(page, { error: "This payment was already undone. Refresh the page." });
+  await page.goto("/?mode=bill-payments");
+  await expect(page.getByText(/Part of a payment of .*1,500\.00 that also paid Invoice 211 and Invoice 214/)).toBeVisible();
+  await page.getByRole("button", { name: "Undo payment" }).first().click();
+  await expect(page.getByText(/It also paid Invoice 211 and Invoice 214, which will need paying again/)).toBeVisible();
+  await page.getByRole("button", { name: "Undo payment" }).first().click();
+  expect(sent).toHaveLength(0);
+  await page.getByLabel("Why?").fill("entered twice");
+  await page.getByRole("button", { name: "Undo payment" }).first().click();
+  await expect(page.getByRole("alert")).toContainText("already undone");
+  expect(sent[0]).toMatchObject({ action: "undo-payment", kind: "payment", payment_id: "pay-1", bill_id: "c", reason: "entered twice" });
+  await page.getByRole("button", { name: "Keep it" }).click();
+  await page.getByRole("button", { name: "Undo payment" }).last().click();
+  await expect(page.getByText("Take this payment off the bill?")).toBeVisible();
+});
+
+test("a shift payment is shared over bills, and the rest needs a reason", async ({ page }) => {
+  const sent = await answer(page);
+  await page.goto("/?mode=bill-use");
+  await expect(page.getByText("Bills from Al Noor Vegetables")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Use on/ })).toBeDisabled();
+  await page.getByRole("checkbox", { name: /Invoice 1033/ }).check();
+  await expect(page.getByLabel(/What was the other .*180\.00 for/)).toBeVisible();
+  await page.getByRole("checkbox", { name: /Invoice 1034/ }).check();
+  await expect(page.getByLabel("Amount for Invoice 1034")).toHaveValue("180.00");
+  await expect(page.getByText("✓ All of it is used")).toBeVisible();
+  await expect(page.getByLabel(/What was the other/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Use on 2 bills" })).toBeEnabled();
+  await page.getByLabel("Amount for Invoice 1034").fill("200");
+  await expect(page.getByText("More than this payment")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Use on 2 bills" })).toBeDisabled();
+  // Another vendor's bill asks first; one already marked as paid says what happens.
+  await page.getByRole("checkbox", { name: /Invoice 1034/ }).uncheck();
+  await page.getByRole("checkbox", { name: /Invoice 1033/ }).uncheck();
+  await page.getByText("Other bills (2)").click();
+  await page.getByRole("checkbox", { name: /Invoice 78/ }).check();
+  await expect(page.getByText(/takes that payment’s place/)).toBeVisible();
+  await page.getByRole("checkbox", { name: /Invoice 77/ }).check();
+  await expect(page.getByText("The vendors are different")).toBeVisible();
+  await page.getByRole("button", { name: "Use on 2 bills" }).click();
+  expect(sent).toHaveLength(0);
+  await page.getByLabel("Yes, this is right").check();
+  await page.getByRole("button", { name: "Use on 2 bills" }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({ action: "use-on-bills", kind: "cash", paid_out_id: "paid-a", confirm_vendor: "on" });
+  expect(JSON.parse(sent[0].bills)).toEqual([{ id: "77", fils: 10000 }, { id: "78", fils: 20000, replace: true }]);
 });
