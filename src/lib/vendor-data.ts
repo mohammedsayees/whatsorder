@@ -300,3 +300,89 @@ export async function getClosedShiftVendorPaidOuts(
     });
   return [...map("cash", cash.data, cashVendors), ...map("card", card.data, cardVendors)];
 }
+
+export type VendorBill = {
+  id: string;
+  billDate: string;
+  invoiceNumber: string | null;
+  description: string;
+  totalFils: number;
+  status: "draft" | "approved";
+  paymentStatus: "unpaid" | "paid" | "partial";
+  paymentMethod: string | null;
+  paidOn: string | null;
+  paidAmountFils: number | null;
+  documentId: string | null;
+  /** Set when a shift paid-out is the payment. */
+  matchedKind: PaidOutKind | null;
+};
+
+/** An unmatched bill and an unmatched paid-out that may be the same money. */
+export type SamePayment = {
+  billId: string;
+  invoiceNumber: string | null;
+  billDate: string;
+  fils: number;
+  kind: PaidOutKind;
+  paidOutId: string;
+  paidOn: string;
+};
+
+export type VendorBills = {
+  total: number;
+  /** This year, by the date paid (or the bill date). Never includes matched bills. */
+  paidOtherWays: { count: number; fils: number };
+  unpaid: { count: number; fils: number };
+  partlyPaid: number;
+  bills: VendorBill[];
+  /** Closest dates first. */
+  samePayment: SamePayment[];
+};
+
+export const VENDOR_BILLS_PAGE = 20;
+
+/** Bill figures and one page of bills. Callers must have checked Finance "view". */
+export async function getVendorBills(
+  restaurantId: string,
+  vendorId: string,
+  { page = 1, limit = VENDOR_BILLS_PAGE }: { page?: number; limit?: number } = {}
+): Promise<VendorBills> {
+  const { data, error } = await getSupabaseAdmin()?.rpc("get_vendor_bills", {
+    target_restaurant_id: restaurantId,
+    target_vendor_id: vendorId,
+    page_limit: limit,
+    page_offset: (page - 1) * limit
+  }) ?? { data: null, error: true };
+  if (error || !data) throw new Error("Vendor bills could not be loaded.");
+  const text = (value: unknown) => value === null || value === undefined ? null : String(value);
+  const totals = (value: { count: unknown; fils: unknown }) => ({ count: Number(value.count), fils: Number(value.fils) });
+  return {
+    total: Number(data.total),
+    paidOtherWays: totals(data.paid_other_ways),
+    unpaid: totals(data.unpaid),
+    partlyPaid: Number(data.partly_paid),
+    bills: (data.bills as Array<Record<string, unknown>>).map((row) => ({
+      id: String(row.id),
+      billDate: String(row.incurred_on),
+      invoiceNumber: text(row.invoice_number),
+      description: String(row.description),
+      totalFils: Number(row.total_fils),
+      status: row.status as VendorBill["status"],
+      paymentStatus: row.payment_status as VendorBill["paymentStatus"],
+      paymentMethod: text(row.payment_method),
+      paidOn: text(row.paid_on),
+      paidAmountFils: row.paid_amount_fils === null ? null : Number(row.paid_amount_fils),
+      documentId: text(row.source_document_id),
+      matchedKind: row.matched_kind as PaidOutKind | null
+    })),
+    samePayment: (data.same_payment as Array<Record<string, unknown>>).map((row) => ({
+      billId: String(row.expense_id),
+      invoiceNumber: text(row.invoice_number),
+      billDate: String(row.incurred_on),
+      fils: Number(row.total_fils),
+      kind: row.kind === "card" ? "card" : "cash",
+      paidOutId: String(row.paid_out_id),
+      paidOn: String(row.paid_on)
+    }))
+  };
+}

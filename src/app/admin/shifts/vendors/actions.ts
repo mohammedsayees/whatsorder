@@ -153,5 +153,5 @@ export async function mergeVendorsAction(
     event_actor_user_id: session.userId
   });
   if (error) return { error: friendlyVendorError(error.message) };
-  redirect(`/admin/shifts/vendors/${kept}?merged=${Number(data?.moved ?? 0)}`);
+  redirect(`/admin/shifts/vendors/${kept}?merged=${Number(data?.moved ?? 0)}&merged_bills=${Number(data?.moved_bills ?? 0)}`);
 }

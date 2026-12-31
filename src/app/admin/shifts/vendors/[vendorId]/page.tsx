@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { PageLinks, pageFromParam } from "@/components/admin/PageLinks";
+import { SamePaymentHint, VendorBillsSection } from "@/components/admin/VendorBillsSection";
 import { VendorDetailsForm, VendorStatusButton } from "@/components/admin/VendorForms";
 import { formatCurrency } from "@/lib/currency";
 import { formatRestaurantShortDateTime, getRestaurantDateKey } from "@/lib/date-time";
@@ -9,7 +10,7 @@ import { getFinanceAccess, getFinanceCategories } from "@/lib/finance-data";
 import { planAllowsOrFalse } from "@/lib/plan-gates";
 import { getShiftStaffNames } from "@/lib/shift-data";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
-import { getVendor, getVendorHistory, VENDOR_HISTORY_PAGE } from "@/lib/vendor-data";
+import { getVendor, getVendorBills, getVendorHistory, VENDOR_HISTORY_PAGE } from "@/lib/vendor-data";
 
 export const dynamic = "force-dynamic";
 
@@ -30,13 +31,18 @@ export default async function VendorPage({ params, searchParams }: {
   if (vendor.merged_into_id) redirect(`/admin/shifts/vendors/${vendor.merged_into_id}`);
 
   const page = pageFromParam(query.page);
-  const financeVisible = (await getFinanceAccess(session)).view &&
+  const billsPage = pageFromParam(query.bills);
+  const access = await getFinanceAccess(session);
+  const financeVisible = access.view &&
     await planAllowsOrFalse(session.restaurantId, "finance");
-  const [history, categories] = await Promise.all([
+  // Bills are kept in AED only.
+  const billsVisible = financeVisible && session.restaurant.currency_code === "AED";
+  const [history, categories, bills] = await Promise.all([
     getVendorHistory(session.restaurantId, vendor.id, {
       month: typeof query.month === "string" ? query.month : null, page
     }),
-    financeVisible ? getFinanceCategories(session.restaurantId, true) : null
+    financeVisible ? getFinanceCategories(session.restaurantId, true) : null,
+    billsVisible ? getVendorBills(session.restaurantId, vendor.id, { page: billsPage }) : null
   ]);
   const names = await getShiftStaffNames(
     history.payments.map((payment) => ({ opened_by_user_id: payment.recordedBy }))
@@ -51,6 +57,9 @@ export default async function VendorPage({ params, searchParams }: {
   const months = [...new Set([...(history.month === "all" ? [] : [history.month]), ...history.months])]
     .sort().reverse();
   const merged = typeof query.merged === "string" && /^\d{1,7}$/.test(query.merged) ? Number(query.merged) : null;
+  const mergedBills = bills && typeof query.merged_bills === "string" && /^[1-9]\d{0,6}$/.test(query.merged_bills)
+    ? Number(query.merged_bills) : 0;
+  const hintFor = new Map([...(bills?.samePayment ?? [])].reverse().map((pair) => [`${pair.kind}-${pair.paidOutId}`, pair]));
   const contact = [vendor.phone, vendor.tax_number ? `Tax number ${vendor.tax_number}` : null].filter(Boolean).join(" · ");
   const status = !vendor.is_active ? "Inactive" : vendor.reviewed_at ? null : "New, to check";
 
@@ -68,8 +77,12 @@ export default async function VendorPage({ params, searchParams }: {
       {vendor.notes ? <p className="mt-1 whitespace-pre-line break-words text-sm text-stone-500">{vendor.notes}</p> : null}
       {merged !== null ? (
         <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800" role="status">
-          Merged. {merged} {merged === 1 ? "payment" : "payments"} moved.
+          Merged. {merged} {merged === 1 ? "payment" : "payments"}
+          {mergedBills ? ` and ${mergedBills} ${mergedBills === 1 ? "bill" : "bills"}` : ""} moved.
         </p>
+      ) : null}
+      {typeof query.success === "string" ? (
+        <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800" role="status">✓ {query.success}</p>
       ) : null}
       <div className="mt-4 flex flex-wrap items-start gap-2">
         {vendor.is_active && !vendor.reviewed_at ? (
@@ -107,6 +120,16 @@ export default async function VendorPage({ params, searchParams }: {
           ))}
       </dl>
 
+      {bills ? (
+        <VendorBillsSection
+          bills={bills}
+          canApprove={access.approve}
+          page={billsPage}
+          pageHref={(next) => `${path}?month=${history.month}&bills=${next}#bills`}
+          vendorId={vendor.id}
+        />
+      ) : null}
+
       <section className="mt-5 rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -140,6 +163,7 @@ export default async function VendorPage({ params, searchParams }: {
               const when = formatRestaurantShortDateTime(payment.recordedAt, session.restaurant);
               const kind = payment.kind === "card" ? "Card" : "Cash";
               const who = names.get(payment.recordedBy) ?? "Team member";
+              const hint = hintFor.get(`${payment.kind}-${payment.id}`);
               const faded = payment.voided ? "text-stone-500" : "";
               const shift = (
                 <Link
@@ -165,6 +189,7 @@ export default async function VendorPage({ params, searchParams }: {
                   <span className="hidden text-sm md:block">{shift}</span>
                   <p className={`text-right font-black ${payment.voided ? "line-through" : ""}`}>{money(payment.amount)}</p>
                   <p className="col-span-2 mt-0.5 text-sm text-stone-500 md:hidden">{when} · {kind} · {who} · {shift}</p>
+                  {hint ? <div className="col-span-full"><SamePaymentHint canMatch={access.approve} on="payment" pair={hint} /></div> : null}
                 </li>
               );
             })}

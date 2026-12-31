@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  billPaymentActions,
   monthlyAllocationSchedule,
   parseAedToFils,
   resolveFinanceAccess,
@@ -93,5 +94,18 @@ describe("finance permissions", () => {
       manage_costing: false,
       view_reports: false
     });
+  });
+});
+
+describe("billPaymentActions", () => {
+  const bill = (status: "draft" | "approved" | "void", payment_status: "unpaid" | "paid" | "partial", links = 0) =>
+    billPaymentActions({ status, payment_status, finance_paid_out_links: Array.from({ length: links }, () => ({ id: "l" })) });
+
+  it("offers Mark as paid on approved, unpaid bills and Undo on unmatched paid ones", () => {
+    expect(bill("approved", "unpaid")).toEqual({ canMarkPaid: true, canUndoPaid: false });
+    expect(bill("approved", "paid")).toEqual({ canMarkPaid: false, canUndoPaid: true });
+    for (const none of [bill("approved", "paid", 1), bill("approved", "partial"), bill("draft", "unpaid"), bill("void", "paid")]) {
+      expect(none).toEqual({ canMarkPaid: false, canUndoPaid: false });
+    }
   });
 });

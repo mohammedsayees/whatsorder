@@ -28,6 +28,8 @@ export type PaidOutLinkCandidate = {
   total_fils: number;
   status: "draft" | "approved";
   payment_method: string | null;
+  invoice_number: string | null;
+  vendor: { id: string; name: string } | null;
 };
 
 export type PaidOutLinkRow = {
@@ -86,17 +88,24 @@ export async function getUnbilledPaidOuts(
   return rows;
 }
 
-/** Non-void expenses from the last 120 days that are not yet linked. */
-export async function getPaidOutLinkCandidatePool(restaurantId: string): Promise<PaidOutLinkCandidate[]> {
+/** Non-void expenses from the last 120 days that are not yet linked, and `alsoBillId` if it is older. */
+export async function getPaidOutLinkCandidatePool(
+  restaurantId: string,
+  alsoBillId: string | null = null
+): Promise<PaidOutLinkCandidate[]> {
   const admin = getSupabaseAdmin();
   if (!admin) return [];
   const since = new Date(Date.now() - 120 * 86_400_000).toISOString().slice(0, 10);
-  const { data: expenses, error } = await admin.from("finance_expenses")
-    .select("id,description,supplier_name,incurred_on,total_fils,status,payment_method")
-    .eq("restaurant_id", restaurantId).neq("status", "void").gte("incurred_on", since)
-    .order("incurred_on", { ascending: false }).limit(400);
+  const bills = () => admin.from("finance_expenses")
+    .select("id,description,supplier_name,invoice_number,incurred_on,total_fils,status,payment_method,vendors(id,name)")
+    .eq("restaurant_id", restaurantId).neq("status", "void");
+  const [{ data: recent, error }, { data: extra }] = await Promise.all([
+    bills().gte("incurred_on", since).order("incurred_on", { ascending: false }).limit(400),
+    alsoBillId ? bills().eq("id", alsoBillId) : Promise.resolve({ data: [] })
+  ]);
+  const expenses = [...(recent ?? []), ...(extra ?? []).filter((row) => !recent?.some(({ id }) => id === row.id))];
   if (error) throw new Error("Expenses could not be loaded.");
-  const ids = (expenses ?? []).map((row) => String(row.id));
+  const ids = expenses.map((row) => String(row.id));
   const linked = new Set<string>();
   for (let index = 0; index < ids.length; index += 150) {
     const { data: links, error: linkError } = await admin.from("finance_paid_out_links").select("expense_id")
@@ -105,7 +114,7 @@ export async function getPaidOutLinkCandidatePool(restaurantId: string): Promise
     if (linkError) throw new Error("Expenses could not be loaded.");
     for (const row of links ?? []) linked.add(String(row.expense_id));
   }
-  return ((expenses ?? []) as Array<Record<string, unknown>>)
+  return (expenses as Array<Record<string, unknown>>)
     .filter((row) => !linked.has(String(row.id)))
     .map((row) => ({
       id: String(row.id),
@@ -114,7 +123,9 @@ export async function getPaidOutLinkCandidatePool(restaurantId: string): Promise
       incurred_on: String(row.incurred_on),
       total_fils: Number(row.total_fils),
       status: row.status as "draft" | "approved",
-      payment_method: row.payment_method ? String(row.payment_method) : null
+      payment_method: row.payment_method ? String(row.payment_method) : null,
+      invoice_number: row.invoice_number ? String(row.invoice_number) : null,
+      vendor: (row.vendors ?? null) as PaidOutLinkCandidate["vendor"]
     }));
 }
 
@@ -127,8 +138,13 @@ export async function countUnbilledPaidOuts(restaurantId: string) {
   return cash.length + card.length;
 }
 
-export function candidatesForPaidOut(pool: PaidOutLinkCandidate[], paidOut: UnbilledPaidOut, limit = 10) {
-  return rankLinkCandidates(pool, paidOut.amountFils, paidOut.businessDate, limit);
+export function candidatesForPaidOut(
+  pool: PaidOutLinkCandidate[],
+  paidOut: UnbilledPaidOut,
+  vendorId: string | null,
+  limit = 10
+) {
+  return rankLinkCandidates(pool, paidOut.amountFils, paidOut.businessDate, limit, vendorId);
 }
 
 export async function getRecentPaidOutLinks(restaurantId: string, limit = 50): Promise<PaidOutLinkRow[]> {

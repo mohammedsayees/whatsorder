@@ -1,12 +1,8 @@
 import Link from "next/link";
-import {
-  convertPaidOutToExpenseAction,
-  dismissPaidOutAction,
-  linkPaidOutToExpenseAction,
-  unlinkPaidOutAction
-} from "@/app/admin/finance/paid-outs/actions";
+import { dismissPaidOutAction, unlinkPaidOutAction } from "@/app/admin/finance/paid-outs/actions";
+import { LinkBillForm, SaveAsBillForm } from "@/components/admin/PaidOutMatchForms";
 import { formatFils } from "@/lib/finance";
-import { getFinanceCategories, requireFinancePermission } from "@/lib/finance-data";
+import { getFinanceCategories, getSupplierMemory, requireFinancePermission } from "@/lib/finance-data";
 import {
   candidatesForPaidOut,
   getPaidOutLinkCandidatePool,
@@ -16,7 +12,8 @@ import {
   paidOutLinkingAvailable,
   type UnbilledPaidOut
 } from "@/lib/finance-paid-out-data";
-import { getPaidOutVendors } from "@/lib/vendor-data";
+import { getPaidOutVendors, getVendorOptions } from "@/lib/vendor-data";
+import { emptySupplierMemory, UUID } from "@/lib/vendors";
 import { formatDifference } from "@/lib/finance-paid-outs";
 import { formatRestaurantShortDateTime } from "@/lib/date-time";
 
@@ -28,7 +25,7 @@ const input = "focus-ring mt-1 block w-full rounded-lg border border-stone-200 p
 export default async function FinancePaidOutsPage({
   searchParams
 }: {
-  searchParams: Promise<{ error?: string; success?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const [{ session }, query] = await Promise.all([requireFinancePermission("approve"), searchParams]);
   const available = await paidOutLinkingAvailable(session);
@@ -43,34 +40,44 @@ export default async function FinancePaidOutsPage({
     );
   }
 
+  // From "Match them" on a vendor's page: that payment first, its bill chosen.
+  const id = (value: string | string[] | undefined) => typeof value === "string" && UUID.test(value) ? value : null;
+  const wantedPaidOutId = id(query.paid_out);
+  const wantedBillId = id(query.bill);
+  const load = async (kind: "cash" | "card") =>
+    (await getUnbilledPaidOuts(session.restaurantId, wantedPaidOutId ? 500 : 200, kind))
+      .filter((paidOut, index) => index < 200 || paidOut.paidOutId === wantedPaidOutId);
   const [unbilled, unbilledCard, pool, categories, recent] = await Promise.all([
-    getUnbilledPaidOuts(session.restaurantId),
-    getUnbilledPaidOuts(session.restaurantId, 200, "card"),
-    getPaidOutLinkCandidatePool(session.restaurantId),
+    load("cash"),
+    load("card"),
+    getPaidOutLinkCandidatePool(session.restaurantId, wantedBillId),
     getFinanceCategories(session.restaurantId),
     getRecentPaidOutLinks(session.restaurantId)
   ]);
-  const [pendingReceipts, pendingCardReceipts, cashVendors, cardVendors] = await Promise.all([
+  const recentIds = (kind: "cash" | "card") => recent.filter((link) => link.kind === kind).map((link) => link.paid_out_id);
+  const [pendingReceipts, pendingCardReceipts, cashVendors, cardVendors, vendors, supplierMemory] = await Promise.all([
     getPendingPaidOutReceipts(session.restaurantId, unbilled.map((paidOut) => paidOut.paidOutId))
       .catch(() => new Map<string, string>()),
     getPendingPaidOutReceipts(session.restaurantId, unbilledCard.map((paidOut) => paidOut.paidOutId), "card")
       .catch(() => new Map<string, string>()),
-    getPaidOutVendors(session.restaurantId, unbilled.map((paidOut) => paidOut.paidOutId), "cash"),
-    getPaidOutVendors(session.restaurantId, unbilledCard.map((paidOut) => paidOut.paidOutId), "card")
+    getPaidOutVendors(session.restaurantId, [...unbilled.map((paidOut) => paidOut.paidOutId), ...recentIds("cash")], "cash"),
+    getPaidOutVendors(session.restaurantId, [...unbilledCard.map((paidOut) => paidOut.paidOutId), ...recentIds("card")], "card"),
+    getVendorOptions(session.restaurantId),
+    getSupplierMemory(session.restaurantId).catch(() => emptySupplierMemory)
   ]);
   const dateTime = (value: string) => formatRestaurantShortDateTime(value, session.restaurant);
   const now = Date.now();
+  const categoryOptions = categories.map(({ id, name }) => ({ id, name }));
+  const wanted = [...unbilled, ...unbilledCard].find((paidOut) => paidOut.paidOutId === wantedPaidOutId);
+  const others = (rows: UnbilledPaidOut[]) => rows.filter((paidOut) => paidOut !== wanted);
 
   const renderPaidOut = (paidOut: UnbilledPaidOut) => {
     const ageDays = Math.floor((now - Date.parse(paidOut.recordedAt)) / 86_400_000);
-    const candidates = candidatesForPaidOut(pool, paidOut);
     const receiptId = (paidOut.kind === "card" ? pendingCardReceipts : pendingReceipts).get(paidOut.paidOutId);
-    const vendor = (paidOut.kind === "card" ? cardVendors : cashVendors).get(paidOut.paidOutId);
-    // Only pre-pick a category that is still offered.
-    const vendorCategory = categories.some((category) => category.id === vendor?.defaultCategoryId)
-      ? vendor?.defaultCategoryId ?? ""
-      : "";
-    const method = paidOut.kind === "card" ? "by card" : "in cash";
+    const vendor = (paidOut.kind === "card" ? cardVendors : cashVendors).get(paidOut.paidOutId) ?? null;
+    const wantedBill = paidOut === wanted ? pool.find((bill) => bill.id === wantedBillId) : undefined;
+    const ranked = candidatesForPaidOut(pool, paidOut, vendor?.id ?? null);
+    const candidates = wantedBill ? [wantedBill, ...ranked.filter((bill) => bill !== wantedBill)] : ranked;
     return (
       <article className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm" key={`${paidOut.kind}-${paidOut.paidOutId}`}>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
@@ -97,59 +104,20 @@ export default async function FinancePaidOutsPage({
           </Link>
         ) : null}
         <div className="mt-3 grid gap-2">
-          <details className="rounded-lg border border-stone-200 p-3">
+          <details className="rounded-lg border border-stone-200 p-3" open={paidOut === wanted}>
             <summary className="cursor-pointer text-sm font-black">Link a bill</summary>
-            {candidates.length === 0 ? (
-              <p className="mt-2 text-sm text-stone-500">
-                No unlinked expenses from the last 120 days. <Link className="font-bold text-leaf" href="/admin/finance">Scan or add the bill</Link> first, then link it here.
-              </p>
-            ) : (
-              <form action={linkPaidOutToExpenseAction} className="mt-3 grid gap-3">
-                <input name="paid_out_id" type="hidden" value={paidOut.paidOutId} />
-                <input name="kind" type="hidden" value={paidOut.kind} />
-                <label className="text-sm font-bold">Expense
-                  <select className={input} name="expense_id" required>
-                    {candidates.map((candidate) => (
-                      <option key={candidate.id} value={candidate.id}>
-                        {formatFils(candidate.total_fils)} · {candidate.incurred_on} · {candidate.supplier_name ? `${candidate.supplier_name} · ` : ""}{candidate.description.slice(0, 60)}
-                        {candidate.status === "draft" ? " (draft)" : ""} · {formatDifference(paidOut.amountFils - candidate.total_fils, formatFils)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <p className="text-xs text-stone-500">Linking sets the expense to paid {method} on {paidOut.businessDate} (partial if the paid-out is less than the bill).</p>
-                <label className="flex items-start gap-2 text-sm">
-                  <input className="mt-1 h-4 w-4" name="confirm_mismatch" type="checkbox" />
-                  <span>The amounts differ and I confirm this is the right bill</span>
-                </label>
-                <label className="text-sm font-bold">Reason for the difference (required if amounts differ)
-                  <input className={input} maxLength={300} name="mismatch_reason" placeholder={paidOut.kind === "card" ? "e.g. card fee, part paid by bank transfer" : "e.g. supplier rounded down, change not returned"} />
-                </label>
-                <button className="focus-ring justify-self-start rounded-lg bg-ink px-4 py-2.5 text-sm font-black text-white" type="submit">Link bill</button>
-              </form>
-            )}
+            <LinkBillForm candidates={candidates} paidOut={paidOut} vendor={vendor} />
           </details>
 
           <details className="rounded-lg border border-stone-200 p-3">
             <summary className="cursor-pointer text-sm font-black">Save it as a bill (no receipt)</summary>
-            <form action={convertPaidOutToExpenseAction} className="mt-3 grid gap-3 sm:grid-cols-2">
-              <input name="paid_out_id" type="hidden" value={paidOut.paidOutId} />
-              <input name="kind" type="hidden" value={paidOut.kind} />
-              <label className="text-sm font-bold">Category
-                <select className={input} defaultValue={vendorCategory} name="category_id" required>
-                  <option value="">Choose category</option>
-                  {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-                </select>
-              </label>
-              <label className="text-sm font-bold">Supplier (optional)
-                <input className={input} defaultValue={vendor?.name ?? ""} maxLength={160} name="supplier_name" />
-              </label>
-              <label className="text-sm font-bold sm:col-span-2">Description
-                <input className={input} defaultValue={paidOut.reason.slice(0, 240)} maxLength={240} name="description" />
-              </label>
-              <p className="text-xs text-stone-500 sm:col-span-2">Posted as an approved expense of {formatFils(paidOut.amountFils)}, no VAT, paid {method} on {paidOut.businessDate}.</p>
-              <button className="focus-ring justify-self-start rounded-lg bg-leaf px-4 py-2.5 text-sm font-black text-white" type="submit">Record expense</button>
-            </form>
+            <SaveAsBillForm
+              categories={categoryOptions}
+              paidOut={paidOut}
+              supplierMemory={supplierMemory}
+              vendor={vendor}
+              vendors={vendors ?? []}
+            />
           </details>
 
           <details className="rounded-lg border border-stone-200 p-3">
@@ -180,13 +148,22 @@ export default async function FinancePaidOutsPage({
       {query.error ? <p className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700">{query.error}</p> : null}
       {query.success ? <p className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800">{query.success}</p> : null}
 
+      {wanted ? (
+        <section className="mt-6 space-y-3">
+          <h2 className="text-xl font-black">Match this payment</h2>
+          {renderPaidOut(wanted)}
+        </section>
+      ) : wantedPaidOutId && !query.success ? (
+        <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-950">That payment already has a bill, or is too old to show here.</p>
+      ) : null}
+
       <section className="mt-6 space-y-3">
         <h2 className="text-xl font-black">Cash from the till</h2>
         {unbilled.length === 0 ? (
           <p className="rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500">
             Every cash paid-out has a bill or has been reviewed.
           </p>
-        ) : unbilled.map((paidOut) => renderPaidOut(paidOut))}
+        ) : others(unbilled).map((paidOut) => renderPaidOut(paidOut))}
       </section>
 
       <section className="mt-8 space-y-3">
@@ -195,14 +172,16 @@ export default async function FinancePaidOutsPage({
           <p className="rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500">
             Every card paid-out has a bill or has been reviewed.
           </p>
-        ) : unbilledCard.map((paidOut) => renderPaidOut(paidOut))}
+        ) : others(unbilledCard).map((paidOut) => renderPaidOut(paidOut))}
       </section>
 
       {recent.length > 0 ? (
         <section className="mt-8">
           <h2 className="text-xl font-black">Recently resolved</h2>
           <div className="mt-3 space-y-2">
-            {recent.map((link) => (
+            {recent.map((link) => {
+              const vendor = (link.kind === "card" ? cardVendors : cashVendors).get(link.paid_out_id);
+              return (
               <article className="rounded-xl border border-stone-200 bg-white p-4" key={link.id}>
                 <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
@@ -210,6 +189,7 @@ export default async function FinancePaidOutsPage({
                       {link.paidOutReason ?? "Paid-out"}
                       <span className="ml-2 rounded-full bg-stone-100 px-2 py-0.5 text-xs font-bold text-stone-600">{link.kind === "card" ? "Card" : "Cash"}</span>
                     </p>
+                    {vendor ? <p className="mt-1 break-words text-sm font-bold text-leaf">Vendor: {vendor.name}</p> : null}
                     <p className="mt-1 text-sm text-stone-500">
                       {link.status === "linked"
                         ? <>Linked to <span className="font-bold">{link.expenseDescription ?? "expense"}</span>{link.expense_total_fils !== null ? ` (${formatFils(link.expense_total_fils)})` : ""}</>
@@ -235,7 +215,8 @@ export default async function FinancePaidOutsPage({
                   <p className="mt-1 text-xs text-stone-500">Undo does not change the expense. Void it from the expense list if it was recorded by mistake.</p>
                 </details>
               </article>
-            ))}
+              );
+            })}
           </div>
         </section>
       ) : null}

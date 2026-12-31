@@ -12,6 +12,7 @@ import {
 } from "@/lib/finance";
 import { requirePlanFeature } from "@/lib/plan-gates";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { vendorNameKey, type SupplierMemory } from "@/lib/vendors";
 import {
   requireRestaurantAdmin,
   type RestaurantAdminSession
@@ -75,8 +76,9 @@ export async function getFinanceExpenses(restaurantId: string) {
   if (!admin) return [];
   const { data } = await admin
     .from("finance_expenses")
-    .select("id,restaurant_id,category_id,description,supplier_name,incurred_on,subtotal_fils,input_vat_fils,total_fils,vat_inclusive,status,payment_status,payment_method,paid_on,created_at,finance_categories(name,classification)")
+    .select("id,restaurant_id,category_id,description,supplier_name,incurred_on,subtotal_fils,input_vat_fils,total_fils,vat_inclusive,status,payment_status,payment_method,paid_on,created_at,finance_categories(name,classification),vendors(id,name),finance_paid_out_links(id)")
     .eq("restaurant_id", restaurantId)
+    .is("finance_paid_out_links.removed_at", null)
     .order("incurred_on", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(250);
@@ -106,27 +108,38 @@ export async function getFinanceRolePermissions(restaurantId: string) {
   return (data ?? []) as FinanceRolePermissionRow[];
 }
 
-export type SupplierMemory = Record<string, { categoryId: string; paymentMethod: string | null }>;
-
-/** Each supplier's most recent category and payment method, keyed by lower-case name. */
+/** What each vendor's bills, or each supplier name without a vendor, are usually for. */
 export async function getSupplierMemory(restaurantId: string): Promise<SupplierMemory> {
   const admin = getSupabaseAdmin();
-  if (!admin) return {};
-  const { data } = await admin
-    .from("finance_expenses")
-    .select("supplier_name,category_id,payment_method,payment_status")
-    .eq("restaurant_id", restaurantId)
-    .eq("status", "approved")
-    .not("supplier_name", "is", null)
-    .order("created_at", { ascending: false })
-    .limit(300);
-  const memory: SupplierMemory = {};
-  for (const row of data ?? []) {
-    const key = String(row.supplier_name ?? "").trim().toLowerCase();
-    if (!key || memory[key]) continue;
-    memory[key] = {
-      categoryId: String(row.category_id),
-      paymentMethod: row.payment_status === "unpaid" ? null : (row.payment_method ? String(row.payment_method) : null)
+  const memory: SupplierMemory = { byVendor: {}, byName: {} };
+  if (!admin) return memory;
+  const [{ data: bills }, { data: vendors }] = await Promise.all([
+    admin.from("finance_expenses")
+      .select("vendor_id,supplier_name,category_id,payment_method,payment_status")
+      .eq("restaurant_id", restaurantId)
+      .eq("status", "approved")
+      .order("created_at", { ascending: false })
+      .limit(300),
+    admin.from("vendors").select("id,default_category_id")
+      .eq("restaurant_id", restaurantId).eq("is_active", true)
+      .not("default_category_id", "is", null).limit(1000)
+  ]);
+  for (const row of bills ?? []) {
+    const [group, key] = row.vendor_id
+      ? [memory.byVendor, String(row.vendor_id)]
+      : [memory.byName, vendorNameKey(String(row.supplier_name ?? ""))];
+    if (!key || group[key]) continue;
+    group[key] = {
+      usualCategoryId: null,
+      lastCategoryId: String(row.category_id),
+      lastPaymentMethod: row.payment_status === "unpaid" || !row.payment_method ? null : String(row.payment_method)
+    };
+  }
+  for (const vendor of vendors ?? []) {
+    const id = String(vendor.id);
+    memory.byVendor[id] = {
+      ...(memory.byVendor[id] ?? { lastCategoryId: null, lastPaymentMethod: null }),
+      usualCategoryId: String(vendor.default_category_id)
     };
   }
   return memory;

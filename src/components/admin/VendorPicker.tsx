@@ -6,6 +6,7 @@ import { useId, useState, type KeyboardEvent } from "react";
 import {
   PAID_OUT_REASON_MAX,
   searchVendors,
+  SUPPLIER_NAME_MAX,
   VENDOR_NAME_MAX,
   VENDOR_NOTE_MAX,
   type VendorChoice,
@@ -21,15 +22,21 @@ export function VendorPicker({
   vendors,
   choice,
   onChoose,
-  newVendorNote = "New vendor. Saved with this paid-out."
+  newVendorNote = "New vendor. Saved with this paid-out.",
+  textAllowed = false,
+  hideLabel = false
 }: {
   vendors: VendorOption[];
   choice: VendorChoice;
   onChoose: (choice: VendorChoice) => void;
   newVendorNote?: string;
+  /** Bills: a typed name that isn't chosen is kept as text, posted as supplier_name. */
+  textAllowed?: boolean;
+  hideLabel?: boolean;
 }) {
   const id = useId();
-  const [query, setQuery] = useState("");
+  const [typed, setQuery] = useState("");
+  const query = choice.type === "text" ? choice.name : typed;
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
 
@@ -43,9 +50,12 @@ export function VendorPicker({
   const items: Item[] = [
     ...result.recent.map(toItem("Paid recently")),
     ...result.others.map(toItem(query.trim() ? "Vendors" : "All vendors")),
-    ...result.similar.map(toItem("Similar vendors")),
+    ...result.similar.map(toItem(textAllowed ? "Is it this vendor?" : "Similar vendors")),
     ...(result.addName
       ? [{ key: "new", group: "", label: `+ Add “${result.addName}” as a new vendor`, choice: { type: "new", name: result.addName } as VendorChoice }]
+      : []),
+    ...(textAllowed && query.trim() && !result.exact
+      ? [{ key: "text", group: "", label: "Save without a vendor", choice: { type: "text", name: query.trim() } as VendorChoice }]
       : [])
   ];
 
@@ -88,9 +98,10 @@ export function VendorPicker({
         if (result.exact) choose(toItem("")(result.exact).choice);
       }}
     >
-      <label className="text-sm font-bold text-stone-700" htmlFor={id}>Vendor</label>
+      <label className={hideLabel ? "sr-only" : "text-sm font-bold text-stone-700"} htmlFor={id}>Vendor</label>
       <input name="vendor_id" type="hidden" value={choice.type === "existing" ? choice.id : ""} />
       <input name="vendor_name" type="hidden" value={choice.type === "new" ? choice.name : ""} />
+      {textAllowed ? <input name="supplier_name" type="hidden" value={choice.type === "text" ? choice.name.trim() : ""} /> : null}
       <div className="relative">
         <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-500" size={17} />
         <input
@@ -101,12 +112,14 @@ export function VendorPicker({
           autoComplete="off"
           className={`${field} pl-10`}
           id={id}
-          maxLength={VENDOR_NAME_MAX}
+          maxLength={textAllowed ? SUPPLIER_NAME_MAX : VENDOR_NAME_MAX}
           onChange={(event) => {
-            setQuery(event.target.value);
+            const value = event.target.value;
+            setQuery(value);
             setOpen(true);
             setActive(-1);
-            if (choice.type !== "none") onChoose({ type: "none" });
+            if (textAllowed && value.trim()) onChoose({ type: "text", name: value });
+            else if (choice.type !== "none") onChoose({ type: "none" });
           }}
           onClick={() => setOpen(true)}
           onFocus={() => setOpen(true)}

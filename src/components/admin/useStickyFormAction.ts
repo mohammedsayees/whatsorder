@@ -40,6 +40,9 @@ export function useStickyFormAction<State extends FormState>(
     event.preventDefault();
     if (pending) return;
     const formData = new FormData(event.currentTarget);
+    // The pressed button's own value, which a plain form post would include.
+    const button = (event.nativeEvent as SubmitEvent).submitter;
+    if (button instanceof HTMLButtonElement && button.name) formData.set(button.name, button.value);
     startTransition(() => dispatch(formData));
   };
   return [state, onSubmit, pending] as const;

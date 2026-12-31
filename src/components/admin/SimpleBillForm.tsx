@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useFormStatus } from "react-dom";
 import { createFinanceExpenseAction } from "@/app/admin/finance/actions";
 import { approveFinanceDocumentAction } from "@/app/admin/finance/documents/actions";
+import { BillVendorField } from "@/components/admin/BillVendorField";
+import { useStickyFormAction } from "@/components/admin/useStickyFormAction";
 import { formatFils } from "@/lib/finance";
 import {
   SIMPLE_PAYMENT_LABELS,
@@ -14,6 +15,14 @@ import {
   paymentFields,
   type SimplePaymentChoice
 } from "@/lib/finance-simple";
+import {
+  choiceForName,
+  emptySupplierMemory,
+  rememberedFor,
+  type SupplierMemory,
+  type VendorChoice,
+  type VendorOption
+} from "@/lib/vendors";
 
 export type SimpleBillLine = {
   description: string;
@@ -44,26 +53,14 @@ export type SimpleBillFormProps = {
   /** The bill was attached at the till to this paid-out. */
   receiptPaidOut?: { kind?: "cash" | "card"; amountFils: number; reason: string; voided: boolean } | null;
   possibleDuplicate?: boolean;
-  /** Last category and payment per supplier (lower-case name), to pre-fill. */
-  supplierMemory?: Record<string, { categoryId: string; paymentMethod: string | null }>;
+  vendors: VendorOption[];
+  /** Usual and last category and payment, to pre-fill. */
+  supplierMemory?: SupplierMemory;
 };
 
 const PAYMENT_METHOD_WORDS: Record<string, string> = {
   cash: "cash", card: "card", bank_transfer: "bank transfer", other: "another method"
 };
-
-function SaveButton({ disabled, label }: { disabled: boolean; label: string }) {
-  const { pending } = useFormStatus();
-  return (
-    <button
-      className="focus-ring w-full rounded-xl bg-leaf px-4 py-4 text-base font-black text-white disabled:opacity-50"
-      disabled={disabled || pending}
-      type="submit"
-    >
-      {pending ? "Saving…" : label}
-    </button>
-  );
-}
 
 export function SimpleBillForm({
   kind,
@@ -75,15 +72,15 @@ export function SimpleBillForm({
   till = null,
   receiptPaidOut = null,
   possibleDuplicate = false,
-  supplierMemory = {}
+  vendors,
+  supplierMemory = emptySupplierMemory
 }: SimpleBillFormProps) {
-  const remembered = (name: string) => {
-    const memory = supplierMemory[name.trim().toLowerCase()];
-    return memory && categories.some((item) => item.id === memory.categoryId) ? memory : null;
-  };
-  const [supplier, setSupplier] = useState(defaults.supplier ?? "");
-  // Pre-pick the category this supplier was saved under last time.
-  const [categoryId, setCategoryId] = useState(() => remembered(defaults.supplier ?? "")?.categoryId ?? "");
+  const categoryIds = categories.map((item) => item.id);
+  // A name read from the bill is matched to a vendor only when it is the same.
+  const [supplier, setSupplier] = useState<VendorChoice>(() => choiceForName(vendors, defaults.supplier));
+  const remembered = rememberedFor(supplierMemory, supplier, categoryIds);
+  // Pre-pick the vendor's usual category, or the one used last time.
+  const [categoryId, setCategoryId] = useState(remembered?.categoryId ?? "");
   const [categoryTouched, setCategoryTouched] = useState(false);
   const [total, setTotal] = useState(filsToInput(defaults.totalFils));
   const [vat, setVat] = useState(filsToInput(defaults.vatFils ?? 0) || "0.00");
@@ -103,8 +100,9 @@ export function SimpleBillForm({
   const choices = (Object.keys(SIMPLE_PAYMENT_LABELS) as SimplePaymentChoice[])
     .filter((choice) => choice !== "till" || till);
   const fields = payment && !receiptPaidOut ? paymentFields(payment, today) : {};
-  const description = supplier.trim()
-    ? `Bill from ${supplier.trim()}`.slice(0, 240)
+  const supplierName = supplier.type === "none" ? "" : supplier.name.trim();
+  const description = supplierName
+    ? `Bill from ${supplierName}`.slice(0, 240)
     : category ? categoryLabel(category.name) : "Bill";
   const linesJson = useMemo(() => JSON.stringify((defaults.lines ?? []).map((line) => ({
     description: line.description,
@@ -116,11 +114,13 @@ export function SimpleBillForm({
     classification: line.classification
   }))), [defaults.lines]);
 
-  const action = kind === "document" ? approveFinanceDocumentAction : createFinanceExpenseAction;
+  const [state, onSubmit, pending] = useStickyFormAction(
+    kind === "document" ? approveFinanceDocumentAction : createFinanceExpenseAction, {}
+  );
   const saveLabel = kind === "manual" && !canApprove ? "Save – a manager will check it" : "Save bill";
 
   return (
-    <form action={action} className="space-y-6">
+    <form className="space-y-6" onSubmit={onSubmit}>
       {/* Fields the existing Finance actions expect, filled from the answers below. */}
       {kind === "document" ? (
         <>
@@ -148,28 +148,32 @@ export function SimpleBillForm({
 
       <section>
         <h2 className="text-lg font-black text-ink">1. Who is it from?</h2>
-        <input
-          className="focus-ring mt-2 block w-full rounded-xl border border-stone-300 px-4 py-3 text-base"
-          maxLength={160}
-          name="supplier_name"
-          onChange={(event) => {
-            setSupplier(event.target.value);
-            const memory = remembered(event.target.value);
-            if (memory && !categoryTouched) setCategoryId(memory.categoryId);
-          }}
-          placeholder="Shop or supplier name (optional)"
-          value={supplier}
-        />
+        <div className="mt-1">
+          <BillVendorField
+            choice={supplier}
+            hideLabel
+            nameOnBill={defaults.supplier}
+            onChoose={(choice) => {
+              setSupplier(choice);
+              const memory = rememberedFor(supplierMemory, choice, categoryIds);
+              if (memory && !categoryTouched) setCategoryId(memory.categoryId);
+            }}
+            vendors={vendors}
+          />
+        </div>
       </section>
 
-      {remembered(supplier) ? (
+      {remembered ? (
         <p className="-mt-3 text-xs font-bold text-leaf">
           ✓ We remembered this supplier
-          {remembered(supplier)!.paymentMethod ? ` · last time paid by ${PAYMENT_METHOD_WORDS[remembered(supplier)!.paymentMethod!] ?? "another method"}` : ""}
+          {remembered.paymentMethod ? ` · last time paid by ${PAYMENT_METHOD_WORDS[remembered.paymentMethod] ?? "another method"}` : ""}
         </p>
       ) : null}
       <section>
         <h2 className="text-lg font-black text-ink">2. What is it for?</h2>
+        {remembered?.usual && categoryId === remembered.categoryId && !categoryTouched ? (
+          <p className="mt-1 text-xs text-stone-600">Filled in from this vendor’s usual category.</p>
+        ) : null}
         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {categories.map((item) => (
             <button
@@ -288,7 +292,14 @@ export function SimpleBillForm({
       </details>
 
       <div>
-        <SaveButton disabled={!ready} label={saveLabel} />
+        {state.error ? <p className="mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700" role="alert">{state.error}</p> : null}
+        <button
+          className="focus-ring w-full rounded-xl bg-leaf px-4 py-4 text-base font-black text-white disabled:opacity-50"
+          disabled={!ready || pending}
+          type="submit"
+        >
+          {pending ? "Saving…" : saveLabel}
+        </button>
         {!ready && !receiptPaidOut?.voided ? (
           <p className="mt-2 text-center text-xs text-stone-500">
             {!category ? "Choose what the bill is for. " : ""}

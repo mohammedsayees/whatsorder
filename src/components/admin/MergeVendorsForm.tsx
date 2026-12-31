@@ -9,9 +9,10 @@ import type { RestaurantLocalization } from "@/lib/types";
 
 const initialState: VendorActionState = {};
 
-export type MergeVendor = { id: string; name: string; payments: number; amount: number; isActive: boolean };
+export type MergeVendor = { id: string; name: string; payments: number; amount: number; bills: number; isActive: boolean };
 
 const count = (payments: number) => `${payments} ${payments === 1 ? "payment" : "payments"}`;
+const billCount = (bills: number) => `${bills} ${bills === 1 ? "bill" : "bills"}`;
 
 /** Shows which vendor stays and what moves, then merges. */
 export function MergeVendorsForm({ duplicate, kept, restaurant }: {
@@ -24,7 +25,7 @@ export function MergeVendorsForm({ duplicate, kept, restaurant }: {
   const card = (vendor: MergeVendor, style: string) => (
     <div className={`mt-1 rounded-lg p-4 ${style}`}>
       <p className="break-words font-black">{vendor.name}</p>
-      <p className="mt-0.5 text-sm text-stone-600">{count(vendor.payments)} · {money(vendor.amount)}</p>
+      <p className="mt-0.5 text-sm text-stone-600">{count(vendor.payments)} · {money(vendor.amount)}{vendor.bills ? ` · ${billCount(vendor.bills)}` : ""}</p>
     </div>
   );
   return (
@@ -46,7 +47,7 @@ export function MergeVendorsForm({ duplicate, kept, restaurant }: {
       ) : null}
       <div className="mt-4 space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
         <p>
-          <strong>{count(duplicate.payments)}, {money(duplicate.amount)},</strong> will move to {kept.name}.
+          <strong>{count(duplicate.payments)}, {money(duplicate.amount)},</strong>{duplicate.bills ? <> and <strong>{billCount(duplicate.bills)}</strong></> : null} will move to {kept.name}.
           {" "}“{duplicate.name}” leaves the list, but typing it still finds {kept.name}.
         </p>
         <p className="font-black">This can’t be undone here.</p>

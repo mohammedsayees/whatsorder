@@ -188,3 +188,22 @@ describe("paid-out receipts migration", () => {
     expect(sql).not.toMatch(/to\s+authenticated/);
   });
 });
+
+describe("rankLinkCandidates with a vendor", () => {
+  const bill = (id: string, total_fils: number, vendorId: string | null) => ({
+    id, total_fils, incurred_on: "2026-12-20", vendor: vendorId ? { id: vendorId } : null
+  });
+
+  it("puts the same vendor's bills first, then the best of the rest", () => {
+    const pool = [bill("a", 100, "x"), bill("b", 500, "v"), bill("c", 110, "v"), bill("d", 100, null)];
+    expect(rankLinkCandidates(pool, 100, "2026-12-20", 10, "v").map(({ id }) => id)).toEqual(["c", "b", "a", "d"]);
+    expect(rankLinkCandidates(pool, 100, "2026-12-20").map(({ id }) => id)).toEqual(["a", "d", "c", "b"]);
+  });
+
+  it("always leaves places for other vendors' bills", () => {
+    const pool = [...Array.from({ length: 12 }, (_, index) => bill(`v${index}`, 900, "v")), bill("exact", 100, null)];
+    const ids = rankLinkCandidates(pool, 100, "2026-12-20", 10, "v").map(({ id }) => id);
+    expect(ids).toHaveLength(10);
+    expect(ids.at(-1)).toBe("exact");
+  });
+});

@@ -2,8 +2,10 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { MergeVendorsForm, type MergeVendor } from "@/components/admin/MergeVendorsForm";
+import { getFinanceAccess } from "@/lib/finance-data";
+import { planAllowsOrFalse } from "@/lib/plan-gates";
 import { requireRestaurantRole } from "@/lib/super-admin-auth";
-import { getVendor, getVendorHistory, getVendors } from "@/lib/vendor-data";
+import { getVendor, getVendorBills, getVendorHistory, getVendors } from "@/lib/vendor-data";
 import { possibleDuplicates } from "@/lib/vendors";
 
 export const dynamic = "force-dynamic";
@@ -22,11 +24,17 @@ export default async function MergeVendorsPage({ searchParams }: {
   const canKeep = kept && kept.id !== duplicate.id && kept.is_active;
   let content;
   if (canKeep) {
+    // Bills always move. The number is only for people who can see Finance.
+    const billsVisible = session.restaurant.currency_code === "AED" &&
+      (await getFinanceAccess(session)).view && await planAllowsOrFalse(session.restaurantId, "finance");
     const [moving, staying] = await Promise.all([duplicate, kept].map(async (vendor): Promise<MergeVendor> => {
-      const { allTime } = await getVendorHistory(session.restaurantId, vendor.id, { limit: 0 });
+      const [{ allTime }, bills] = await Promise.all([
+        getVendorHistory(session.restaurantId, vendor.id, { limit: 0 }),
+        billsVisible ? getVendorBills(session.restaurantId, vendor.id, { limit: 0 }) : null
+      ]);
       return {
         id: vendor.id, name: vendor.name, isActive: vendor.is_active,
-        payments: allTime.count, amount: allTime.amount
+        payments: allTime.count, amount: allTime.amount, bills: bills?.total ?? 0
       };
     }));
     content = <MergeVendorsForm duplicate={moving} kept={staying} restaurant={session.restaurant} />;

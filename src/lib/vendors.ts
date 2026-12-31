@@ -19,7 +19,9 @@ export type VendorOption = {
 export type VendorChoice =
   | { type: "none" }
   | { type: "existing"; id: string; name: string }
-  | { type: "new"; name: string };
+  | { type: "new"; name: string }
+  /** Bills only: a supplier name kept as text, without a vendor. */
+  | { type: "text"; name: string };
 
 export function cleanVendorName(name: string) {
   return name.replace(/\s+/g, " ").trim();
@@ -170,6 +172,64 @@ export function paidOutPayeeFromForm(formData: FormData): PaidOutPayee {
   };
 }
 
+/** What a bill form says the bill is from. An old tab posts only supplier_name. */
+export type BillSupplier =
+  | { type: "vendor"; vendorId: string | null; vendorName: string | null }
+  | { type: "text"; supplierName: string | null }
+  | { type: "invalid"; error: string };
+
+export const SUPPLIER_NAME_MAX = 160;
+
+export function billSupplierFromForm(formData: FormData): BillSupplier {
+  const id = String(formData.get("vendor_id") ?? "").trim();
+  const name = cleanVendorName(String(formData.get("vendor_name") ?? ""));
+  if (UUID.test(id)) return { type: "vendor", vendorId: id, vendorName: null };
+  if (name.length > VENDOR_NAME_MAX) {
+    return { type: "invalid", error: `Vendor names can be up to ${VENDOR_NAME_MAX} characters.` };
+  }
+  if (name) return { type: "vendor", vendorId: null, vendorName: name };
+  const supplier = String(formData.get("supplier_name") ?? "").trim();
+  return supplier.length > SUPPLIER_NAME_MAX
+    ? { type: "invalid", error: `Supplier names can be up to ${SUPPLIER_NAME_MAX} characters.` }
+    : { type: "text", supplierName: supplier || null };
+}
+
+/** The vendor for a name read from a bill: only an exact name is chosen. */
+export function choiceForName(vendors: VendorOption[], name: string | null | undefined): VendorChoice {
+  const text = cleanVendorName(name ?? "").slice(0, SUPPLIER_NAME_MAX);
+  if (!text) return { type: "none" };
+  const { exact } = searchVendors(vendors, text);
+  return exact ? { type: "existing", id: exact.id, name: exact.name } : { type: "text", name: text };
+}
+
+export type SupplierMemoryEntry = {
+  /** The category set on the vendor. */
+  usualCategoryId: string | null;
+  /** From the latest saved bill. */
+  lastCategoryId: string | null;
+  lastPaymentMethod: string | null;
+};
+
+export type SupplierMemory = {
+  byVendor: Record<string, SupplierMemoryEntry>;
+  /** For names without a vendor, by vendorNameKey. */
+  byName: Record<string, SupplierMemoryEntry>;
+};
+
+export const emptySupplierMemory: SupplierMemory = { byVendor: {}, byName: {} };
+
+/** What to fill in for a supplier: the vendor's usual category, then the last one used. */
+export function rememberedFor(memory: SupplierMemory, choice: VendorChoice, activeCategoryIds: string[]) {
+  const entry = choice.type === "existing" ? memory.byVendor[choice.id]
+    : choice.type === "none" ? undefined
+    : memory.byName[vendorNameKey(choice.name)];
+  if (!entry) return null;
+  const active = (id: string | null) => id !== null && activeCategoryIds.includes(id) ? id : null;
+  const usual = active(entry.usualCategoryId);
+  const categoryId = usual ?? active(entry.lastCategoryId);
+  return categoryId ? { categoryId, usual: usual !== null, paymentMethod: entry.lastPaymentMethod } : null;
+}
+
 /** Database messages that are safe to show as they are. */
 export const vendorErrorMessages = [
   "Choose a vendor or add a new one",
@@ -198,4 +258,29 @@ export function friendlyVendorError(message?: string) {
   if (message?.includes("deadlock detected")) return "Someone else is changing this vendor. Try again.";
   return vendorErrorMessages.find((known) => message?.includes(known))
     ?? "The vendor could not be saved. Refresh and try again.";
+}
+
+const billErrorMessages = [
+  "The paid date can't be in the future",
+  "Choose how it was paid",
+  "This bill was deleted",
+  "Check this bill first",
+  "This bill is already paid or partly paid",
+  "This bill is not marked as paid"
+];
+
+/** The same for vendors on bills, and for marking a bill as paid. */
+export function friendlyBillError(message?: string) {
+  if (message?.includes("This vendor is inactive")) {
+    return "This vendor is inactive. Choose another one, or save the bill without a vendor.";
+  }
+  if (message?.includes("matched to a shift payment")) {
+    return "This bill is matched to a shift payment. Undo the match on the Paid-outs page first.";
+  }
+  if (message?.includes("Finance permission")) return "You do not have Finance permission.";
+  const known = billErrorMessages.find((text) => message?.includes(text));
+  if (known) return `${known}.`;
+  return [...vendorErrorMessages, "deadlock detected"].some((text) => message?.includes(text))
+    ? friendlyVendorError(message)
+    : "The change could not be saved. Refresh and try again.";
 }

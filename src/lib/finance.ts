@@ -61,6 +61,9 @@ export type FinanceExpense = {
   paid_on: string | null;
   created_at: string;
   finance_categories?: Pick<FinanceCategory, "name" | "classification"> | null;
+  vendors?: { id: string; name: string } | null;
+  /** The active match to a shift paid-out, if any. */
+  finance_paid_out_links?: { id: string }[];
 };
 
 export type FinanceRecurringCost = {
@@ -168,4 +171,15 @@ export function isIsoDate(value: string) {
 export function requiredText(value: unknown, maximum: number) {
   const text = String(value ?? "").trim();
   return text.length > 0 && text.length <= maximum ? text : null;
+}
+
+/** Which payment buttons a saved bill gets. Partly paid bills have none yet. */
+export function billPaymentActions(
+  bill: Pick<FinanceExpense, "status" | "payment_status" | "finance_paid_out_links">
+) {
+  const approved = bill.status === "approved";
+  return {
+    canMarkPaid: approved && bill.payment_status === "unpaid",
+    canUndoPaid: approved && bill.payment_status === "paid" && !bill.finance_paid_out_links?.length
+  };
 }
