@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import {
   addShiftCardPaidOutAction,
@@ -43,18 +43,32 @@ import type {
 
 const initialState: ShiftActionState = {};
 
+/**
+ * Opens the report once a close succeeded. A full page load, because an in-app
+ * navigation away from the shifts page can sit undrawn (see useStickyFormAction).
+ * True while the report is opening, so the close button stays disabled.
+ */
+function useOpenReport(state: ShiftActionState) {
+  const { reportUrl } = state;
+  useEffect(() => {
+    if (reportUrl) window.location.assign(reportUrl);
+  }, [reportUrl]);
+  return Boolean(reportUrl);
+}
+
 export function CloseBusinessDayButton({ businessDayId }: { businessDayId: string }) {
   const [state, action, pending] = useActionState(closeBusinessDayAction, initialState);
+  const opening = useOpenReport(state);
   return (
     <div className="space-y-2">
       <form action={action}>
         <input name="business_day_id" type="hidden" value={businessDayId} />
         <button
           className="focus-ring w-full rounded-lg bg-ink px-4 py-3 font-black text-white disabled:opacity-60"
-          disabled={pending}
+          disabled={pending || opening}
           type="submit"
         >
-          {pending ? "Closing business day…" : "Close business day & create report"}
+          {pending || opening ? "Closing business day…" : "Close business day & create report"}
         </button>
       </form>
       <ActionMessage state={state} />
@@ -1000,6 +1014,7 @@ export function CloseShiftForm({
     closeShiftAction,
     initialState
   );
+  const opening = useOpenReport(state);
   const [cashCounted, setCashCounted] = useState(
     declaredCash === null ? "" : String(declaredCash)
   );
@@ -1018,6 +1033,7 @@ export function CloseShiftForm({
   ]);
   const submitDisabled =
     pending ||
+    opening ||
     activeOrderCount > 0 ||
     (noteRequired && closingNote.trim() === "");
 
@@ -1139,7 +1155,7 @@ export function CloseShiftForm({
         disabled={submitDisabled}
         type="submit"
       >
-        {pending ? <Loader2 className="animate-spin" size={18} /> : null}
+        {pending || opening ? <Loader2 className="animate-spin" size={18} /> : null}
         Close shift
       </button>
     </form>
