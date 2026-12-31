@@ -9,6 +9,7 @@ import { paidOutLinkingAvailable } from "@/lib/finance-paid-out-data";
 import { FormError, formState, type FormState } from "@/lib/form-error";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { getPaidOutVendors } from "@/lib/vendor-data";
+import { billSharesFromForm, paymentError } from "@/lib/vendor-payments";
 import { billSupplierFromForm } from "@/lib/vendors";
 
 const PATH = "/admin/finance/paid-outs";
@@ -42,10 +43,7 @@ function cardKind(formData: FormData) {
 // Map database guard messages to staff-friendly text; never echo raw errors.
 function friendlyError(message: string | undefined) {
   const text = message ?? "";
-  if (text.includes("Amounts differ")) return "The amounts differ. Tick the confirmation and give a reason.";
   if (text.includes("already linked or dismissed")) return "This paid-out already has a bill or was dismissed.";
-  if (text.includes("already linked to another paid-out")) return "That expense is already linked to another paid-out.";
-  if (text.includes("Expense not found")) return "That expense is no longer available.";
   if (text.includes("Invalid finance category")) return "Choose an active expense category.";
   if (text.includes("only available for AED")) return "Paid-out linking is only available for AED restaurants.";
   return "The change could not be saved. Try again.";
@@ -59,54 +57,56 @@ async function guard() {
   return { session, admin };
 }
 
-/** The vendor of a paid-out and of a bill, to compare them. */
-async function matchVendors(restaurantId: string, card: boolean, paidOutId: string, expenseId: string) {
-  const [payments, bill] = await Promise.all([
+/** The vendors of a paid-out and of its bills, to compare them. */
+async function matchVendors(restaurantId: string, card: boolean, paidOutId: string, billIds: string[]) {
+  const [payments, bills] = await Promise.all([
     getPaidOutVendors(restaurantId, [paidOutId], card ? "card" : "cash"),
-    getSupabaseAdmin()!.from("finance_expenses").select("vendors(id,name)")
-      .eq("restaurant_id", restaurantId).eq("id", expenseId).maybeSingle()
+    getSupabaseAdmin()!.from("finance_expenses").select("id,vendors(id,name)")
+      .eq("restaurant_id", restaurantId).in("id", billIds)
   ]);
   return {
     payment: payments.get(paidOutId) ?? null,
-    bill: (bill.data?.vendors ?? null) as unknown as { id: string; name: string } | null
+    bills: new Map((bills.data ?? []).map((bill) =>
+      [String(bill.id), bill.vendors as unknown as { id: string; name: string } | null]))
   };
 }
 
-export async function linkPaidOutToExpenseAction(_previousState: FormState, formData: FormData): Promise<FormState> {
-  return formState(() => linkPaidOut(formData));
+export async function payBillsFromPaidOutAction(_previousState: FormState, formData: FormData): Promise<FormState> {
+  return formState(() => payBillsFromPaidOut(formData));
 }
 
-async function linkPaidOut(formData: FormData): Promise<never> {
+async function payBillsFromPaidOut(formData: FormData): Promise<never> {
   const { session, admin } = await guard();
   const paidOutId = uuidField(formData, "paid_out_id");
-  const expenseId = uuidField(formData, "expense_id");
-  if (!paidOutId || !expenseId) refuse("Choose the bill to link.");
-  const rawReason = String(formData.get("mismatch_reason") ?? "").trim();
-  if (rawReason.length > 300) refuse("The mismatch reason can be up to 300 characters.");
+  const bills = billSharesFromForm(formData.get("bills"));
+  if (!paidOutId || !bills) refuse("Tick the bills, and enter how much went to each.");
+  const reason = String(formData.get("unused_reason") ?? "").trim();
+  if (reason.length > 300) refuse("The reason can be up to 300 characters.");
   const card = cardKind(formData);
-  const before = await matchVendors(session.restaurantId, card, paidOutId, expenseId);
-  if (before.payment && before.bill && before.payment.id !== before.bill.id &&
-      formData.get("confirm_vendor") !== "on") {
-    refuse(`The payment is for ${before.payment.name}, but the bill is from ${before.bill.name}. Tick “Yes, this is the right bill” to link them.`);
+  const billIds = bills.map((bill) => bill.expense_id);
+  const before = await matchVendors(session.restaurantId, card, paidOutId, billIds);
+  const other = [...before.bills.values()].find((vendor) => vendor && before.payment && vendor.id !== before.payment.id);
+  if (other && formData.get("confirm_vendor") !== "on") {
+    refuse(`The payment is for ${before.payment!.name}, but a bill is from ${other.name}. Tick “Yes, this is right” to save.`);
   }
-  const common = {
+  const { error } = await admin.rpc("apply_paid_out_to_bills", {
     target_restaurant_id: session.restaurantId,
-    target_expense_id: expenseId,
-    confirm_mismatch: formData.get("confirm_mismatch") === "on",
-    requested_mismatch_reason: rawReason || null,
+    requested_kind: card ? "card" : "cash",
+    target_paid_out_id: paidOutId,
+    requested_bills: bills,
+    requested_unused_reason: reason || null,
     event_actor_user_id: session.userId
-  };
-  const { error } = card
-    ? await admin.rpc("link_finance_card_paid_out_to_expense", { ...common, target_card_paid_out_id: paidOutId })
-    : await admin.rpc("link_finance_paid_out_to_expense", { ...common, target_paid_out_id: paidOutId });
-  if (error) refuse(friendlyError(error.message));
+  });
+  if (error) refuse(paymentError(error.message));
+  const saved = bills.length > 1 ? `Used on ${bills.length} bills.` : "Used on the bill.";
   // The database gives the vendor to the side that had none.
-  const after = await matchVendors(session.restaurantId, card, paidOutId, expenseId);
+  const after = await matchVendors(session.restaurantId, card, paidOutId, billIds);
+  const filled = billIds.find((billId) => !before.bills.get(billId) && after.bills.get(billId));
   done(!before.payment && after.payment
-    ? `Bill linked. The payment had no vendor, so it now shows ${after.payment.name}, the same as the bill.`
-    : !before.bill && after.bill
-      ? `Bill linked. The bill had no vendor, so it now shows ${after.bill.name}, the same as the payment.`
-      : "Bill linked.");
+    ? `${saved} The payment had no vendor, so it now shows ${after.payment.name}, the same as the bill.`
+    : filled
+      ? `${saved} The bill had no vendor, so it now shows ${after.bills.get(filled)!.name}, the same as the payment.`
+      : saved);
 }
 
 export async function convertPaidOutToExpenseAction(_previousState: FormState, formData: FormData): Promise<FormState> {
@@ -142,7 +142,7 @@ export async function dismissPaidOutAction(formData: FormData) {
   const { session, admin } = await guard();
   const paidOutId = uuidField(formData, "paid_out_id");
   const reason = requiredText(formData.get("reason"), 300);
-  if (!paidOutId || !reason) fail("Give a reason (up to 300 characters) for marking this as not an expense.");
+  if (!paidOutId || !reason) fail("Give a reason (up to 300 characters) for marking this as not a business cost.");
   const common = {
     target_restaurant_id: session.restaurantId,
     requested_reason: reason,
@@ -152,7 +152,7 @@ export async function dismissPaidOutAction(formData: FormData) {
     ? await admin.rpc("dismiss_finance_card_paid_out", { ...common, target_card_paid_out_id: paidOutId })
     : await admin.rpc("dismiss_finance_paid_out", { ...common, target_paid_out_id: paidOutId });
   if (error) fail(friendlyError(error.message));
-  done("Paid-out marked as not an expense.");
+  done("Marked as not a business cost.");
 }
 
 export async function unlinkPaidOutAction(formData: FormData) {
@@ -167,5 +167,5 @@ export async function unlinkPaidOutAction(formData: FormData) {
     event_actor_user_id: session.userId
   });
   if (error || data !== true) fail("That link could not be undone.");
-  done("Undone. The paid-out is back in the list without a bill.");
+  done("Undone. The payment is back in the list without a bill.");
 }

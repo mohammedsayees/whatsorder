@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { dismissPaidOutAction, unlinkPaidOutAction } from "@/app/admin/finance/paid-outs/actions";
-import { LinkBillForm, SaveAsBillForm } from "@/components/admin/PaidOutMatchForms";
+import { SaveAsBillForm, UseOnBillsForm } from "@/components/admin/PaidOutMatchForms";
 import { formatFils } from "@/lib/finance";
 import { getFinanceCategories, getSupplierMemory, requireFinancePermission } from "@/lib/finance-data";
 import {
@@ -14,7 +14,6 @@ import {
 } from "@/lib/finance-paid-out-data";
 import { getPaidOutVendors, getVendorOptions } from "@/lib/vendor-data";
 import { emptySupplierMemory, UUID } from "@/lib/vendors";
-import { formatDifference } from "@/lib/finance-paid-outs";
 import { formatRestaurantShortDateTime } from "@/lib/date-time";
 
 export const dynamic = "force-dynamic";
@@ -90,7 +89,10 @@ export default async function FinancePaidOutsPage({
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {ageDays >= STALE_DAYS ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">{ageDays} days old</span> : null}
-            <span className="text-lg font-black text-rose-700">{formatFils(paidOut.amountFils)}</span>
+            <span className="text-right">
+              <span className="block text-lg font-black text-rose-700">{formatFils(paidOut.openFils)}</span>
+              {paidOut.openFils < paidOut.amountFils ? <span className="block text-xs text-stone-500">left of {formatFils(paidOut.amountFils)}</span> : null}
+            </span>
           </div>
         </div>
 
@@ -105,8 +107,8 @@ export default async function FinancePaidOutsPage({
         ) : null}
         <div className="mt-3 grid gap-2">
           <details className="rounded-lg border border-stone-200 p-3" open={paidOut === wanted}>
-            <summary className="cursor-pointer text-sm font-black">Link a bill</summary>
-            <LinkBillForm candidates={candidates} paidOut={paidOut} vendor={vendor} />
+            <summary className="cursor-pointer text-sm font-black">Use on bills</summary>
+            <UseOnBillsForm candidates={candidates} paidOut={paidOut} vendor={vendor} wantedBillId={wantedBill?.id} />
           </details>
 
           <details className="rounded-lg border border-stone-200 p-3">
@@ -121,14 +123,14 @@ export default async function FinancePaidOutsPage({
           </details>
 
           <details className="rounded-lg border border-stone-200 p-3">
-            <summary className="cursor-pointer text-sm font-black">Not an expense</summary>
+            <summary className="cursor-pointer text-sm font-black">Not a business cost</summary>
             <form action={dismissPaidOutAction} className="mt-3 grid gap-3">
               <input name="paid_out_id" type="hidden" value={paidOut.paidOutId} />
               <input name="kind" type="hidden" value={paidOut.kind} />
               <label className="text-sm font-bold">Reason
                 <input className={input} maxLength={300} name="reason" placeholder={paidOut.kind === "card" ? "e.g. personal purchase, refunded to card" : "e.g. cash advance to staff, moved to safe"} required />
               </label>
-              <button className="focus-ring justify-self-start rounded-lg border border-stone-300 px-4 py-2.5 text-sm font-black" type="submit">Mark as not an expense</button>
+              <button className="focus-ring justify-self-start rounded-lg border border-stone-300 px-4 py-2.5 text-sm font-black" type="submit">Mark as not a business cost</button>
             </form>
           </details>
         </div>
@@ -142,7 +144,7 @@ export default async function FinancePaidOutsPage({
       <h1 className="mt-3 text-3xl font-black text-ink">Paid-outs without a bill</h1>
       <p className="mt-2 max-w-3xl text-sm text-stone-600">
         Cash taken from the till and suppliers paid with the business card during a shift.
-        For each one: match it to its bill, save it as a bill without a receipt, or mark it as not a business cost (for example a staff advance).
+        For each one: use it on one or more bills, save it as a bill without a receipt, or mark it as not a business cost (for example a staff advance).
         This never changes shift totals or close reports.
       </p>
       {query.error ? <p className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700">{query.error}</p> : null}
@@ -192,12 +194,12 @@ export default async function FinancePaidOutsPage({
                     {vendor ? <p className="mt-1 break-words text-sm font-bold text-leaf">Vendor: {vendor.name}</p> : null}
                     <p className="mt-1 text-sm text-stone-500">
                       {link.status === "linked"
-                        ? <>Linked to <span className="font-bold">{link.expenseDescription ?? "expense"}</span>{link.expense_total_fils !== null ? ` (${formatFils(link.expense_total_fils)})` : ""}</>
-                        : <>Not an expense: {link.dismiss_reason}</>}
+                        ? <>{formatFils(link.applied_fils)} used on <Link className="font-bold text-leaf" href={`/admin/finance/bills/${link.expense_id}`} prefetch={false}>{link.expenseDescription ?? "a bill"}</Link>{link.expense_total_fils !== null ? ` (${formatFils(link.expense_total_fils)})` : ""}</>
+                        : <>{link.unused_fils < link.paid_out_amount_fils ? `${formatFils(link.unused_fils)} not` : "Not"} a business cost: {link.dismiss_reason}</>}
                     </p>
-                    {link.difference_fils ? (
+                    {link.mismatch_reason ? (
                       <p className="mt-1 text-sm font-bold text-amber-800">
-                        {formatDifference(link.difference_fils, formatFils)}{link.mismatch_reason ? ` — ${link.mismatch_reason}` : ""}
+                        {link.unused_fils ? `Other ${formatFils(link.unused_fils)}: ` : ""}{link.mismatch_reason}
                       </p>
                     ) : null}
                   </div>
@@ -212,7 +214,7 @@ export default async function FinancePaidOutsPage({
                     </label>
                     <button className="focus-ring rounded-lg border border-stone-300 px-4 py-2.5 text-sm font-black" type="submit">Undo</button>
                   </form>
-                  <p className="mt-1 text-xs text-stone-500">Undo does not change the expense. Void it from the expense list if it was recorded by mistake.</p>
+                  <p className="mt-1 text-xs text-stone-500">{link.status === "linked" ? "The bill goes back to not paid for this amount, and the payment comes back to this list." : "The payment comes back to this list."} The shift doesn’t change.</p>
                 </details>
               </article>
               );

@@ -10,30 +10,10 @@ export function paidOutAmountToFils(amount: unknown): number | null {
   return fils !== null && fils > 0 ? fils : null;
 }
 
-export type PaidOutMatch = {
-  differenceFils: number;
-  // Payment status the expense gets once linked to this paid-out.
-  paymentStatus: "paid" | "partial";
-  needsConfirmation: boolean;
-};
-
-// Paid-out minus bill total. Positive: more cash left the till than the bill.
-export function comparePaidOutToExpense(paidOutFils: number, expenseTotalFils: number): PaidOutMatch {
-  if (!Number.isSafeInteger(paidOutFils) || paidOutFils <= 0 ||
-      !Number.isSafeInteger(expenseTotalFils) || expenseTotalFils <= 0) {
-    throw new Error("Invalid paid-out comparison.");
-  }
-  const differenceFils = paidOutFils - expenseTotalFils;
-  return {
-    differenceFils,
-    paymentStatus: paidOutFils < expenseTotalFils ? "partial" : "paid",
-    needsConfirmation: differenceFils !== 0
-  };
-}
-
 export type LinkCandidate = {
   id: string;
-  total_fils: number;
+  /** What a payment can still cover. */
+  openFils: number;
   incurred_on: string;
   vendor?: { id: string } | null;
 };
@@ -55,7 +35,7 @@ export function rankLinkCandidates<T extends LinkCandidate>(
   const ranked = candidates
     .map((candidate) => ({
       candidate,
-      amountGap: Math.abs(candidate.total_fils - paidOutFils),
+      amountGap: Math.abs(candidate.openFils - paidOutFils),
       dateGap: dayDistance(candidate.incurred_on, businessDate)
     }))
     .toSorted((first, second) =>
@@ -69,13 +49,6 @@ export function rankLinkCandidates<T extends LinkCandidate>(
   const forOthers = Math.min(3, others.length, limit);
   const first = same.slice(0, limit - forOthers);
   return [...first, ...others.slice(0, limit - first.length)];
-}
-
-export function formatDifference(differenceFils: number, format: (fils: number) => string) {
-  if (differenceFils === 0) return "Exact match";
-  return differenceFils > 0
-    ? `Till paid ${format(differenceFils)} more than the bill`
-    : `Till paid ${format(-differenceFils)} less than the bill`;
 }
 
 /** Database guard messages from paying a bill from the till, in plain words. */

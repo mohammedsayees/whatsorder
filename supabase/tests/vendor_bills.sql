@@ -278,7 +278,8 @@ begin
   perform pg_temp.must_equal((select to_jsonb(expense) - 'updated_at' from public.finance_expenses expense where id = bill), before_row, 'undo');
   perform pg_temp.must_fail(format('select public.mark_finance_expense_paid(%L,%L,%L,''card'',%L)', r,
     pg_temp.bill(r, category, null, 1, staff, 'draft'), today, manager), 'Check this bill first');
-  update public.finance_expenses set payment_status = 'partial', paid_amount_fils = 1 where id = bill;
+  perform public.record_finance_payment(r, jsonb_build_array(jsonb_build_object('expense_id', bill, 'applied_fils', 1)),
+    today, 'card', null, null, manager);
   perform pg_temp.must_fail(format('select public.mark_finance_expense_paid(%L,%L,%L,''card'',%L)', r, bill, today, manager), 'partly paid');
   -- other_bill was matched above.
   perform pg_temp.must_fail(format('select public.undo_finance_expense_paid(%L,%L,%L)', r, other_bill, manager), 'matched to a shift payment');
@@ -288,7 +289,8 @@ begin
   bill := pg_temp.bill(r, category, 'Page Vendor', 10000, manager);              -- unpaid
   perform pg_temp.bill(r, category, 'Page Vendor', 99, manager, 'draft');          -- not checked yet
   other_bill := pg_temp.bill(r, category, 'Page Vendor', 2500, manager);         -- partly paid
-  update public.finance_expenses set payment_status = 'partial', paid_amount_fils = 500 where id = other_bill;
+  perform public.record_finance_payment(r, jsonb_build_array(jsonb_build_object('expense_id', other_bill, 'applied_fils', 500)),
+    today, 'card', null, null, manager);
   other_bill := pg_temp.bill(r, category, 'Page Vendor', 2600, manager);         -- partly paid, amount unknown
   update public.finance_expenses set payment_status = 'partial' where id = other_bill;
   other_bill := pg_temp.bill(r, category, 'Page Vendor', 7700, manager);         -- deleted
@@ -303,7 +305,7 @@ begin
   perform pg_temp.must_equal((result->>'total')::int, 6, 'bills listed');
   perform pg_temp.must_equal(jsonb_array_length(result->'bills'), 6, 'bills on the page');
   perform pg_temp.must_equal(result->'paid_other_ways', '{"count": 2, "fils": 6600}'::jsonb, 'paid other ways');
-  perform pg_temp.must_equal(result->'unpaid', '{"count": 1, "fils": 10000}'::jsonb, 'unpaid');
+  perform pg_temp.must_equal(result->'unpaid', '{"count": 1, "fils": 14600}'::jsonb, 'unpaid, with what is left on partly paid bills');
   perform pg_temp.must_equal((result->>'partly_paid')::int, 2, 'partly paid');
   perform pg_temp.must_equal(jsonb_array_length(result->'same_payment'), 1, 'same payment');
   perform pg_temp.must_equal(result->'same_payment'->0->>'expense_id', other_bill::text, 'same payment bill');
@@ -316,8 +318,11 @@ begin
   perform pg_temp.must_equal(result->'paid_other_ways', '{"count": 1, "fils": 500}'::jsonb, 'matched bill counted twice');
   perform pg_temp.must_equal(jsonb_array_length(result->'same_payment'), 0, 'matched pair still offered');
   perform public.unlink_finance_paid_out(r, link, 'wrong', manager);
+  perform pg_temp.must_equal((select payment_status from public.finance_expenses where id = other_bill), 'unpaid', 'unmatched bill is unpaid again');
+  perform public.mark_finance_expense_paid(r, other_bill, today, 'cash', manager);
   perform pg_temp.must_equal(jsonb_array_length(public.get_vendor_bills(r, gas)->'same_payment'), 1, 'pair offered again');
-  update public.finance_expenses set paid_on = today - 4 where id = other_bill;
+  perform public.undo_finance_expense_paid(r, other_bill, manager);
+  perform public.mark_finance_expense_paid(r, other_bill, today - 4, 'cash', manager);
   perform pg_temp.must_equal(jsonb_array_length(public.get_vendor_bills(r, gas)->'same_payment'), 0, 'four days apart');
 
   -- Merging moves bills, deleted ones too, and nothing else about them.

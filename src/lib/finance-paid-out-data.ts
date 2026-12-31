@@ -15,6 +15,8 @@ export type UnbilledPaidOut = {
   shiftId: string;
   shiftStatus: string;
   amountFils: number;
+  /** What has no bill yet. Less than the amount once a part is used. */
+  openFils: number;
   reason: string;
   recordedAt: string;
   businessDate: string;
@@ -26,8 +28,11 @@ export type PaidOutLinkCandidate = {
   supplier_name: string | null;
   incurred_on: string;
   total_fils: number;
+  /** What a shift payment can still cover: what is left, or everything if it replaces a payment. */
+  openFils: number;
+  /** Already marked as paid, not from a shift. The shift payment takes that payment's place. */
+  replaces: boolean;
   status: "draft" | "approved";
-  payment_method: string | null;
   invoice_number: string | null;
   vendor: { id: string; name: string } | null;
 };
@@ -41,7 +46,8 @@ export type PaidOutLinkRow = {
   status: "linked" | "dismissed";
   paid_out_amount_fils: number;
   expense_total_fils: number | null;
-  difference_fils: number | null;
+  applied_fils: number;
+  unused_fils: number;
   mismatch_reason: string | null;
   dismiss_reason: string | null;
   created_at: string;
@@ -80,6 +86,7 @@ export async function getUnbilledPaidOuts(
       shiftId: String(row.shift_id),
       shiftStatus: String(row.shift_status),
       amountFils,
+      openFils: Number(row.open_fils),
       reason: String(row.reason ?? ""),
       recordedAt: String(row.recorded_at),
       businessDate: String(row.business_date)
@@ -88,7 +95,10 @@ export async function getUnbilledPaidOuts(
   return rows;
 }
 
-/** Non-void expenses from the last 120 days that are not yet linked, and `alsoBillId` if it is older. */
+/**
+ * Bills from the last 120 days a shift payment can be used on, and `alsoBillId` if it is
+ * older: those with something left, and those marked as paid by hand with this same money.
+ */
 export async function getPaidOutLinkCandidatePool(
   restaurantId: string,
   alsoBillId: string | null = null
@@ -97,7 +107,7 @@ export async function getPaidOutLinkCandidatePool(
   if (!admin) return [];
   const since = new Date(Date.now() - 120 * 86_400_000).toISOString().slice(0, 10);
   const bills = () => admin.from("finance_expenses")
-    .select("id,description,supplier_name,invoice_number,incurred_on,total_fils,status,payment_method,vendors(id,name)")
+    .select("id,description,supplier_name,invoice_number,incurred_on,total_fils,paid_amount_fils,payment_status,status,vendors(id,name)")
     .eq("restaurant_id", restaurantId).neq("status", "void");
   const [{ data: recent, error }, { data: extra }] = await Promise.all([
     bills().gte("incurred_on", since).order("incurred_on", { ascending: false }).limit(400),
@@ -105,28 +115,41 @@ export async function getPaidOutLinkCandidatePool(
   ]);
   const expenses = [...(recent ?? []), ...(extra ?? []).filter((row) => !recent?.some(({ id }) => id === row.id))];
   if (error) throw new Error("Expenses could not be loaded.");
-  const ids = expenses.map((row) => String(row.id));
-  const linked = new Set<string>();
-  for (let index = 0; index < ids.length; index += 150) {
-    const { data: links, error: linkError } = await admin.from("finance_paid_out_links").select("expense_id")
-      .eq("restaurant_id", restaurantId).is("removed_at", null)
-      .in("expense_id", ids.slice(index, index + 150));
-    if (linkError) throw new Error("Expenses could not be loaded.");
-    for (const row of links ?? []) linked.add(String(row.expense_id));
+  // Fully paid bills count only when no shift payment, and no payment for other bills, is on them.
+  const paidIds = expenses.filter((row) => row.payment_status === "paid").map((row) => String(row.id));
+  const taken = new Set<string>();
+  for (let index = 0; index < paidIds.length; index += 150) {
+    const ids = paidIds.slice(index, index + 150);
+    const [links, payments] = await Promise.all([
+      admin.from("finance_paid_out_links").select("expense_id")
+        .eq("restaurant_id", restaurantId).is("removed_at", null).in("expense_id", ids),
+      admin.from("finance_payment_bills").select("expense_id,finance_payments!inner(finance_payment_bills(expense_id))")
+        .eq("restaurant_id", restaurantId).is("finance_payments.voided_at", null).in("expense_id", ids)
+    ]);
+    if (links.error || payments.error) throw new Error("Expenses could not be loaded.");
+    for (const row of links.data) taken.add(String(row.expense_id));
+    for (const row of payments.data) {
+      const payment = row.finance_payments as unknown as { finance_payment_bills: unknown[] };
+      if (payment.finance_payment_bills.length > 1) taken.add(String(row.expense_id));
+    }
   }
   return (expenses as Array<Record<string, unknown>>)
-    .filter((row) => !linked.has(String(row.id)))
-    .map((row) => ({
-      id: String(row.id),
-      description: String(row.description),
-      supplier_name: row.supplier_name ? String(row.supplier_name) : null,
-      incurred_on: String(row.incurred_on),
-      total_fils: Number(row.total_fils),
-      status: row.status as "draft" | "approved",
-      payment_method: row.payment_method ? String(row.payment_method) : null,
-      invoice_number: row.invoice_number ? String(row.invoice_number) : null,
-      vendor: (row.vendors ?? null) as PaidOutLinkCandidate["vendor"]
-    }));
+    .filter((row) => !taken.has(String(row.id)))
+    .map((row) => {
+      const replaces = row.payment_status === "paid";
+      return {
+        id: String(row.id),
+        description: String(row.description),
+        supplier_name: row.supplier_name ? String(row.supplier_name) : null,
+        incurred_on: String(row.incurred_on),
+        total_fils: Number(row.total_fils),
+        openFils: Number(row.total_fils) - (replaces ? 0 : Number(row.paid_amount_fils ?? 0)),
+        replaces,
+        status: row.status as "draft" | "approved",
+        invoice_number: row.invoice_number ? String(row.invoice_number) : null,
+        vendor: (row.vendors ?? null) as PaidOutLinkCandidate["vendor"]
+      };
+    });
 }
 
 /** Cash and card paid-outs still without a bill (each kind capped at 500). */
@@ -144,14 +167,14 @@ export function candidatesForPaidOut(
   vendorId: string | null,
   limit = 10
 ) {
-  return rankLinkCandidates(pool, paidOut.amountFils, paidOut.businessDate, limit, vendorId);
+  return rankLinkCandidates(pool, paidOut.openFils, paidOut.businessDate, limit, vendorId);
 }
 
 export async function getRecentPaidOutLinks(restaurantId: string, limit = 50): Promise<PaidOutLinkRow[]> {
   const admin = getSupabaseAdmin();
   if (!admin) return [];
   const { data, error } = await admin.from("finance_paid_out_links")
-    .select("id,paid_out_kind,paid_out_id,card_paid_out_id,expense_id,status,paid_out_amount_fils,expense_total_fils,difference_fils,mismatch_reason,dismiss_reason,created_at")
+    .select("id,paid_out_kind,paid_out_id,card_paid_out_id,expense_id,status,paid_out_amount_fils,expense_total_fils,applied_fils,unused_fils,mismatch_reason,dismiss_reason,created_at")
     .eq("restaurant_id", restaurantId).is("removed_at", null)
     .order("created_at", { ascending: false }).limit(limit);
   if (error) throw new Error("Paid-out links could not be loaded.");
@@ -189,7 +212,8 @@ export async function getRecentPaidOutLinks(restaurantId: string, limit = 50): P
     status: row.status as "linked" | "dismissed",
     paid_out_amount_fils: Number(row.paid_out_amount_fils),
     expense_total_fils: row.expense_total_fils === null ? null : Number(row.expense_total_fils),
-    difference_fils: row.difference_fils === null ? null : Number(row.difference_fils),
+    applied_fils: Number(row.applied_fils),
+    unused_fils: Number(row.unused_fils),
     mismatch_reason: row.mismatch_reason ? String(row.mismatch_reason) : null,
     dismiss_reason: row.dismiss_reason ? String(row.dismiss_reason) : null,
     created_at: String(row.created_at),
@@ -219,7 +243,9 @@ export async function getPaidOutBillStatuses(
       .in(column, paidOutIds.slice(index, index + 200));
     if (error) return null;
     for (const row of (data ?? []) as Array<Record<string, unknown>>) {
-      statuses.set(String(row[column]), row.status === "dismissed" ? "dismissed" : "linked");
+      // A payment can be used on a bill in part and dismissed in part.
+      const id = String(row[column]);
+      if (statuses.get(id) !== "linked") statuses.set(id, row.status === "dismissed" ? "dismissed" : "linked");
     }
   }
   // A receipt attached at the till and still waiting for Finance review.

@@ -1,6 +1,6 @@
 # Vendor payments and balances: product spec (phase 3)
 
-Status: proposed, not built.
+Status: 3A built, not released. 3B proposed, not built.
 Builds on `docs/VENDORS_PHASE2.md`, released 31 Dec 2026.
 Path: staff/admin only. Nothing in the customer path or customer bundle changes.
 
@@ -68,7 +68,7 @@ plan and AED, like the rest of Finance. Without them, phases 1 and 2A keep worki
 
 ### 5.1 Pay a vendor
 
-**Pay** on a vendor's page, or **Mark as paid** on a bill, opens one form:
+**Pay this vendor** on a vendor's page, or **Pay** on a bill, opens one form:
 
 1. **Bills to pay:** the vendor's unpaid and partly paid bills, oldest first, with
    what is left on each. From a bill, only that bill is ticked.
@@ -83,7 +83,7 @@ plan and AED, like the rest of Finance. Without them, phases 1 and 2A keep worki
 **Cash from the till** and **business card in a shift** are still recorded as shift
 paid-outs, so the till stays correct. The form links there.
 
-A bill without a vendor can still be marked as paid, on its own.
+A bill without a vendor can still be paid, on its own.
 
 ### 5.2 Using a shift payment on bills
 
@@ -92,6 +92,8 @@ allowed.
 
 - Less than the bill: the bill becomes partly paid. No reason is needed any more.
 - More than the bills chosen: choose another bill, or give a reason, as today.
+- A bill already marked as paid by hand with the same money can be chosen: the shift
+  payment takes that payment's place, so it isn't counted twice.
 - "Save it as a bill", dismissing, and the receipt flow stay.
 
 ### 5.3 Bills and their payments
@@ -184,23 +186,26 @@ balance" stays for them.
 ### 7.1 Release 3A
 
 **New `finance_payments`**: payments made outside a shift. `id`, `restaurant_id`,
-`vendor_id` (nullable), `kind` (`payment`; 3B adds `credit`), `amount_fils`,
-`paid_on`, `method`, `reference`, `note`, who and when, and void fields. Rows are
+`amount_fils`, `paid_on`, `method`, `reference`, `request_id` (one per opened form),
+who and when, and void fields. Its vendor is the vendor of its bills; 3B adds
+`vendor_id` and `kind` for credits. Rows are
 voided, never deleted or edited.
 
-**`finance_paid_out_links` is extended**, not replaced. It already joins one payment
-to one bill, and voids, audit and vendor filling hang on it. A second table would
-allow the two to disagree.
-- `applied_fils`: how much of this payment pays this bill.
-- `payment_id`, and `payment` as a third `paid_out_kind`.
-- The two "one active match" indexes become one per payment and bill pair.
-- The rule that the difference must be explained moves to payments with an unused rest.
+**New `finance_payment_bills`**: which bills it covers, and `applied_fils` for each.
+
+**`finance_paid_out_links` is extended** for shift payments: `applied_fils`,
+`unused_fils` (explained by the reason, or dismissed) and `paid_on`. Its two "one
+active match" indexes become one per payment and bill pair.
+
+The view `finance_bill_payments` joins the two, and every total reads it. Payments
+outside a shift have their own table, not a third kind of match, so everything that
+already reads matches keeps meaning "shift payment", in the released app too.
 
 **Shift paid-outs are not copied.** They stay the only record of that money.
 
 **The bill's own payment fields stay as a summary**: `payment_status`,
 `paid_amount_fils`, `paid_on` (latest) and `payment_method` (`other` when mixed).
-Only the database writes them, from the matches, so older screens and an older
+Only the database writes them, with triggers on the payments, so older screens and an older
 version of the app keep reading correct values.
 
 **Rules the database enforces**, with the payment and bills locked:
@@ -209,16 +214,16 @@ version of the app keep reading correct values.
 - without an account, a payment outside a shift must be fully used.
 
 **Functions:** `record_finance_payment`, `void_finance_payment`,
-`apply_paid_out_to_bills`, `remove_payment_match`. The existing link, unlink,
+`apply_paid_out_to_bills`, `get_finance_bill_payments`, `get_finance_cash_paid`. The existing link, unlink,
 convert, receipt, pay-from-till, `mark_finance_expense_paid` and
 `undo_finance_expense_paid` functions keep their names and arguments and use the new
-rules. `get_vendor_bills` and the cash report read the matches.
+rules. **Changed:** undoing a match, or voiding a paid-out, makes its bills not paid
+again. Before, they stayed paid.
 
 **Bills already marked paid** get one payment row each with the same date, method
 and amount; matched ones get `applied_fils`. The migration compares cash paid per
-month before and after and stops if any month differs. A partly paid bill with no
-recorded amount gets no row and keeps "amount paid not recorded" until someone
-enters it. The report counts these in full today, so check that none exist first.
+restaurant and day before and after, and stops if any day differs. It also stops if a
+partly paid bill has a date but no amount, so check that none exist first.
 
 ### 7.2 Release 3B
 
@@ -226,7 +231,7 @@ enters it. The report counts these in full today, so check that none exist first
   when paid ahead), `terms_days` (0 to 180, or empty), `is_active`.
 - `finance_paid_out_links` can point to an account's opening amount instead of a bill.
 - `finance_expenses.due_on`, nullable.
-- `finance_payments.kind` allows `credit`.
+- `finance_payments` gains `vendor_id` and `kind` (`payment` or `credit`).
 - `get_vendor_account`, `get_vendor_statement` and `get_bills_to_pay` calculate in
   the database. **No balance is stored**, so it can't go stale.
 - `merge_vendors` also handles accounts (section 8).
@@ -267,14 +272,15 @@ opening amount and change of terms is written to `finance_audit_events`.
 
 | Area | Files |
 |---|---|
-| Pay form | `MarkBillPaidForm.tsx` and `finance/bills/[expenseId]/pay/` grow into it; new `finance/pay/` for a vendor |
+| Pay form | `PayBillsForm.tsx`, `BillShares.tsx`, `src/app/admin/finance/pay/` |
+| A bill's payments | `BillPayments.tsx`, `src/app/admin/finance/bills/[expenseId]/` |
 | Use on bills | `PaidOutMatchForms.tsx`, `finance/paid-outs/` |
 | Bill lists and payments | `BillActions.tsx`, `VendorBillsSection.tsx`, `SimpleFinanceHome.tsx`, `finance/page.tsx` |
 | Cash paid | `src/lib/finance-report-data.ts`, `src/lib/finance-report.ts` |
 | Accounts, statement | `src/app/admin/shifts/vendors/[vendorId]/`, new `.../statement/` |
 | Bills to pay | new `src/app/admin/finance/to-pay/` |
 | Vendors list, merge | `src/app/admin/shifts/vendors/`, `MergeVendorsForm.tsx` |
-| Money rules | new `src/lib/vendor-payments.ts`: covering bills oldest first, statement lines |
+| Money rules | `src/lib/vendor-payments.ts`, `src/lib/vendor-payment-data.ts`: covering bills oldest first, statement lines |
 
 ## 10. Tests
 

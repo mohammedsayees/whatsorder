@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { setBillVendorAction, undoBillPaidAction } from "@/app/admin/finance/bills/actions";
+import { setBillVendorAction } from "@/app/admin/finance/bills/actions";
 import { useStickyFormAction } from "@/components/admin/useStickyFormAction";
 import { VendorPicker } from "@/components/admin/VendorPicker";
 import type { VendorChoice, VendorOption } from "@/lib/vendors";
@@ -11,39 +11,34 @@ import type { VendorChoice, VendorOption } from "@/lib/vendors";
 const button = "focus-ring rounded-lg px-3 py-2 text-xs font-black disabled:opacity-60";
 const outline = `${button} border border-stone-300 bg-white`;
 
-/** Mark as paid, Undo paid and Set vendor for one saved bill. For Finance approvers. */
-export function BillActions({ billId, title, amount, hasVendor, canMarkPaid, canUndoPaid, vendors, children }: {
+/** Pay, Payments and Set vendor for one saved bill. For Finance approvers. */
+export function BillActions({ billId, title, amount, hasVendor, canPay, hasPayments, vendors, children }: {
   billId: string;
   /** The name on the bill. */
   title: string;
   amount: string;
   hasVendor: boolean;
-  canMarkPaid: boolean;
-  canUndoPaid: boolean;
+  canPay: boolean;
+  hasPayments: boolean;
   vendors: VendorOption[];
   /** The list's own buttons, shown on the same line. */
   children?: React.ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
   const [choice, setChoice] = useState<VendorChoice>({ type: "none" });
-  const [undone, onUndo, undoing] = useStickyFormAction(undoBillPaidAction, {});
   const [saved, onSave, saving] = useStickyFormAction(async (state: { error?: string; success?: string }, data: FormData) => {
     const result = await setBillVendorAction(state, data);
     if (result.success) setEditing(false);
     return result;
   }, {});
-  const error = editing ? saved.error : undone.error;
   return (
     <div className="mt-2">
       <div className="flex flex-wrap items-center gap-2">
-        {canMarkPaid ? (
-          <Link className={`${button} bg-leaf text-white`} href={`/admin/finance/bills/${billId}/pay`}>Mark as paid</Link>
+        {canPay ? (
+          <Link className={`${button} bg-leaf text-white`} href={`/admin/finance/pay?bill=${billId}`} prefetch={false}>{hasPayments ? "Pay the rest" : "Pay"}</Link>
         ) : null}
-        {canUndoPaid ? (
-          <form onSubmit={onUndo}>
-            <input name="expense_id" type="hidden" value={billId} />
-            <button className={outline} disabled={undoing} type="submit">{undoing ? "Undoing…" : "Undo paid"}</button>
-          </form>
+        {hasPayments ? (
+          <Link className={outline} href={`/admin/finance/bills/${billId}`} prefetch={false}>Payments</Link>
         ) : null}
         {editing ? null : (
           <button className={outline} onClick={() => { setChoice({ type: "none" }); setEditing(true); }} type="button">
@@ -73,9 +68,8 @@ export function BillActions({ billId, title, amount, hasVendor, canMarkPaid, can
           </div>
         </form>
       ) : null}
-      {error ? <p className="mt-2 text-sm font-bold text-red-700" role="alert">{error}</p>
-        : editing ? null : [undone.success, saved.success].map((success) => success
-          ? <p className="mt-2 text-sm font-bold text-emerald-800" key={success} role="status">✓ {success}</p> : null)}
+      {editing && saved.error ? <p className="mt-2 text-sm font-bold text-red-700" role="alert">{saved.error}</p>
+        : !editing && saved.success ? <p className="mt-2 text-sm font-bold text-emerald-800" role="status">✓ {saved.success}</p> : null}
     </div>
   );
 }

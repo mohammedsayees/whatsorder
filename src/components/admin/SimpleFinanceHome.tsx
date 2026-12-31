@@ -4,7 +4,7 @@ import { setFinanceModeAction } from "@/app/admin/finance/mode/actions";
 import { BillActions } from "@/components/admin/BillActions";
 import { SimplePhotoUpload } from "@/components/admin/SimplePhotoUpload";
 import { MoneyTour } from "@/components/admin/MoneyTour";
-import { billPaymentActions, formatFils, type FinanceAccess, type FinanceExpense } from "@/lib/finance";
+import { billPayment, formatFils, type FinanceAccess, type FinanceExpense } from "@/lib/finance";
 import type { FinanceDocument } from "@/lib/finance-document";
 import { buildMoneyTourSteps, categoryIcon, categoryLabel, friendlyDate, plainBillStatus, plainPaymentStatus } from "@/lib/finance-simple";
 import { vendorNameKey, type VendorOption } from "@/lib/vendors";
@@ -40,6 +40,7 @@ function BillList({ access, expenses, vendors }: { access: FinanceAccess; expens
     <ul className="mt-2 divide-y divide-stone-100 rounded-xl border border-stone-200 bg-white">
       {expenses.map((expense) => {
         const categoryName = expense.finance_categories?.name ?? "Other";
+        const { canPay, hasPayments, leftFils, paidFils } = billPayment(expense);
         return (
           <li className="px-4 py-3" key={expense.id}>
             <div className="flex items-start justify-between gap-3">
@@ -49,7 +50,7 @@ function BillList({ access, expenses, vendors }: { access: FinanceAccess; expens
                   {expense.supplier_name ?? expense.description}
                 </p>
                 <p className="text-xs text-stone-500">
-                  {friendlyDate(expense.incurred_on)} · {categoryLabel(categoryName)} · {plainPaymentStatus(expense.payment_status)}
+                  {friendlyDate(expense.incurred_on)} · {categoryLabel(categoryName)} · {plainPaymentStatus(expense.payment_status)}{expense.payment_status === "partial" ? `, ${formatFils(leftFils)} left` : ""}
                   {expense.status === "draft" ? ` · ${plainBillStatus(expense.status)}` : ""}
                 </p>
                 {expense.vendors ? (
@@ -64,7 +65,8 @@ function BillList({ access, expenses, vendors }: { access: FinanceAccess; expens
                 amount={formatFils(Number(expense.total_fils))}
                 billId={expense.id}
                 hasVendor={Boolean(expense.vendors)}
-                {...billPaymentActions(expense)}
+                canPay={canPay}
+                hasPayments={hasPayments}
                 title={expense.supplier_name ?? expense.description}
                 vendors={vendors}
               >
@@ -78,6 +80,7 @@ function BillList({ access, expenses, vendors }: { access: FinanceAccess; expens
                   <summary className="focus-ring cursor-pointer rounded-lg px-2 py-2 text-xs font-bold text-red-700">Delete</summary>
                   <form action={transitionFinanceExpenseAction} className="mt-1">
                     <input name="expense_id" type="hidden" value={expense.id} />
+                    {hasPayments ? <p className="mb-2 text-xs text-stone-600">Its payment of {formatFils(paidFils)} is taken away too.</p> : null}
                     <button className="focus-ring rounded-lg border border-red-300 px-3 py-2 text-xs font-black text-red-700" name="status" value="void">Yes, delete this bill</button>
                   </form>
                 </details>
@@ -96,8 +99,8 @@ export function SimpleFinanceHome({ access, canUseAdvanced, documents, expenses,
   const unreadable = documents.filter((document) => document.status === "failed");
   const drafts = expenses.filter((expense) => expense.status === "draft");
   const recent = expenses.filter((expense) => expense.status !== "void").slice(0, 10);
-  // Otherwise they could no longer be marked as paid once ten newer bills are added.
-  const olderUnpaid = expenses.filter((expense) => expense.status === "approved" && expense.payment_status === "unpaid" && !recent.includes(expense));
+  // Otherwise they could no longer be paid once ten newer bills are added.
+  const olderUnpaid = expenses.filter((expense) => expense.status === "approved" && expense.payment_status !== "paid" && !recent.includes(expense));
   const todo: { href: string; text: string }[] = [];
   if (access.approve) {
     for (const document of toCheck.slice(0, 10)) {

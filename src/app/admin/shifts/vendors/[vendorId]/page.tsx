@@ -108,7 +108,7 @@ export default async function VendorPage({ params, searchParams }: {
       </div>
 
       <h2 className="mt-7 text-xl font-black">Paid from shifts</h2>
-      <p className="mt-1 text-sm text-stone-500">Bank transfers and bills paid outside a shift are not included.</p>
+      <p className="mt-1 text-sm text-stone-500">Bank transfers and other payments made outside a shift are not included.</p>
       <dl className="mt-3 grid gap-3 sm:grid-cols-3">
         {([[monthName(thisMonth), history.thisMonth], [monthName(lastMonth), history.lastMonth], ["This year", history.thisYear]] as const)
           .map(([label, total]) => (

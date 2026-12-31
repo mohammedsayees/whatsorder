@@ -90,7 +90,7 @@ export function friendlyDate(isoDate: string, now = new Date()) {
 
 export function plainPaymentStatus(status: string) {
   if (status === "paid") return "Paid";
-  if (status === "partial") return "Part paid";
+  if (status === "partial") return "Partly paid";
   return "Not paid yet";
 }
 

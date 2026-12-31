@@ -14,11 +14,11 @@ export const addShiftCardPaidOutAction = send("card");
 export const setPaidOutVendorAction = send("set");
 export const createFinanceExpenseAction = send("bill");
 export const approveFinanceDocumentAction = send("scan");
-export const linkPaidOutToExpenseAction = send("link");
+export const payBillsFromPaidOutAction = send("use-on-bills");
 export const convertPaidOutToExpenseAction = send("convert");
 export const setBillVendorAction = send("bill-vendor");
-export const undoBillPaidAction = send("undo-paid");
-export const markBillPaidAction = send("mark-paid");
+export const recordPaymentAction = send("pay");
+export const undoBillPaymentAction = send("undo-payment");
 // The rest of the shift forms are not part of the browser fixture.
 const unavailable = send("unavailable");
 export {

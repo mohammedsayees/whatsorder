@@ -313,7 +313,8 @@ export type VendorBill = {
   paidOn: string | null;
   paidAmountFils: number | null;
   documentId: string | null;
-  /** Set when a shift paid-out is the payment. */
+  paymentCount: number;
+  /** Set when a shift paid-out is a payment. */
   matchedKind: PaidOutKind | null;
 };
 
@@ -373,6 +374,7 @@ export async function getVendorBills(
       paidOn: text(row.paid_on),
       paidAmountFils: row.paid_amount_fils === null ? null : Number(row.paid_amount_fils),
       documentId: text(row.source_document_id),
+      paymentCount: Number(row.payment_count),
       matchedKind: row.matched_kind as PaidOutKind | null
     })),
     samePayment: (data.same_payment as Array<Record<string, unknown>>).map((row) => ({

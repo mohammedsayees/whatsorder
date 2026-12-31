@@ -4,7 +4,6 @@ import { parseAedToFilsAllowZero } from "@/lib/finance";
 import {
   allocatedExpenseForRange,
   buildFinanceOperatingReport,
-  expenseCashPaidFils,
   expensePeriodFilter,
   recurringEffectiveEnd,
   recurringAccrualForRange,
@@ -67,17 +66,17 @@ async function channelsForOrders(restaurantId: string, orderIds: string[]) {
 async function buildPeriodReport(session: RestaurantAdminSession, range: ReportRange) {
   const admin = getSupabaseAdmin();
   if (!admin) return null;
-  const [{ data: settings }, { data: orderRows }, { data: expenses }, { data: recurring }] = await Promise.all([
+  const [{ data: settings }, { data: orderRows }, { data: expenses }, { data: recurring }, { data: cashPaid, error: cashError }] = await Promise.all([
     admin.from("finance_settings").select("prices_include_vat,output_vat_rate_bps,direct_fee_bps")
       .eq("restaurant_id", session.restaurantId).single(),
     admin.from("orders").select("id,created_at,total,delivery_fee,loyalty_discount,items")
       .eq("restaurant_id", session.restaurantId).eq("status", "Completed")
       .gte("created_at", range.startIso).lt("created_at", range.endExclusiveIso)
       .order("created_at").limit(MAX_REPORT_ORDERS + 1),
-    // Only expenses that can affect this period: incurred in it, a service
-    // period overlapping it, or paid in it. History before that is never loaded.
+    // Only expenses that can affect this period: incurred in it or a
+    // service period overlapping it. History before that is never loaded.
     admin.from("finance_expenses")
-      .select("id,incurred_on,service_period_start,service_period_end,subtotal_fils,total_fils,payment_status,paid_on,paid_amount_fils,recurring_cost_id,finance_categories!inner(classification)")
+      .select("id,incurred_on,service_period_start,service_period_end,subtotal_fils,total_fils,recurring_cost_id,finance_categories!inner(classification)")
       .eq("restaurant_id", session.restaurantId).eq("status", "approved")
       .or(expensePeriodFilter(range.startDate, range.endDate))
       .limit(5001),
@@ -86,8 +85,13 @@ async function buildPeriodReport(session: RestaurantAdminSession, range: ReportR
       .select("amount_fils,frequency,allocation_months,start_on,end_on,paused_on,finance_categories!inner(classification)")
       .eq("restaurant_id", session.restaurantId)
       .lte("start_on", range.endDate)
-      .limit(1000)
+      .limit(1000),
+    // Each payment counts on its own date.
+    admin.rpc("get_finance_cash_paid", {
+      target_restaurant_id: session.restaurantId, period_start: range.startDate, period_end: range.endDate
+    })
   ]);
+  if (cashError) throw new Error("Payments could not be loaded.");
   if (!settings || (orderRows?.length ?? 0) > MAX_REPORT_ORDERS || (expenses?.length ?? 0) > 5000) {
     throw new Error("Finance report range is too large for a safe interactive report.");
   }
@@ -123,7 +127,6 @@ async function buildPeriodReport(session: RestaurantAdminSession, range: ReportR
 
   let accruedOperatingCostFils = 0;
   let purchaseSpendFils = 0;
-  let cashOutflowFils = 0;
   for (const expense of expenses ?? []) {
     const classification = (expense.finance_categories as unknown as { classification?: string } | null)?.classification;
     if (classification === "operating" && !expense.recurring_cost_id) {
@@ -137,14 +140,6 @@ async function buildPeriodReport(session: RestaurantAdminSession, range: ReportR
     if (classification === "purchase" && String(expense.incurred_on) >= range.startDate
         && String(expense.incurred_on) <= range.endDate) {
       purchaseSpendFils += Number(expense.subtotal_fils);
-    }
-    if (expense.paid_on && String(expense.paid_on) >= range.startDate && String(expense.paid_on) <= range.endDate) {
-      cashOutflowFils += expenseCashPaidFils({
-        paymentStatus: String(expense.payment_status),
-        paidAmountFils: expense.paid_amount_fils === null || expense.paid_amount_fils === undefined
-          ? null : Number(expense.paid_amount_fils),
-        totalFils: Number(expense.total_fils)
-      });
     }
   }
   for (const cost of recurring ?? []) {
@@ -161,7 +156,7 @@ async function buildPeriodReport(session: RestaurantAdminSession, range: ReportR
     });
   }
   return buildFinanceOperatingReport({
-    accruedOperatingCostFils, cashOutflowFils, orders,
+    accruedOperatingCostFils, cashOutflowFils: Number(cashPaid), orders,
     outputVatRateBps: Number(settings.output_vat_rate_bps),
     pricesIncludeVat: Boolean(settings.prices_include_vat), purchaseSpendFils, snapshots
   });

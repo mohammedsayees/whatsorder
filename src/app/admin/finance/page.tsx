@@ -7,7 +7,7 @@ import {
 } from "@/app/admin/finance/actions";
 import { uploadFinanceDocumentAction } from "@/app/admin/finance/documents/actions";
 import {
-  billPaymentActions,
+  billPayment,
   FINANCE_CLASSIFICATIONS,
   formatFils,
   type FinanceClassification
@@ -206,13 +206,14 @@ export default async function AdminFinancePage({
                 <div>
                   <div className="flex flex-wrap items-center gap-2"><h3 className="font-black text-ink">{expense.description}</h3><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${expense.status === "approved" ? "bg-emerald-100 text-emerald-800" : expense.status === "void" ? "bg-stone-100 text-stone-500" : "bg-amber-100 text-amber-800"}`}>{expense.status}</span></div>
                   <p className="mt-1 text-sm text-stone-500">{expense.incurred_on} · {expense.finance_categories?.name ?? "Unknown category"}{expense.supplier_name ? ` · ${expense.supplier_name}` : ""}</p>
-                  <p className="mt-1 text-xs text-stone-500">{classificationLabels[expense.finance_categories?.classification ?? "other"]} · {expense.payment_status}{expense.status === "void" ? "" : expense.vendors ? ` · Vendor: ${expense.vendors.name}` : " · No vendor"}</p>
+                  <p className="mt-1 text-xs text-stone-500">{classificationLabels[expense.finance_categories?.classification ?? "other"]} · {expense.payment_status}{expense.payment_status === "partial" ? ` (${formatFils(billPayment(expense).leftFils)} left)` : ""}{expense.status === "void" ? "" : expense.vendors ? ` · Vendor: ${expense.vendors.name}` : " · No vendor"}</p>
                   {access.approve && expense.status !== "void" ? (
                     <BillActions
                       amount={formatFils(Number(expense.total_fils))}
                       billId={expense.id}
                       hasVendor={Boolean(expense.vendors)}
-                      {...billPaymentActions(expense)}
+                      canPay={billPayment(expense).canPay}
+                      hasPayments={billPayment(expense).hasPayments}
                       title={expense.supplier_name ?? expense.description}
                       vendors={vendors ?? []}
                     />
