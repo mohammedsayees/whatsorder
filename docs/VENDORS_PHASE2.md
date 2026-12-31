@@ -1,6 +1,6 @@
 # Vendor history, merging and bills: product spec (phase 2)
 
-Status: 2A released 30 Dec 2026. 2B built, its migration applied to production 31 Dec 2026, not released.
+Status: 2A released 30 Dec 2026. 2B released 31 Dec 2026. Next: `docs/VENDORS_PHASE3.md`.
 Builds on `docs/VENDORS_PHASE1.md`, released 30 Dec 2026.
 Path: staff/admin only. Nothing in the customer path or customer bundle changes.
 
