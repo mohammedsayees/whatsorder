@@ -16,6 +16,7 @@ const knownAuthCallers = [
   "app/admin-login/actions.ts",
   "app/super-admin/actions.ts",
   "app/admin/alerts/actions.ts",
+  "app/admin/settings/cash-passcode-actions.ts",
   "app/auth/invite/actions.ts",
   "lib/auth-session-revocation.ts"
 ];

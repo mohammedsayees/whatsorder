@@ -201,7 +201,8 @@ export function SettingsForm({
             <span className="block text-sm font-black">Blind cash count at shift close</span>
             <span className="mt-1 block text-xs leading-5 text-stone-500">
               Staff count and lock the drawer before they see expected cash, so a count
-              can&apos;t be adjusted to match. Managers and owners always see expected cash.
+              can&apos;t be adjusted to match. To hide expected cash from manager and owner logins
+              too, set an expected cash passcode below.
             </span>
           </span>
         </label>

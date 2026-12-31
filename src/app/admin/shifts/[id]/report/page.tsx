@@ -1,5 +1,6 @@
 import { LateShiftReceipts } from "@/components/admin/LateShiftReceipts";
-import { getLateShiftReceipts } from "@/lib/shift-data";
+import { getLateShiftReceipts, getShiftCashChecks } from "@/lib/shift-data";
+import { CashCheckList } from "@/components/admin/CashCheckList";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, ArrowLeft } from "lucide-react";
@@ -116,9 +117,10 @@ export default async function ShiftCloseReportPage({
     notFound();
   }
 
-  const [lateReceipts, shiftPaidOuts] = await Promise.all([
+  const [lateReceipts, shiftPaidOuts, cashChecks] = await Promise.all([
     getLateShiftReceipts(session, id),
-    getClosedShiftPaidOuts(session, id)
+    getClosedShiftPaidOuts(session, id),
+    getShiftCashChecks(session, id, true)
   ]);
   // Live Finance status, shown outside the immutable report snapshot.
   const paidOutBillStatuses = await getPaidOutBillStatuses(
@@ -501,6 +503,16 @@ export default async function ShiftCloseReportPage({
                 </tfoot>
               </table>
             </div>
+          </section>
+        ) : null}
+
+        {cashChecks.length ? (
+          <section className="mt-6 print:hidden">
+            <h2 className="text-lg font-black">Cash checks during the shift</h2>
+            <p className="mb-3 mt-1 text-xs text-stone-500">
+              Drawer counts a manager saved before close, against expected cash at that moment.
+            </p>
+            <CashCheckList checks={cashChecks} formatDateTime={dateTime} restaurant={report} />
           </section>
         ) : null}
 

@@ -16,16 +16,22 @@ import { parseShiftCloseReportSnapshot } from "@/lib/shift-reconciliation";
 import { getRestaurantDayStartIso } from "@/lib/date-time";
 import type { VarianceShift } from "@/lib/shift-variance";
 import type { CashDenominationCount } from "@/lib/cash-denominations";
+import { getCashPasscodeState, type CashPasscodeState } from "@/lib/cash-passcode";
 
 export type CurrentShiftView = {
   activeOrderCount: number;
   canManage: boolean;
   /**
-   * Blind count in progress: a staff member must lock their cash count first.
-   * Cash figures that reveal expected cash are zeroed in `summary`, so they
-   * never reach the browser; UIs must hide them while this is true.
+   * Expected cash is hidden from this viewer: a blind count is in progress, or
+   * the restaurant's cash passcode hasn't been typed. Cash figures that reveal
+   * expected cash are zeroed in `summary`, so they never reach the browser;
+   * UIs must hide them while this is true.
    */
-  cashBlind: boolean;
+  cashHidden: boolean;
+  /** The count must be locked before the closing form is shown. */
+  countFirst: boolean;
+  /** The passcode that reveals expected cash, and this login's reveal. */
+  passcode: CashPasscodeState;
   /** Locked counted cash, once declared. */
   declaredCash: number | null;
   /** Orders completed on customer credit in this shift so far. */
@@ -97,6 +103,29 @@ export function isCashCountBlind(
     !countDeclared;
 }
 
+/**
+ * Who sees expected cash in the open shift, and who must lock a count first.
+ *
+ * With a passcode set, nobody sees it until they type the passcode, and
+ * everyone locks a count before closing. Locking shows it to the people who
+ * can close the shift, so they can explain a difference. A reveal never skips
+ * the locked count.
+ */
+export function cashVisibility(input: {
+  canManage: boolean;
+  countDeclared: boolean;
+  passcode: CashPasscodeState;
+  session: Pick<RestaurantAdminSession, "role" | "restaurant">;
+}) {
+  const { canManage, countDeclared, passcode, session } = input;
+  const blind = isCashCountBlind(session, countDeclared);
+  const revealed = passcode.revealedUntil !== null;
+  return {
+    cashHidden: !revealed && (blind || (passcode.isSet && !(countDeclared && canManage))),
+    countFirst: !countDeclared && (blind || passcode.isSet)
+  };
+}
+
 /** Removes the figures from which expected cash could be worked out. */
 export function blindSummary(summary: ShiftSummary): ShiftSummary {
   return {
@@ -138,7 +167,8 @@ export async function getCurrentShiftView(
     { count: activeOrderCount, error: activeOrderError },
     { data: otherIncomeEntries, error: otherIncomeError },
     { data: creditOrders, error: creditError },
-    { data: cardPaidOuts, error: cardPaidOutError }
+    { data: cardPaidOuts, error: cardPaidOutError },
+    passcode
   ] =
     await Promise.all([
       supabase.rpc("calculate_restaurant_shift_summary", {
@@ -179,7 +209,8 @@ export async function getCurrentShiftView(
         .eq("restaurant_id", session.restaurantId)
         .eq("shift_id", shift.id)
         .order("recorded_at", { ascending: false })
-        .limit(100)
+        .limit(100),
+      getCashPasscodeState(session)
     ]);
 
   if (summaryError || paidOutError || activeOrderError || otherIncomeError || creditError ||
@@ -190,14 +221,22 @@ export async function getCurrentShiftView(
   const declaredCash = shift.cash_count_declared_at
     ? Number(shift.declared_cash_counted_amount)
     : null;
-  const cashBlind = isCashCountBlind(session, declaredCash !== null);
+  const canManage =
+    session.role !== "staff" || shift.opened_by_user_id === session.userId;
+  const { cashHidden, countFirst } = cashVisibility({
+    canManage,
+    countDeclared: declaredCash !== null,
+    passcode,
+    session
+  });
   const fullSummary = summary ? numericSummary(summary) : emptySummary;
 
   return {
     activeOrderCount: activeOrderCount ?? 0,
-    canManage:
-      session.role !== "staff" || shift.opened_by_user_id === session.userId,
-    cashBlind,
+    canManage,
+    cashHidden,
+    countFirst,
+    passcode,
     declaredCash,
     creditSales: {
       count: (creditOrders ?? []).length,
@@ -207,8 +246,59 @@ export async function getCurrentShiftView(
     cardPaidOuts: (cardPaidOuts ?? []) as ShiftCardPaidOut[],
     otherIncomeEntries: (otherIncomeEntries ?? []) as ShiftOtherIncomeEntry[],
     shift: shift as RestaurantShift,
-    summary: cashBlind ? blindSummary(fullSummary) : fullSummary
+    summary: cashHidden ? blindSummary(fullSummary) : fullSummary
   };
+}
+
+export type ShiftCashCheck = {
+  id: string;
+  counted: number;
+  /** Null while expected cash is hidden from the viewer. */
+  expected: number | null;
+  difference: number | null;
+  denominations: CashDenominationCount[] | null;
+  note: string | null;
+  recordedBy: string | null;
+  recordedAt: string;
+};
+
+/**
+ * Drawer counts a manager saved during a shift. Management only; staff get
+ * none. With `showExpected` false the expected cash and difference are left
+ * out here, so they never reach the browser.
+ */
+export async function getShiftCashChecks(
+  session: RestaurantAdminSession,
+  shiftId: string,
+  showExpected: boolean
+): Promise<ShiftCashCheck[]> {
+  if (session.role === "staff") return [];
+  const db = getSupabaseAdmin();
+  if (!db) return [];
+  const { data, error } = await db
+    .from("shift_cash_checks")
+    .select("*")
+    .eq("restaurant_id", session.restaurantId)
+    .eq("shift_id", shiftId)
+    .order("recorded_at", { ascending: false })
+    .limit(50);
+  if (error) throw new Error("Cash checks could not be loaded.");
+  const rows = data ?? [];
+  const names = await getShiftStaffNames(
+    rows.map((row) => ({ opened_by_user_id: String(row.recorded_by_user_id) }))
+  );
+  return rows.map((row) => ({
+    id: String(row.id),
+    counted: Number(row.counted_amount),
+    expected: showExpected ? Number(row.expected_amount) : null,
+    difference: showExpected ? Number(row.difference_amount) : null,
+    denominations: cleanDenominationRows(row.denominations),
+    note: row.note ? String(row.note) : null,
+    recordedBy: row.recorded_by_user_id === session.userId
+      ? "you"
+      : names.get(String(row.recorded_by_user_id)) ?? null,
+    recordedAt: String(row.recorded_at)
+  }));
 }
 
 export const cashVarianceDays = 30;

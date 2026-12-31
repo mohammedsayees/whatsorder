@@ -44,7 +44,9 @@ export function CurrentShiftBanner({
         <span className="font-black">{currentShift.shift.shift_name}</span>
         {" · "}
         {currentShift.summary.completed_order_count} done
-        {currentShift.cashBlind ? null : (
+        {/* This strip sits on the counter screen, so with a passcode set it
+            never shows the amount, not even during a reveal. */}
+        {currentShift.cashHidden || currentShift.passcode.isSet ? null : (
           <>
             {" · "}
             <span className="font-black">
