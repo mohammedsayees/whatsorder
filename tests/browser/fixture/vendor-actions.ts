@@ -25,6 +25,6 @@ export {
   unavailable as attachPaidOutReceiptAction, unavailable as addOtherIncomeAction,
   unavailable as assignUnassignedOrdersAction, unavailable as closeBusinessDayAction,
   unavailable as closeShiftAction, unavailable as declareCashCountAction,
-  unavailable as openShiftAction, unavailable as voidOtherIncomeAction,
+  unavailable as openShiftAction, unavailable as recordCashCheckAction, unavailable as voidOtherIncomeAction,
   unavailable as voidShiftCardPaidOutAction, unavailable as voidShiftPaidOutAction
 };

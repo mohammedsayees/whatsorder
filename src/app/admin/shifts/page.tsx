@@ -3,8 +3,12 @@ import Link from "next/link";
 import { LateShiftReceipts } from "@/components/admin/LateShiftReceipts";
 import { getLateShiftReceipts, previousShiftsPageSize } from "@/lib/shift-data";
 import { PaginationNav } from "@/components/admin/PaginationNav";
+import { CashCheckList } from "@/components/admin/CashCheckList";
+import { CashRevealForm, CashRevealTimer } from "@/components/admin/CashPasscodeForms";
+import { CASH_REVEAL_MINUTES } from "@/lib/cash-passcode";
 import {
   AssignUnassignedOrdersForm,
+  CashCheckForm,
   CloseShiftForm,
   CloseBusinessDayButton,
   DeclareCashCountForm,
@@ -27,6 +31,7 @@ import {
   getCashVarianceShifts,
   getLastClosedCount,
   getPreviousShifts,
+  getShiftCashChecks,
   getShiftStaffNames,
   getUnassignedCompletedOrders
 } from "@/lib/shift-data";
@@ -111,15 +116,16 @@ export default async function AdminShiftsPage({
     ).catch(() => null)
     : null;
 
-  const [vendors, advancePaidOutIds] = currentShift
+  const [vendors, advancePaidOutIds, cashChecks] = currentShift
     ? await Promise.all([
         currentShift.canManage ? getVendorOptions(session.restaurantId) : null,
         getSalaryAdvancePaidOutIds(
           session.restaurantId,
           currentShift.paidOuts.map((paidOut) => paidOut.id)
-        )
+        ),
+        getShiftCashChecks(session, currentShift.shift.id, !currentShift.cashHidden)
       ])
-    : [null, new Set<string>()];
+    : [null, new Set<string>(), []];
 
   const previousShifts = previousPage.shifts;
   const filtered = Boolean(previousPage.from || previousPage.to);
@@ -138,6 +144,7 @@ export default async function AdminShiftsPage({
   const staffName = (userId: string | null) =>
     userId ? (userId === session.userId ? "you" : staffNames.get(userId) ?? "a team member") : null;
   const showUpi = session.restaurant.country_code === "IN";
+  const renderedAt = new Date().getTime();
   const assignableOrders = unassignedOrders.assignable.map((order) => ({
     id: order.id,
     completedLabel: `Completed ${formatDateTime(order.completed_at)}`,
@@ -313,7 +320,7 @@ export default async function AdminShiftsPage({
                   label: "Opening cash",
                   value: money(Number(currentShift.shift.opening_cash_amount))
                 },
-                ...(currentShift.cashBlind
+                ...(currentShift.cashHidden
                   ? []
                   : [{
                       icon: Banknote,
@@ -369,7 +376,13 @@ export default async function AdminShiftsPage({
             </div>
 
             <div className="mt-5 grid gap-5 lg:grid-cols-2">
-              {currentShift.cashBlind ? (
+              {currentShift.cashHidden && currentShift.passcode.isSet ? (
+                <div className="rounded-lg border border-stone-200 bg-stone-50 p-4">
+                  <p className="text-sm font-bold text-stone-700">Expected cash</p>
+                  <p className="mt-1 text-xl font-black text-stone-500">Hidden</p>
+                  <CashRevealForm minutes={CASH_REVEAL_MINUTES} />
+                </div>
+              ) : currentShift.cashHidden ? (
                 <div className="rounded-lg border border-stone-200 bg-stone-50 p-4">
                   <p className="text-sm font-bold text-stone-700">Expected cash</p>
                   <p className="mt-1 text-xl font-black text-stone-500">Shown after your count</p>
@@ -394,6 +407,20 @@ export default async function AdminShiftsPage({
                       Cash count locked: {money(currentShift.declaredCash)}
                     </p>
                   ) : null}
+                  {currentShift.passcode.revealedUntil !== null ? (
+                    <CashRevealTimer
+                      remainingMs={currentShift.passcode.revealedUntil - renderedAt}
+                      until={currentShift.passcode.revealedUntil}
+                    />
+                  ) : null}
+                  {!currentShift.passcode.isSet && ["owner", "restaurant_admin"].includes(session.role) ? (
+                    <p className="mt-2 text-xs text-emerald-900">
+                      <Link className="font-black underline underline-offset-2" href="/admin/settings#cash-passcode">
+                        Set a passcode
+                      </Link>{" "}
+                      to hide this from other staff.
+                    </p>
+                  ) : null}
                 </div>
               )}
               <div className="rounded-lg border border-stone-200 p-4">
@@ -408,8 +435,8 @@ export default async function AdminShiftsPage({
                   <div>
                     <dt className="text-stone-500">Completed sales</dt>
                     <dd className="font-black">
-                      {currentShift.cashBlind
-                        ? "After count"
+                      {currentShift.cashHidden
+                        ? currentShift.passcode.isSet ? "Hidden" : "After count"
                         : money(currentShift.summary.completed_sales)}
                     </dd>
                   </div>
@@ -646,6 +673,41 @@ export default async function AdminShiftsPage({
               </div>
             </section>
 
+            {session.role !== "staff" ? (
+              <section className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
+                <h2 className="text-xl font-black">Cash check</h2>
+                <p className="mt-1 text-sm text-stone-500">
+                  Count the drawer during the shift and save it, for example at a handover.
+                  The shift stays open. A saved check can&apos;t be changed or deleted.
+                </p>
+                {currentShift.declaredCash === null ? (
+                  <div className="mt-4">
+                    <CashCheckForm restaurant={session.restaurant} shiftId={currentShift.shift.id} />
+                  </div>
+                ) : null}
+                <div className="mt-5">
+                  {cashChecks.length ? (
+                    <>
+                      <CashCheckList
+                        checks={cashChecks}
+                        formatDateTime={formatDateTime}
+                        restaurant={session.restaurant}
+                      />
+                      {currentShift.cashHidden ? (
+                        <p className="mt-2 text-xs text-stone-500">
+                          Type the passcode under Expected cash to see the differences.
+                        </p>
+                      ) : null}
+                    </>
+                  ) : (
+                    <p className="rounded-lg border border-dashed border-stone-200 p-5 text-center text-sm text-stone-500">
+                      No cash checks saved in this shift.
+                    </p>
+                  )}
+                </div>
+              </section>
+            ) : null}
+
             <section className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm md:col-span-2 xl:col-span-1">
               <h2 className="text-xl font-black">Close shift</h2>
               <p className="mt-1 text-sm text-stone-500">
@@ -653,7 +715,7 @@ export default async function AdminShiftsPage({
               </p>
               {currentShift.canManage ? (
                 <div className="mt-4">
-                  {currentShift.cashBlind ? (
+                  {currentShift.countFirst ? (
                     <DeclareCashCountForm
                       activeOrderCount={currentShift.activeOrderCount}
                       restaurant={session.restaurant}

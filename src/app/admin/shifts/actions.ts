@@ -88,6 +88,7 @@ function friendlyShiftError(message?: string) {
     "The cash count for this shift is already locked",
     "Close with the locked cash count",
     "Lock the cash count before closing",
+    "Only restaurant management can record a cash check",
     "Enter whole numbers of notes and coins",
     "The notes and coins do not add up to the counted cash",
     "Explain why opening cash differs from the last count",
@@ -588,6 +589,44 @@ export async function assignUnassignedOrdersAction(
   };
 }
 
+// Like the paid-out forms, the two count forms below refresh the page themselves.
+
+/** Saves a manager's count of the drawer during the shift. The shift stays open. */
+export async function recordCashCheckAction(
+  _previousState: ShiftActionState,
+  formData: FormData
+): Promise<ShiftActionState> {
+  const session = await requireRestaurantAdmin();
+  const supabase = getSupabaseAdmin();
+  const shiftId = formString(formData, "shift_id", 80);
+  const cashCounted = moneyValue(formData, "cash_counted_amount");
+
+  if (!supabase) return { error: "Shift service is unavailable." };
+  if (session.role === "staff") {
+    return { error: "Only restaurant management can record a cash check" };
+  }
+  if (!shiftId || cashCounted === null || cashCounted < 0 || cashCounted > 99_999_999.99) {
+    return { error: "Enter a valid counted cash amount." };
+  }
+  const breakdown = parseCashDenominations(
+    formData.get("cash_denominations"),
+    session.restaurant.currency_code,
+    cashCounted
+  );
+  if (breakdown.error) return { error: breakdown.error };
+
+  const { error } = await supabase.rpc("record_shift_cash_check", {
+    event_actor_user_id: session.userId,
+    requested_counted_amount: cashCounted,
+    requested_denominations: breakdown.denominations,
+    requested_note: formString(formData, "note", 300) || null,
+    target_restaurant_id: session.restaurantId,
+    target_shift_id: shiftId
+  });
+  if (error) return { error: friendlyShiftError(error.message) };
+  return { success: "Cash check saved. The shift is still open." };
+}
+
 // Blind count, step 1: lock the counted cash before expected cash is shown.
 export async function declareCashCountAction(
   _previousState: ShiftActionState,
@@ -632,8 +671,6 @@ export async function declareCashCountAction(
     return { error: friendlyShiftError(error.message) };
   }
 
-  refreshShiftViews();
-  revalidatePath("/admin/orders");
   return { success: "Cash count locked." };
 }
 

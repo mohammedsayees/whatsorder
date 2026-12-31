@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { SettingsForm } from "@/components/admin/SettingsForm";
+import { CashPasscodeSettings } from "@/components/admin/CashPasscodeForms";
+import { hasCashPasscode } from "@/lib/cash-passcode";
 import { BillingSoftBlock } from "@/components/admin/BillingSoftBlock";
 import { RiderSettings } from "@/components/admin/RiderSettings";
 import { StoreLinkForm } from "@/components/admin/StoreLinkForm";
@@ -72,13 +74,14 @@ export default async function AdminSettingsPage({
   const canManagePayments = session.role === "owner" || session.role === "restaurant_admin";
   const directPayments =
     session.role !== "staff" && getDirectRestaurantId() === session.restaurantId;
-  const [access, riders, onlinePayments, directPaymentsLive] = await Promise.all([
+  const [access, riders, onlinePayments, directPaymentsLive, cashPasscodeSet] = await Promise.all([
     getTenantAccess(session.restaurantId),
     getDeliveryRiders(session.restaurantId),
     session.role !== "staff"
       ? loadOnlinePaymentsView(session.restaurantId, restaurant.country_code, canManagePayments)
       : Promise.resolve(null),
-    directPayments ? getOnlinePaymentAccount(restaurant).then(Boolean).catch(() => false) : Promise.resolve(false)
+    directPayments ? getOnlinePaymentAccount(restaurant).then(Boolean).catch(() => false) : Promise.resolve(false),
+    canManagePayments && getSupabaseAdmin() ? hasCashPasscode(session.restaurantId) : Promise.resolve(null)
   ]);
   if (isManagementBlocked(access.access)) {
     return <BillingSoftBlock surface="Restaurant settings" />;
@@ -112,6 +115,11 @@ export default async function AdminSettingsPage({
       <div className="mt-6">
         <SettingsForm restaurant={restaurant} canWrite={canWrite} />
       </div>
+      {cashPasscodeSet !== null ? (
+        <div className="mt-6">
+          <CashPasscodeSettings isSet={cashPasscodeSet} />
+        </div>
+      ) : null}
       {onlinePayments ? (
         <div className="mt-6">
           <OnlinePaymentsSettings view={onlinePayments} />

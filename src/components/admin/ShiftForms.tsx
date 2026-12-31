@@ -12,6 +12,7 @@ import {
   closeShiftAction,
   declareCashCountAction,
   openShiftAction,
+  recordCashCheckAction,
   setPaidOutVendorAction,
   voidOtherIncomeAction,
   voidShiftCardPaidOutAction,
@@ -810,14 +811,14 @@ function CashCountInput({
               .map((row) => ({ minor: row.minor, count: row.count })))}
           />
           <div className="mt-1 rounded-lg border border-stone-200">
-            <div className="grid grid-cols-[1fr_6rem_1fr] gap-2 border-b border-stone-100 px-3 py-2 text-xs font-bold uppercase tracking-wide text-stone-500">
+            <div className="grid grid-cols-[minmax(0,1.5fr)_4rem_minmax(0,1fr)] gap-2 border-b border-stone-100 px-3 py-2 text-xs font-bold uppercase tracking-wide text-stone-500">
               <span>Note / coin</span>
               <span>Count</span>
               <span className="text-right">Amount</span>
             </div>
             {rows.map((row) => (
               <label
-                className="grid grid-cols-[1fr_6rem_1fr] items-center gap-2 px-3 py-1.5"
+                className="grid grid-cols-[minmax(0,1.5fr)_4rem_minmax(0,1fr)] items-center gap-2 px-3 py-1.5"
                 key={row.minor}
               >
                 <span className="font-black">
@@ -876,7 +877,63 @@ function CashCountInput({
   );
 }
 
-// Blind count, step 1. Expected cash is not on this page until the count is locked.
+/** A manager's drawer count during the shift. Saved for good; the shift stays open. */
+export function CashCheckForm({
+  restaurant,
+  shiftId
+}: {
+  restaurant: Restaurant;
+  shiftId: string;
+}) {
+  const [state, onSubmit, pending] = useStickyFormAction(recordCashCheckAction, initialState);
+  const [cashCounted, setCashCounted] = useState("");
+  const [note, setNote] = useState("");
+  const [savedCount, setSavedCount] = useState(0);
+  const [handledState, setHandledState] = useState(state);
+  if (state !== handledState) {
+    setHandledState(state);
+    if (state.success) {
+      setCashCounted("");
+      setNote("");
+      setSavedCount(savedCount + 1);
+    }
+  }
+
+  return (
+    <form className="space-y-4" onSubmit={onSubmit}>
+      <input name="shift_id" type="hidden" value={shiftId} />
+      {/* The key also clears the notes-and-coins counts after a save. */}
+      <CashCountInput
+        key={savedCount}
+        onChange={setCashCounted}
+        restaurant={restaurant}
+        value={cashCounted}
+      />
+      <label className="block text-sm font-bold text-stone-700">
+        Note <span className="font-normal text-stone-500">(optional)</span>
+        <input
+          className="focus-ring mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2.5"
+          maxLength={300}
+          name="note"
+          onChange={(event) => setNote(event.target.value)}
+          placeholder="e.g. handover to evening cashier"
+          value={note}
+        />
+      </label>
+      <button
+        className="focus-ring w-full rounded-lg border border-ink px-4 py-2.5 text-sm font-black disabled:opacity-60"
+        disabled={pending || cashCounted.trim() === ""}
+        type="submit"
+      >
+        {pending ? "Saving…" : "Save cash check"}
+      </button>
+      <ActionMessage state={state} />
+    </form>
+  );
+}
+
+// Count first, step 1. Expected cash is not on this page until the count is locked,
+// unless someone typed the cash passcode.
 export function DeclareCashCountForm({
   activeOrderCount,
   restaurant,
@@ -886,14 +943,11 @@ export function DeclareCashCountForm({
   restaurant: Restaurant;
   shiftId: string;
 }) {
-  const [state, action, pending] = useActionState(
-    declareCashCountAction,
-    initialState
-  );
+  const [state, onSubmit, pending] = useStickyFormAction(declareCashCountAction, initialState);
   const [cashCounted, setCashCounted] = useState("");
 
   return (
-    <form action={action} className="space-y-4">
+    <form className="space-y-4" onSubmit={onSubmit}>
       <input name="shift_id" type="hidden" value={shiftId} />
       <ActiveOrdersWarning action="counting" count={activeOrderCount} />
       <div className="rounded-lg bg-stone-100 p-3 text-sm text-stone-700">
@@ -971,7 +1025,7 @@ export function CloseShiftForm({
     <form action={action} className="space-y-4">
       <input name="shift_id" type="hidden" value={shiftId} />
       <ActiveOrdersWarning action="closing" count={activeOrderCount} />
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
         <div className="rounded-lg bg-stone-100 p-3">
           <p className="text-xs font-bold uppercase tracking-wide text-stone-500">
             Expected cash
@@ -985,8 +1039,10 @@ export function CloseShiftForm({
           <p className="mt-1 text-2xl font-black">{formatCurrency(expectedCard, restaurant)}</p>
         </div>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
+      {/* One column on wide screens: the form is then a third of the page, too
+          narrow for the notes-and-coins table beside another field. */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
+        <div className="min-w-0 space-y-2">
           {declaredCash === null ? (
             <CashCountInput onChange={setCashCounted} restaurant={restaurant} value={cashCounted} />
           ) : (
@@ -1000,7 +1056,7 @@ export function CloseShiftForm({
           )}
           <DifferencePreview difference={cashDifference} restaurant={restaurant} />
         </div>
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <label className="block text-sm font-bold text-stone-700">
             Card terminal total
             <input
