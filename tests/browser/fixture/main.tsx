@@ -21,7 +21,7 @@ import { ItemOptionsSheet } from "@/components/customer/ItemOptionsSheet";
 import { CartSheet } from "@/components/customer/CartSheet";
 import { CartProvider } from "@/components/customer/CartProvider";
 import { FeedbackForm } from "@/components/staff/FeedbackForm";
-import { PaidOutForm } from "@/components/admin/ShiftForms";
+import { CloseShiftForm, PaidOutForm } from "@/components/admin/ShiftForms";
 import { UntaggedPaidOuts } from "@/components/admin/UntaggedPaidOuts";
 import { BillActions } from "@/components/admin/BillActions";
 import { BillPayments } from "@/components/admin/BillPayments";
@@ -155,6 +155,7 @@ function Fixture() {
  if (mode === "staff-install") return <main style={{ maxWidth: 420, padding: 20 }}><InstallStaffAppCard /></main>;
  if (mode === "staff-feedback") return <main style={{ maxWidth: 420, padding: 20 }}><FeedbackForm token="staffTokenAAAAAAAAAAAAAAAAAAAAAAAA" /></main>;
  if (mode === "vendor-paid-out") return <main style={{ padding: 16 }}><PaidOutForm restaurant={demoRestaurant} shiftId="shift-a" vendors={fixtureVendors} /></main>;
+ if (mode === "shift-close") return <main style={{ padding: 16 }}><CloseShiftForm activeOrderCount={0} expectedCard={0} expectedCash={100} expectedUpi={0} marketplaceChannels={[]} restaurant={demoRestaurant} shiftId="shift-a" /></main>;
  if (mode === "vendor-untagged") return <main style={{ padding: 16 }}><UntaggedFixture /></main>;
  if (mode === "bill-new" || mode === "bill-scan") {
   const similar = new URLSearchParams(location.search).get("name");

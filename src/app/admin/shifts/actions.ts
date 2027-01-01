@@ -4,7 +4,6 @@ import { POS_UPGRADE_MESSAGE, posAllowed } from "@/lib/plan-gates";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { redirect } from "next/navigation";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { processFinanceExtractionJob } from "@/lib/finance-extraction";
 import { paidOutLinkingAvailable } from "@/lib/finance-paid-out-data";
@@ -26,6 +25,8 @@ export type ShiftActionState = {
   success?: string;
   /** Set when a paid-out looks like a duplicate; the form asks to confirm. */
   duplicateWarning?: string;
+  /** Set when a shift or day was closed: the report the form opens next. */
+  reportUrl?: string;
 };
 
 function formString(formData: FormData, key: string, maximumLength: number) {
@@ -740,8 +741,13 @@ export async function closeShiftAction(
     return { error: friendlyShiftError(error.message) };
   }
 
-  refreshShiftViews();
-  redirect(`/admin/shifts/${shiftId}/report?print=thermal`);
+  // No redirect() or revalidatePath: the page that comes back inside the
+  // action's response could stay undrawn for up to 15 seconds, so a closed
+  // shift looked as if nothing had happened. The form opens the report itself.
+  return {
+    reportUrl: `/admin/shifts/${shiftId}/report?print=thermal`,
+    success: "Shift closed. Opening the report…"
+  };
 }
 
 export async function reviseShiftReportAction(
@@ -826,6 +832,9 @@ export async function closeBusinessDayAction(
   });
   if (error) return { error: friendlyShiftError(error.message) };
 
-  revalidatePath("/admin/shifts");
-  redirect(`/admin/business-days/${businessDayId}/report`);
+  // Opened by the form, for the same reason as in closeShiftAction.
+  return {
+    reportUrl: `/admin/business-days/${businessDayId}/report`,
+    success: "Business day closed. Opening the report…"
+  };
 }
